@@ -1,0 +1,29 @@
+{
+  "name": "wahidiyah-store",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "packageManager": "pnpm@9.15.9",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @wahidiyah/web dev",
+    "build": "pnpm --filter @wahidiyah/web build",
+    "typecheck": "pnpm -r --if-present typecheck",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "test": "pnpm -r --if-present test"
+  },
+  "devDependencies": {
+    "@eslint/js": "9",
+    "eslint": "9",
+    "eslint-plugin-react-hooks": "5",
+    "eslint-plugin-react-refresh": "^0.5.8",
+    "globals": "^17.14.0",
+    "prettier": "3",
+    "typescript": "5",
+    "typescript-eslint": "8"
+  }
+}

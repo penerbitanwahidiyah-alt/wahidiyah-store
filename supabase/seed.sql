@@ -1,0 +1,5 @@
+-- Seed konfigurasi saja (bukan data palsu). Diisi bertahap mulai Milestone 2:
+--   M2: organisasi BTWP dan BUWP
+--   M7: sumber dana sistem per organisasi, dana bersama, kategori pengeluaran awal
+--   M10: visibility_settings (semua true sesuai D-003)
+-- Data uji hanya di supabase/tests dan tidak pernah diterapkan di produksi.

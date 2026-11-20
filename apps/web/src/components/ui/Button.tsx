@@ -1,0 +1,59 @@
+import { Loader2 } from 'lucide-react';
+import type { ButtonHTMLAttributes } from 'react';
+import { cn } from '../../lib/cn';
+
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
+export type ButtonSize = 'md' | 'lg';
+
+export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+  variant?: ButtonVariant;
+  /** `lg` = 48 px untuk kasir dan sentuh (UI/UX 4.6). */
+  size?: ButtonSize;
+  /** Saat true: tombol nonaktif, spinner tampil, klik diblokir (anti klik ganda). */
+  loading?: boolean;
+}
+
+const variants: Record<ButtonVariant, string> = {
+  primary: 'bg-primary text-primary-fg hover:bg-primary/90',
+  secondary: 'bg-surface text-ink border border-border-strong hover:bg-surface-2',
+  ghost: 'bg-transparent text-ink hover:bg-surface-2',
+  destructive: 'bg-surface text-danger border border-danger/40 hover:bg-danger-soft',
+};
+
+const sizes: Record<ButtonSize, string> = {
+  md: 'h-10 px-4',
+  lg: 'h-12 px-6 text-body-lg',
+};
+
+export function Button({
+  variant = 'primary',
+  size = 'md',
+  loading = false,
+  disabled,
+  className,
+  children,
+  type = 'button',
+  onClick,
+  ...rest
+}: ButtonProps) {
+  const isDisabled = disabled || loading;
+  return (
+    <button
+      type={type}
+      disabled={isDisabled}
+      aria-busy={loading || undefined}
+      onClick={isDisabled ? undefined : onClick}
+      className={cn(
+        'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors',
+        'disabled:cursor-not-allowed disabled:opacity-40',
+        variants[variant],
+        sizes[size],
+        className,
+      )}
+      {...rest}
+    >
+      {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
+      {children}
+    </button>
+  );
+}
