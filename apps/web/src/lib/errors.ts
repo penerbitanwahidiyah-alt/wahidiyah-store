@@ -1,0 +1,48 @@
+/** Pemetaan kesalahan teknis ke pesan Indonesia yang spesifik dan tidak membocorkan detail internal. */
+
+export interface ErrorLike {
+  status?: number;
+  code?: string;
+  message?: string;
+}
+
+const CODE_MESSAGES: Record<string, string> = {
+  UNAUTHENTICATED: 'Sesi berakhir. Silakan masuk kembali.',
+  FORBIDDEN: 'Anda tidak memiliki izin untuk aksi ini.',
+  ACCOUNT_INACTIVE: 'Akun tidak aktif. Hubungi Super Admin.',
+  VALIDATION_ERROR: 'Data tidak valid. Periksa kembali isian Anda.',
+  NOT_FOUND: 'Data tidak ditemukan.',
+  CONFLICT: 'Data sudah ada (misalnya email sudah terdaftar).',
+  RATE_LIMITED: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.',
+};
+
+/** Ambil kode error aplikasi (mis. FORBIDDEN) dari pesan PostgREST/Edge Function. */
+export function extractAppCode(message: string | undefined): string | undefined {
+  if (!message) return undefined;
+  const match =
+    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|RATE_LIMITED)/.exec(
+      message.trim(),
+    );
+  return match?.[1];
+}
+
+export function messageForAppError(error: ErrorLike | string | undefined): string {
+  const message = typeof error === 'string' ? error : error?.message;
+  const code = (typeof error === 'object' ? error?.code : undefined) ?? extractAppCode(message);
+  if (code && CODE_MESSAGES[code]) return CODE_MESSAGES[code]!;
+  if (typeof error === 'object' && error?.status === 429) return CODE_MESSAGES.RATE_LIMITED!;
+  return 'Terjadi kesalahan. Coba lagi.';
+}
+
+/** Pesan khusus untuk gagal login: generik agar keberadaan akun tidak terbocor (W-01). */
+export function messageForLoginError(error: ErrorLike): string {
+  const text = `${error.code ?? ''} ${error.message ?? ''}`.toLowerCase();
+  if (error.status === 429 || text.includes('rate limit')) {
+    return 'Terlalu banyak percobaan. Coba lagi nanti.';
+  }
+  if (text.includes('banned')) return 'Akun tidak aktif. Hubungi Super Admin.';
+  if (error.status === 0 || text.includes('fetch') || text.includes('network')) {
+    return 'Tidak dapat terhubung ke server. Periksa koneksi Anda.';
+  }
+  return 'Email atau kata sandi salah.';
+}

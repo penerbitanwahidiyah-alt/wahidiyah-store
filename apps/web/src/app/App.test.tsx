@@ -1,16 +1,58 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { authValue, kasirCtx, renderWithAuth, superAdminCtx, ORG_A } from '../test/helpers';
 import { App } from './App';
 
-describe('App', () => {
-  it('menampilkan halaman fondasi dan format rupiah dari paket shared', () => {
-    render(
-      <MemoryRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-        <App />
-      </MemoryRouter>,
+describe('App (routing dan guard)', () => {
+  it('belum login: diarahkan ke halaman Masuk', () => {
+    renderWithAuth(<App />, authValue({ status: 'signed_out', context: null }), '/produk');
+    expect(screen.getByRole('heading', { name: 'Masuk' })).toBeInTheDocument();
+  });
+
+  it('config belum diisi: pesan konfigurasi', () => {
+    renderWithAuth(<App />, authValue({ status: 'config_missing', context: null }));
+    expect(screen.getByText('Aplikasi belum dikonfigurasi')).toBeInTheDocument();
+  });
+
+  it('akun nonaktif dan tanpa profil menampilkan pesan khusus', () => {
+    renderWithAuth(<App />, authValue({ status: 'inactive', context: null }));
+    expect(screen.getByText('Akun tidak aktif')).toBeInTheDocument();
+  });
+
+  it('wajib ganti kata sandi sebelum masuk aplikasi', () => {
+    renderWithAuth(<App />, authValue({ mustChangePassword: true }));
+    expect(screen.getByRole('heading', { name: 'Ganti kata sandi' })).toBeInTheDocument();
+    expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it('kasir: menu operasional saja, tanpa menu administrasi', () => {
+    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/dashboard');
+    const nav = screen.getByRole('navigation', { name: 'Navigasi utama' });
+    expect(nav).toHaveTextContent('Kasir');
+    expect(nav).not.toHaveTextContent('Pengguna');
+    expect(nav).not.toHaveTextContent('Keuangan');
+    expect(nav).not.toHaveTextContent('Laporan');
+  });
+
+  it('Admin yang membuka /pengguna langsung mendapat halaman Tidak ada akses', () => {
+    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/pengguna');
+    expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();
+  });
+
+  it('Super Admin melihat menu Pengguna dan pemilih Gabungan', () => {
+    renderWithAuth(
+      <App />,
+      authValue({ context: superAdminCtx, selectedOrgId: null }),
+      '/dashboard',
     );
-    expect(screen.getByRole('heading', { name: 'Wahidiyah Store' })).toBeInTheDocument();
-    expect(screen.getByText('Rp150.000')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Navigasi utama' })).toHaveTextContent(
+      'Pengguna',
+    );
+    expect(screen.getByRole('option', { name: 'Gabungan' })).toBeInTheDocument();
+  });
+
+  it('halaman yang belum dibangun menyebut milestone-nya', () => {
+    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/produk');
+    expect(screen.getByText(/Milestone 4/)).toBeInTheDocument();
   });
 });

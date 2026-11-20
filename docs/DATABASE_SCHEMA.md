@@ -131,6 +131,7 @@ Kolom umum yang tidak diulang: `created_at timestamptz not null default now()`.
 | Kolom | Tipe | Constraint |
 |---|---|---|
 | `id` | uuid | **PK**, FK → `auth.users(id)` on delete restrict |
+| `email` | text | not null; unique `lower(email)`; diisi Edge Function (agar daftar pengguna tidak perlu membaca `auth.users`) |
 | `full_name` | text | not null, `length(trim(full_name)) > 0` |
 | `role` | app_role | not null default `admin` |
 | `is_active` | boolean | not null default true |

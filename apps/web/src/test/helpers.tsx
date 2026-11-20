@@ -1,0 +1,68 @@
+import { render } from '@testing-library/react';
+import type { MyContext } from '@wahidiyah/shared';
+import { MemoryRouter } from 'react-router-dom';
+import { vi } from 'vitest';
+import { AuthContext } from '../app/auth/AuthContext';
+import type { AuthContextValue } from '../app/auth/AuthContext';
+import type { ReactNode } from 'react';
+
+export const ORG_A = '00000000-0000-4000-8000-00000000000a';
+export const ORG_B = '00000000-0000-4000-8000-00000000000b';
+
+export const superAdminCtx: MyContext = {
+  profile: { id: 's', email: 's@x.test', full_name: 'Super Uji', role: 'super_admin' },
+  memberships: [
+    {
+      organization_id: ORG_A,
+      code: 'BTWP',
+      name: 'BTWP',
+      access_level: 'manage',
+      permissions: ['pos.sell', 'finance.view'],
+    },
+    {
+      organization_id: ORG_B,
+      code: 'BUWP',
+      name: 'BUWP',
+      access_level: 'manage',
+      permissions: ['pos.sell', 'finance.view'],
+    },
+  ],
+};
+
+export const kasirCtx: MyContext = {
+  profile: { id: 'k', email: 'k@x.test', full_name: 'Kasir Uji', role: 'admin' },
+  memberships: [
+    {
+      organization_id: ORG_A,
+      code: 'BTWP',
+      name: 'BTWP',
+      access_level: 'manage',
+      permissions: ['pos.sell'],
+    },
+  ],
+};
+
+export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
+  return {
+    status: 'ready',
+    context: kasirCtx,
+    mustChangePassword: false,
+    selectedOrgId: ORG_A,
+    setSelectedOrgId: vi.fn(),
+    signIn: vi.fn(async () => ({ ok: true as const })),
+    signOut: vi.fn(async () => undefined),
+    changePassword: vi.fn(async () => ({ ok: true as const })),
+    ...overrides,
+  };
+}
+
+export function renderWithAuth(ui: ReactNode, value: AuthContextValue, route = '/') {
+  return render(
+    <MemoryRouter
+      initialEntries={[route]}
+      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+    >
+      <AuthContext.Provider value={value}>{ui}</AuthContext.Provider>
+    </MemoryRouter>,
+  );
+}

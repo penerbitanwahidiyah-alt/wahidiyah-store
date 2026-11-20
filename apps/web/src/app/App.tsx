@@ -1,10 +1,131 @@
-import { Route, Routes } from 'react-router-dom';
-import { HomePage } from './HomePage';
+import { visibleMenus } from '@wahidiyah/shared';
+import type { MenuId } from '@wahidiyah/shared';
+import type { ReactNode } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
+import { LoginPage } from '../features/auth/LoginPage';
+import { UsersPage } from '../features/users/UsersPage';
+import { AppShell } from './AppShell';
+import { useAuth } from './auth/AuthContext';
+import { MENU } from './menu';
+import { ComingSoonPage, DashboardPage, ForbiddenPage, NotFoundRedirect } from './pages';
+
+function FullPageMessage({ title, children }: { title: string; children?: ReactNode }) {
+  return (
+    <main className="flex min-h-screen flex-col items-center justify-center gap-2 p-6 text-center">
+      <h1 className="text-h2">{title}</h1>
+      {children ? <div className="max-w-md text-ink-muted">{children}</div> : null}
+    </main>
+  );
+}
+
+/** Guard tampilan; penegakan izin sebenarnya ada di backend (AUTH-4). */
+function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) {
+  const { context, selectedOrgId } = useAuth();
+  if (!context) return null;
+  return visibleMenus(context, selectedOrgId).includes(menu) ? <>{children}</> : <ForbiddenPage />;
+}
+
+const COMING_SOON: MenuId[] = [
+  'kasir',
+  'transaksi',
+  'produk',
+  'inventori',
+  'keuangan',
+  'laporan',
+  'organisasi',
+  'pengaturan',
+];
 
 export function App() {
+  const { status, mustChangePassword, signOut } = useAuth();
+
+  if (status === 'config_missing') {
+    return (
+      <FullPageMessage title="Aplikasi belum dikonfigurasi">
+        Isi <code>VITE_SUPABASE_URL</code> dan <code>VITE_SUPABASE_ANON_KEY</code> (lihat{' '}
+        <code>.env.example</code>).
+      </FullPageMessage>
+    );
+  }
+  if (status === 'loading') return <FullPageMessage title="Memuat…" />;
+  if (status === 'no_profile') {
+    return (
+      <FullPageMessage title="Akun belum terdaftar">
+        Akun Anda belum memiliki profil. Hubungi Super Admin.
+        <div className="mt-4">
+          <button className="underline" onClick={() => void signOut()}>
+            Keluar
+          </button>
+        </div>
+      </FullPageMessage>
+    );
+  }
+  if (status === 'inactive') {
+    return (
+      <FullPageMessage title="Akun tidak aktif">
+        Akun Anda dinonaktifkan. Hubungi Super Admin.
+        <div className="mt-4">
+          <button className="underline" onClick={() => void signOut()}>
+            Keluar
+          </button>
+        </div>
+      </FullPageMessage>
+    );
+  }
+  if (status === 'error') {
+    return (
+      <FullPageMessage title="Terjadi kesalahan">
+        Tidak dapat memuat data akun. Muat ulang halaman.
+      </FullPageMessage>
+    );
+  }
+  if (status === 'signed_out') {
+    return (
+      <Routes>
+        <Route path="/login" element={<LoginPage />} />
+        <Route path="*" element={<Navigate to="/login" replace />} />
+      </Routes>
+    );
+  }
+
+  // status === 'ready'
+  if (mustChangePassword) return <ChangePasswordPage />;
+
   return (
     <Routes>
-      <Route path="/" element={<HomePage />} />
+      <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+      <Route element={<AppShell />}>
+        <Route path="/" element={<Navigate to="/dashboard" replace />} />
+        <Route
+          path={MENU.dashboard.path}
+          element={
+            <RequireMenu menu="dashboard">
+              <DashboardPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.pengguna.path}
+          element={
+            <RequireMenu menu="pengguna">
+              <UsersPage />
+            </RequireMenu>
+          }
+        />
+        {COMING_SOON.map((id) => (
+          <Route
+            key={id}
+            path={`${MENU[id].path}/*`}
+            element={
+              <RequireMenu menu={id}>
+                <ComingSoonPage menu={id} />
+              </RequireMenu>
+            }
+          />
+        ))}
+        <Route path="*" element={<NotFoundRedirect />} />
+      </Route>
     </Routes>
   );
 }

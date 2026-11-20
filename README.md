@@ -11,7 +11,17 @@ Dokumen perancangan ada di [`docs/`](docs): PRD, UI/UX, Technical Design, Databa
 
 ## Status
 
-Milestone 1 (fondasi proyek) selesai. Berikutnya Milestone 2 (autentikasi dan izin). Lihat `docs/IMPLEMENTATION_PLAN.md`.
+Milestone 1 (fondasi) dan Milestone 2 (autentikasi dan izin) selesai. Berikutnya Milestone 3 (organisasi dan audit log). Lihat `docs/IMPLEMENTATION_PLAN.md`.
+
+### Menyiapkan backend (Milestone 2)
+
+1. Buat proyek Supabase (staging), lalu terapkan migrasi: `supabase link --project-ref <ref>` dan `supabase db push`.
+2. Deploy Edge Function: `supabase functions deploy admin-user-management` dan set rahasia
+   `ALLOWED_ORIGIN` (URL web). `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` disediakan platform.
+3. Buat Super Admin pertama (nilai dari environment, bukan argumen): lihat komentar di `scripts/create-super-admin.mjs`.
+4. Isi `.env.local` web dengan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (kunci anon, bukan service_role).
+
+Uji basis data berjalan tanpa Docker di `packages/backend-tests` (Postgres WASM/PGlite) dan juga di CI.
 
 ## Prasyarat
 
