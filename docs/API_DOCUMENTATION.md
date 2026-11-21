@@ -180,7 +180,21 @@ Error `NOT_FOUND` dipakai juga untuk objek di organisasi tanpa akses, agar keber
 | **Audit** | `setting.update` dengan nilai sebelum dan sesudah |
 | **Error** | `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR` |
 
-**Aksi audit yang tercatat sampai Milestone 3:** `member.access_update`, `member.access_revoke`, `organization.update`, `setting.update`, `user.create`, `user.set_active`, `user.reset_password`. Audit hanya dapat dibaca Super Admin dan tidak dapat diubah atau dihapus `[AUD-2]`.
+**Aksi audit yang tercatat sampai Milestone 4:** `member.access_update`, `member.access_revoke`, `organization.update`, `setting.update`, `user.create`, `user.set_active`, `user.reset_password`, `product.create`, `product.update`, `category.create`, `category.update` (produk dan kategori diaudit lewat trigger database, termasuk perubahan harga). Audit hanya dapat dibaca Super Admin dan tidak dapat diubah atau dihapus `[AUD-2]`.
+
+### 2.11b Katalog produk (tabel langsung, Milestone 4)
+
+Produk dan kategori adalah satu-satunya data bisnis yang ditulis langsung ke tabel (bukan RPC), karena tidak mengubah kas maupun stok.
+
+| | |
+|---|---|
+| **Tabel** | `categories`, `products` lewat PostgREST |
+| **Kolom yang boleh ditulis klien** | `categories`: `organization_id` (hanya saat INSERT), `name`, `is_active`. `products`: `category_id`, `name`, `price`, `image_path`, `is_active`, `low_stock_threshold`, dan `organization_id` hanya saat INSERT |
+| **Kolom terlindungi** | `stock_qty` (hanya RPC inventori dan POS), `created_by` (diisi server dari `auth.uid()`), `organization_id` pada UPDATE |
+| **Otorisasi** | INSERT/UPDATE: `has_perm(org,'product.manage')`; SELECT: `can_view_org` |
+| **Tanpa DELETE** | Tidak ada hak DELETE; produk dan kategori dinonaktifkan `[PROD-6]` |
+| **Validasi** | Nama 1 sampai 120 (produk) atau 80 (kategori) karakter dan unik per organisasi tanpa memandang huruf besar; harga ≥ 0 dan `numeric(14,2)`; kategori harus dari organisasi yang sama; `image_path` harus diawali `{organization_id}/` |
+| **Gambar** | Bucket privat `product-images`, maksimum 2 MB, JPG/PNG/WebP, path `{organization_id}/{nama-berkas}`; baca oleh anggota organisasi, tulis oleh `product.manage` |
 
 ### 2.12 Laporan (invoker, hanya baca) — RPT-1 sampai RPT-9
 

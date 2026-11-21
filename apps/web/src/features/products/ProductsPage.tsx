@@ -1,0 +1,222 @@
+import { formatIDR } from '@wahidiyah/shared';
+import { CircleCheck, CircleOff, ImageOff, Plus, Tags } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Badge, Button, Skeleton, Table, Td, Th } from '../../components/ui';
+import { priceToMinor } from '../../lib/price';
+import { listCategories, listProducts, signedImageUrls } from '../../services/products';
+import type { CategoryRow, ProductRow } from '../../services/products';
+import { useCatalogAccess } from './useOrgGuard';
+
+type State =
+  | { phase: 'loading' }
+  | { phase: 'error'; message: string }
+  | { phase: 'ready'; products: ProductRow[]; categories: CategoryRow[] };
+
+/** W-04. Daftar produk per organisasi; tombol ubah hanya untuk pengguna dengan product.manage. */
+export function ProductsPage() {
+  const { orgId, orgCode, canManage } = useCatalogAccess();
+  const [state, setState] = useState<State>({ phase: 'loading' });
+  const [images, setImages] = useState<Record<string, string>>({});
+  const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+
+  const load = useCallback(async () => {
+    if (!orgId) return;
+    setState({ phase: 'loading' });
+    const [p, c] = await Promise.all([listProducts(orgId), listCategories(orgId)]);
+    if (!p.ok) return setState({ phase: 'error', message: p.message });
+    if (!c.ok) return setState({ phase: 'error', message: c.message });
+    setState({ phase: 'ready', products: p.products, categories: c.categories });
+    const paths = p.products.map((x) => x.image_path).filter((x): x is string => x !== null);
+    setImages(await signedImageUrls(paths));
+  }, [orgId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const filtered = useMemo(() => {
+    if (state.phase !== 'ready') return [];
+    const term = search.trim().toLowerCase();
+    return state.products.filter(
+      (p) =>
+        (term === '' || p.name.toLowerCase().includes(term)) &&
+        (categoryFilter === '' || p.category_id === categoryFilter) &&
+        (statusFilter === 'all' || (statusFilter === 'active') === p.is_active),
+    );
+  }, [state, search, categoryFilter, statusFilter]);
+
+  if (!orgId) {
+    return (
+      <div>
+        <h1 className="text-h1">Produk</h1>
+        <p className="mt-2 text-ink-muted">
+          Pilih salah satu organisasi di bagian atas untuk melihat produk.
+        </p>
+      </div>
+    );
+  }
+
+  const categoryName = (id: string | null) =>
+    state.phase === 'ready' ? (state.categories.find((c) => c.id === id)?.name ?? '—') : '—';
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <h1 className="text-h1">
+          Produk {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
+        </h1>
+        <div className="flex gap-2">
+          <Link
+            to="/produk/kategori"
+            className="inline-flex h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 font-medium hover:bg-surface-2"
+          >
+            <Tags className="h-4 w-4" aria-hidden="true" />
+            Kategori
+          </Link>
+          {canManage ? (
+            <Link
+              to="/produk/baru"
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-fg hover:bg-primary/90"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Produk baru
+            </Link>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-end gap-3">
+        <label className="flex flex-col gap-1 text-caption">
+          Cari
+          <input
+            type="search"
+            className="h-10 w-56 rounded-sm border border-border-strong bg-surface px-3 text-body"
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            placeholder="Nama produk"
+          />
+        </label>
+        <label className="flex flex-col gap-1 text-caption">
+          Kategori
+          <select
+            className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+          >
+            <option value="">Semua</option>
+            {state.phase === 'ready'
+              ? state.categories.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))
+              : null}
+          </select>
+        </label>
+        <label className="flex flex-col gap-1 text-caption">
+          Status
+          <select
+            className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+            value={statusFilter}
+            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+          >
+            <option value="all">Semua</option>
+            <option value="active">Aktif</option>
+            <option value="inactive">Nonaktif</option>
+          </select>
+        </label>
+      </div>
+
+      {state.phase === 'loading' ? (
+        <div className="flex flex-col gap-2">
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+          <Skeleton className="h-12" />
+        </div>
+      ) : state.phase === 'error' ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger"
+        >
+          {state.message}{' '}
+          <Button variant="secondary" onClick={() => void load()}>
+            Coba lagi
+          </Button>
+        </div>
+      ) : state.products.length === 0 ? (
+        <div className="rounded-lg border border-border bg-surface p-8 text-center">
+          <p className="text-h3">Belum ada produk</p>
+          <p className="mt-1 text-ink-muted">
+            {canManage
+              ? 'Tambahkan produk pertama untuk mulai berjualan.'
+              : 'Produk akan tampil di sini setelah ditambahkan.'}
+          </p>
+        </div>
+      ) : filtered.length === 0 ? (
+        <p className="text-ink-muted">Tidak ada produk yang cocok dengan filter.</p>
+      ) : (
+        <Table>
+          <thead>
+            <tr>
+              <Th>Foto</Th>
+              <Th>Nama</Th>
+              <Th>Kategori</Th>
+              <Th className="text-right">Harga</Th>
+              <Th className="text-right">Stok</Th>
+              <Th>Status</Th>
+              {canManage ? <Th>Aksi</Th> : null}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((p) => {
+              const url = p.image_path ? images[p.image_path] : undefined;
+              return (
+                <tr key={p.id}>
+                  <Td>
+                    {url ? (
+                      <img
+                        src={url}
+                        alt=""
+                        className="h-10 w-10 rounded-sm object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="flex h-10 w-10 items-center justify-center rounded-sm bg-surface-2 text-ink-muted">
+                        <ImageOff className="h-4 w-4" aria-label="Tanpa foto" />
+                      </span>
+                    )}
+                  </Td>
+                  <Td className="font-medium">{p.name}</Td>
+                  <Td>{categoryName(p.category_id)}</Td>
+                  <Td className="tabular text-right">{formatIDR(priceToMinor(p.price))}</Td>
+                  <Td className="tabular text-right">{p.stock_qty}</Td>
+                  <Td>
+                    {p.is_active ? (
+                      <Badge tone="success" icon={CircleCheck}>
+                        Aktif
+                      </Badge>
+                    ) : (
+                      <Badge tone="neutral" icon={CircleOff}>
+                        Nonaktif
+                      </Badge>
+                    )}
+                  </Td>
+                  {canManage ? (
+                    <Td>
+                      <Link className="font-medium underline" to={`/produk/${p.id}`}>
+                        Ubah
+                      </Link>
+                    </Td>
+                  ) : null}
+                </tr>
+              );
+            })}
+          </tbody>
+        </Table>
+      )}
+    </div>
+  );
+}

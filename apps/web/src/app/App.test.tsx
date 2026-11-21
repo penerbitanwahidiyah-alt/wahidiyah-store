@@ -1,6 +1,13 @@
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { authValue, kasirCtx, renderWithAuth, superAdminCtx, ORG_A } from '../test/helpers';
+import {
+  authValue,
+  kasirCtx,
+  managerCtx,
+  renderWithAuth,
+  superAdminCtx,
+  ORG_A,
+} from '../test/helpers';
 import { App } from './App';
 
 describe('App (routing dan guard)', () => {
@@ -63,8 +70,17 @@ describe('App (routing dan guard)', () => {
     expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();
   });
 
+  it('/produk/kategori membuka halaman Kategori (bukan form produk dinamis)', () => {
+    renderWithAuth(
+      <App />,
+      authValue({ context: managerCtx, selectedOrgId: ORG_A }),
+      '/produk/kategori',
+    );
+    expect(screen.getByRole('heading', { name: /^Kategori/ })).toBeInTheDocument();
+  });
+
   it('halaman yang belum dibangun menyebut milestone-nya', () => {
-    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/produk');
-    expect(screen.getByText(/Milestone 4/)).toBeInTheDocument();
+    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/transaksi');
+    expect(screen.getByText(/Milestone 6/)).toBeInTheDocument();
   });
 });

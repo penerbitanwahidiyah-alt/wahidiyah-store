@@ -4,6 +4,9 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
+import { CategoriesPage } from '../features/products/CategoriesPage';
+import { ProductFormPage } from '../features/products/ProductFormPage';
+import { ProductsPage } from '../features/products/ProductsPage';
 import { OrganizationsPage } from '../features/organizations/OrganizationsPage';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { UsersPage } from '../features/users/UsersPage';
@@ -28,7 +31,7 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
   return visibleMenus(context, selectedOrgId).includes(menu) ? <>{children}</> : <ForbiddenPage />;
 }
 
-const COMING_SOON: MenuId[] = ['kasir', 'transaksi', 'produk', 'inventori', 'keuangan', 'laporan'];
+const COMING_SOON: MenuId[] = ['kasir', 'transaksi', 'inventori', 'keuangan', 'laporan'];
 
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
@@ -103,6 +106,38 @@ export function App() {
           element={
             <RequireMenu menu="pengguna">
               <UsersPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.produk.path}
+          element={
+            <RequireMenu menu="produk">
+              <ProductsPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/produk/kategori"
+          element={
+            <RequireMenu menu="produk">
+              <CategoriesPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/produk/baru"
+          element={
+            <RequireMenu menu="produk">
+              <ProductFormPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/produk/:id"
+          element={
+            <RequireMenu menu="produk">
+              <ProductFormPage />
             </RequireMenu>
           }
         />

@@ -42,6 +42,19 @@ export const kasirCtx: MyContext = {
   ],
 };
 
+export const managerCtx: MyContext = {
+  profile: { id: 'm', email: 'm@x.test', full_name: 'Pengelola Uji', role: 'admin' },
+  memberships: [
+    {
+      organization_id: ORG_A,
+      code: 'BTWP',
+      name: 'BTWP',
+      access_level: 'manage',
+      permissions: ['pos.sell', 'product.manage'],
+    },
+  ],
+};
+
 export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
     status: 'ready',

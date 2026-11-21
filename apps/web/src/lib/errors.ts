@@ -46,3 +46,17 @@ export function messageForLoginError(error: ErrorLike): string {
   }
   return 'Email atau kata sandi salah.';
 }
+
+/** Pemetaan error PostgREST/Postgres (kode SQLSTATE) ke pesan Indonesia tanpa membocorkan detail skema. */
+export function messageForDbError(error: { code?: string; message?: string } | undefined): string {
+  const code = error?.code;
+  const message = error?.message ?? '';
+  if (code === '23505') return 'Nama sudah digunakan di organisasi ini.';
+  if (code === '23503') return 'Data terkait tidak valid (misalnya kategori dari organisasi lain).';
+  if (code === '23514' || code === '22003')
+    return 'Data tidak memenuhi aturan (periksa harga dan isian lain).';
+  if (code === '42501' || /row-level security|permission denied/i.test(message)) {
+    return CODE_MESSAGES.FORBIDDEN!;
+  }
+  return messageForAppError({ message });
+}

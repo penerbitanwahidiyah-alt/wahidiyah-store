@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { extractAppCode, messageForAppError, messageForLoginError } from './errors';
+import {
+  extractAppCode,
+  messageForAppError,
+  messageForDbError,
+  messageForLoginError,
+} from './errors';
 
 describe('errors', () => {
   it('mengambil kode aplikasi dari pesan', () => {
@@ -30,5 +35,29 @@ describe('errors', () => {
     expect(messageForLoginError({ message: 'User is banned' })).toMatch(/tidak aktif/);
     expect(messageForLoginError({ status: 429 })).toMatch(/Terlalu banyak/);
     expect(messageForLoginError({ status: 0, message: 'Failed to fetch' })).toMatch(/terhubung/);
+  });
+});
+
+describe('messageForDbError', () => {
+  it('memetakan kode SQLSTATE umum', () => {
+    expect(
+      messageForDbError({
+        code: '23505',
+        message: 'duplicate key value violates "products_org_name_key"',
+      }),
+    ).toBe('Nama sudah digunakan di organisasi ini.');
+    expect(messageForDbError({ code: '23503' })).toMatch(/tidak valid/);
+    expect(messageForDbError({ code: '23514' })).toMatch(/aturan/);
+    expect(messageForDbError({ code: '42501' })).toMatch(/izin/);
+  });
+  it('RLS tanpa kode tetap dikenali; lainnya generik tanpa detail internal', () => {
+    expect(
+      messageForDbError({
+        message: 'new row violates row-level security policy for table "products"',
+      }),
+    ).toMatch(/izin/);
+    expect(messageForDbError({ message: 'sesuatu aneh di tabel products' })).toBe(
+      'Terjadi kesalahan. Coba lagi.',
+    );
   });
 });
