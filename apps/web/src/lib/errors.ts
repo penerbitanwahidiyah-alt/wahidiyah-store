@@ -13,6 +13,7 @@ const CODE_MESSAGES: Record<string, string> = {
   VALIDATION_ERROR: 'Data tidak valid. Periksa kembali isian Anda.',
   NOT_FOUND: 'Data tidak ditemukan.',
   CONFLICT: 'Data sudah ada (misalnya email sudah terdaftar).',
+  INSUFFICIENT_STOCK: 'Stok tidak mencukupi. Pengurangan tidak boleh membuat stok negatif.',
   RATE_LIMITED: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.',
 };
 
@@ -20,7 +21,7 @@ const CODE_MESSAGES: Record<string, string> = {
 export function extractAppCode(message: string | undefined): string | undefined {
   if (!message) return undefined;
   const match =
-    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|RATE_LIMITED)/.exec(
+    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|INSUFFICIENT_STOCK|RATE_LIMITED)/.exec(
       message.trim(),
     );
   return match?.[1];

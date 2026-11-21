@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
+import { InventoryPage } from '../features/inventory/InventoryPage';
+import { MovementsPage } from '../features/inventory/MovementsPage';
 import { CategoriesPage } from '../features/products/CategoriesPage';
 import { ProductFormPage } from '../features/products/ProductFormPage';
 import { ProductsPage } from '../features/products/ProductsPage';
@@ -31,7 +33,7 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
   return visibleMenus(context, selectedOrgId).includes(menu) ? <>{children}</> : <ForbiddenPage />;
 }
 
-const COMING_SOON: MenuId[] = ['kasir', 'transaksi', 'inventori', 'keuangan', 'laporan'];
+const COMING_SOON: MenuId[] = ['kasir', 'transaksi', 'keuangan', 'laporan'];
 
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
@@ -106,6 +108,22 @@ export function App() {
           element={
             <RequireMenu menu="pengguna">
               <UsersPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.inventori.path}
+          element={
+            <RequireMenu menu="inventori">
+              <InventoryPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/inventori/pergerakan"
+          element={
+            <RequireMenu menu="inventori">
+              <MovementsPage />
             </RequireMenu>
           }
         />

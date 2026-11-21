@@ -67,16 +67,19 @@ Error `NOT_FOUND` dipakai juga untuk objek di organisasi tanpa akses, agar keber
 | **Perilaku** | Mengunci transaksi dan sumber dana; mengubah status; menambah `stock_movements` (`void_return`); menambah `cash_transactions` (`sale_void`, `reverses_id` = header penjualan) dengan alokasi ke `sales_proceeds`; audit log |
 | **Error** | `FORBIDDEN`, `NOT_FOUND`, `ALREADY_REVERSED`, `SESSION_CLOSED`, `INSUFFICIENT_FUND`, `VALIDATION_ERROR` |
 
-### 2.3 `adjust_stock` — INV-2
+### 2.3 `adjust_stock` — INV-2 sampai INV-5 (Milestone 5)
 
 | | |
 |---|---|
-| **Tujuan** | Menambah, mengurangi, atau menyesuaikan stok dengan alasan |
+| **Tujuan** | Menambah, mengurangi, atau menyesuaikan stok dengan alasan; mencatat satu pergerakan di buku besar |
 | **Input** | `p_product_id uuid`, `p_movement_type` (`stock_in` / `stock_out` / `adjustment`), `p_quantity integer`, `p_reason text` |
-| **Output** | `{movement_id, product_id, quantity_delta, balance_after}` |
-| **Validasi** | `stock_in` dan `stock_out`: `p_quantity > 0`; `adjustment`: nilai bertanda (delta) tidak nol; `stock_out` tidak boleh membuat stok negatif; `adjustment` boleh menghasilkan stok negatif hanya bila alasan menyebut koreksi (tidak diperiksa teks; dicatat audit); alasan 3 sampai 500 karakter |
-| **Otorisasi** | `has_perm(org,'inventory.adjust')` |
-| **Error** | `FORBIDDEN`, `NOT_FOUND`, `VALIDATION_ERROR`, `INSUFFICIENT_STOCK` |
+| **Output** | `{movement_id, product_id, organization_id, movement_type, quantity_delta, balance_after, created_at}` |
+| **Validasi** | `stock_in` dan `stock_out`: `p_quantity` 1 sampai 1.000.000; `adjustment`: nilai bertanda tidak nol, nilai mutlak maksimum 1.000.000; **pengurangan (delta negatif) tidak boleh membuat stok negatif**, termasuk `adjustment` negatif; penambahan boleh dipakai memulihkan stok yang sudah negatif akibat oversell `[D-005]`; hasil tidak boleh melebihi batas integer; alasan 3 sampai 500 karakter setelah dipangkas; jenis `sale` dan `void_return` tidak dapat dibuat lewat RPC ini |
+| **Otorisasi** | `has_perm(org,'inventory.adjust')`. Produk di luar jangkauan akses (atau akun nonaktif) mendapat `NOT_FOUND`, bukan `FORBIDDEN`, agar keberadaan produk tidak terbocor |
+| **Perilaku** | Otorisasi diperiksa sebelum mengunci baris; baris produk dikunci `FOR UPDATE`; pergerakan ditulis dengan `balance_after`; `products.stock_qty` diperbarui; audit `stock.adjust` (saldo lama dan baru) dalam transaksi yang sama |
+| **Error** | `UNAUTHENTICATED`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR`, `INSUFFICIENT_STOCK` |
+
+**Pendukung (invoker, hanya baca):** view `v_stock_status` (status `available` / `low` / `out`, tanda `has_deficit` untuk stok negatif, ambang efektif = ambang produk atau ambang bawaan `low_stock_threshold_default`) dan view `v_stock_movements` (pergerakan + nama produk + nama penginput lewat `display_name`). `display_name(uuid)` hanya membuka nama diri sendiri, Super Admin, atau anggota organisasi yang sama.
 
 ### 2.4 `record_income` — FIN-1, FIN-3
 
@@ -180,7 +183,7 @@ Error `NOT_FOUND` dipakai juga untuk objek di organisasi tanpa akses, agar keber
 | **Audit** | `setting.update` dengan nilai sebelum dan sesudah |
 | **Error** | `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR` |
 
-**Aksi audit yang tercatat sampai Milestone 4:** `member.access_update`, `member.access_revoke`, `organization.update`, `setting.update`, `user.create`, `user.set_active`, `user.reset_password`, `product.create`, `product.update`, `category.create`, `category.update` (produk dan kategori diaudit lewat trigger database, termasuk perubahan harga). Audit hanya dapat dibaca Super Admin dan tidak dapat diubah atau dihapus `[AUD-2]`.
+**Aksi audit yang tercatat sampai Milestone 5:** `member.access_update`, `member.access_revoke`, `organization.update`, `setting.update`, `user.create`, `user.set_active`, `user.reset_password`, `product.create`, `product.update`, `category.create`, `category.update` (produk dan kategori diaudit lewat trigger database, termasuk perubahan harga), `stock.adjust`. Audit hanya dapat dibaca Super Admin dan tidak dapat diubah atau dihapus `[AUD-2]`.
 
 ### 2.11b Katalog produk (tabel langsung, Milestone 4)
 

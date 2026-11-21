@@ -79,6 +79,15 @@ describe('App (routing dan guard)', () => {
     expect(screen.getByRole('heading', { name: /^Kategori/ })).toBeInTheDocument();
   });
 
+  it('/inventori/pergerakan membuka halaman Pergerakan Stok', () => {
+    renderWithAuth(
+      <App />,
+      authValue({ context: kasirCtx, selectedOrgId: ORG_A }),
+      '/inventori/pergerakan',
+    );
+    expect(screen.getByRole('heading', { name: /^Pergerakan Stok/ })).toBeInTheDocument();
+  });
+
   it('halaman yang belum dibangun menyebut milestone-nya', () => {
     renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/transaksi');
     expect(screen.getByText(/Milestone 6/)).toBeInTheDocument();

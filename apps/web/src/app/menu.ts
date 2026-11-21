@@ -49,7 +49,6 @@ export const MENU: Record<MenuId, MenuItem> = {
     label: 'Inventori',
     path: '/inventori',
     icon: Boxes,
-    availableIn: 'Milestone 5',
   },
   keuangan: {
     id: 'keuangan',

@@ -204,7 +204,7 @@ Unique `(organization_id, lower(name))`. Integritas: `stock_qty` = jumlah `quant
 | `transaction_id` | uuid | FK → transactions, wajib untuk `sale` dan `void_return` (check) |
 | `created_by` | uuid | FK, not null |
 
-Check tanda: `stock_in`, `void_return` → delta > 0; `stock_out`, `sale` → delta < 0; `adjustment` → bebas. Trigger `forbid_update_delete` menolak `UPDATE` dan `DELETE`.
+Check tanda: `stock_in`, `void_return` → delta > 0; `stock_out`, `sale` → delta < 0; `adjustment` → bebas. Trigger `forbid_ledger_change` menolak `UPDATE`, `DELETE`, dan `TRUNCATE` (pesan `LEDGER_IMMUTABLE`). Produk dan organisasi dikunci bersama lewat FK komposit `(product_id, organization_id)`. FK `transaction_id` ke `transactions` ditambahkan di Milestone 6.
 
 ### 4.7 `cash_sessions`
 
@@ -355,7 +355,8 @@ Semua view memakai `security_invoker = true` sehingga RLS pemanggil tetap berlak
 | `v_org_cash_summary` | Per organisasi dan sesi: saldo awal, kas masuk, kas keluar, saldo sistem |
 | `v_sales_daily` | Penjualan harian per organisasi (hanya `completed`) |
 | `v_product_sales` | Produk terjual dan pendapatan per produk (hanya `completed`) |
-| `v_stock_status` | Produk dengan status tersedia, menipis, habis (tanpa angka negatif untuk publik) |
+| `v_stock_status` | Produk dengan status tersedia, menipis, habis, dan tanda `has_deficit` untuk stok negatif (tampilan publik tidak menampilkan angka negatif) |
+| `v_stock_movements` | Pergerakan stok + nama produk + nama penginput (lewat fungsi `display_name`) |
 
 **Definisi pendapatan dan hasil operasional.**
 

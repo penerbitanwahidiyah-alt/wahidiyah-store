@@ -13,6 +13,11 @@ describe('errors', () => {
     expect(extractAppCode('sesuatu lain')).toBeUndefined();
   });
 
+  it('INSUFFICIENT_STOCK dikenali dan dipetakan', () => {
+    expect(extractAppCode('INSUFFICIENT_STOCK')).toBe('INSUFFICIENT_STOCK');
+    expect(messageForAppError({ message: 'INSUFFICIENT_STOCK' })).toMatch(/Stok tidak mencukupi/);
+  });
+
   it('memetakan kode ke pesan Indonesia tanpa detail internal', () => {
     expect(messageForAppError({ message: 'FORBIDDEN' })).toMatch(/izin/);
     expect(messageForAppError({ code: 'CONFLICT' })).toMatch(/sudah ada/);

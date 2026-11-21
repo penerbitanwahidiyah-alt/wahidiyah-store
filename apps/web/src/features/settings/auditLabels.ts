@@ -2,6 +2,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'member.access_update': 'Akses organisasi diubah',
   'member.access_revoke': 'Akses organisasi dicabut',
   'organization.update': 'Organisasi diubah',
+  'stock.adjust': 'Stok disesuaikan',
   'product.create': 'Produk dibuat',
   'product.update': 'Produk diubah',
   'category.create': 'Kategori dibuat',
