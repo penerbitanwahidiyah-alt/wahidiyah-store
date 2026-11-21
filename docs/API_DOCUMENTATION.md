@@ -168,6 +168,20 @@ Error `NOT_FOUND` dipakai juga untuk objek di organisasi tanpa akses, agar keber
 | **Validasi** | `p_key` ∈ enam kunci sah |
 | **Otorisasi** | Hanya Super Admin |
 
+### 2.11a `set_app_setting` — pengaturan aplikasi (Milestone 3)
+
+| | |
+|---|---|
+| **Tujuan** | Menyimpan pengaturan global; saat ini hanya `low_stock_threshold_default` `[QD-1]` |
+| **Input** | `p_key text`, `p_value jsonb` |
+| **Output** | `{key, value}` |
+| **Validasi** | Kunci ∈ daftar sah; `low_stock_threshold_default` harus bilangan bulat 0 sampai 1.000.000 |
+| **Otorisasi** | Hanya Super Admin |
+| **Audit** | `setting.update` dengan nilai sebelum dan sesudah |
+| **Error** | `UNAUTHENTICATED`, `FORBIDDEN`, `VALIDATION_ERROR` |
+
+**Aksi audit yang tercatat sampai Milestone 3:** `member.access_update`, `member.access_revoke`, `organization.update`, `setting.update`, `user.create`, `user.set_active`, `user.reset_password`. Audit hanya dapat dibaca Super Admin dan tidak dapat diubah atau dihapus `[AUD-2]`.
+
 ### 2.12 Laporan (invoker, hanya baca) — RPT-1 sampai RPT-9
 
 Semua berjalan dengan hak pemanggil (`SECURITY INVOKER`) sehingga RLS berlaku; parameter organisasi `null` = gabungan hanya untuk Super Admin.

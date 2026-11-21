@@ -51,6 +51,18 @@ describe('App (routing dan guard)', () => {
     expect(screen.getByRole('option', { name: 'Gabungan' })).toBeInTheDocument();
   });
 
+  it('Super Admin membuka Pengaturan dan Organisasi; Admin ditolak', () => {
+    const { unmount } = renderWithAuth(
+      <App />,
+      authValue({ context: superAdminCtx, selectedOrgId: null }),
+      '/pengaturan',
+    );
+    expect(screen.getByRole('tablist', { name: 'Pengaturan sistem' })).toBeInTheDocument();
+    unmount();
+    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/organisasi');
+    expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();
+  });
+
   it('halaman yang belum dibangun menyebut milestone-nya', () => {
     renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/produk');
     expect(screen.getByText(/Milestone 4/)).toBeInTheDocument();

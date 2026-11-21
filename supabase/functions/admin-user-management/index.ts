@@ -2,7 +2,13 @@
 // Hanya Super Admin aktif. Memakai service_role HANYA di sisi server (environment fungsi).
 // Kata sandi tidak pernah dikembalikan atau dicatat di log.
 import { createClient } from 'npm:@supabase/supabase-js@2';
-import { assertManageableTarget, banDuration, FunctionError, parseRequest } from './logic.ts';
+import {
+  assertManageableTarget,
+  banDuration,
+  buildAuditEntry,
+  FunctionError,
+  parseRequest,
+} from './logic.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
@@ -54,6 +60,21 @@ Deno.serve(async (req) => {
     // 3. Validasi dan jalankan aksi.
     const request = parseRequest(await req.json().catch(() => null));
 
+    // Catat audit setelah aksi berhasil; bila gagal, beri tahu pemanggil (jangan diam-diam).
+    const audit = async (targetId: string) => {
+      const { error } = await admin
+        .from('audit_logs')
+        .insert(buildAuditEntry(request, caller.id, targetId));
+      if (error) {
+        console.error('admin-user-management: gagal menulis audit');
+        throw new FunctionError(
+          'INTERNAL',
+          500,
+          'INTERNAL: aksi berhasil tetapi audit gagal dicatat',
+        );
+      }
+    };
+
     if (request.action === 'create') {
       const { data: created, error } = await admin.auth.admin.createUser({
         email: request.email,
@@ -76,6 +97,7 @@ Deno.serve(async (req) => {
         await admin.auth.admin.deleteUser(created.user.id);
         throw new FunctionError('CONFLICT', 409);
       }
+      await audit(created.user.id);
       return json(req, 201, {
         id: created.user.id,
         email: request.email,
@@ -100,6 +122,7 @@ Deno.serve(async (req) => {
         ban_duration: banDuration(request.is_active),
       });
       if (banErr) throw new FunctionError('VALIDATION_ERROR', 400);
+      await audit(request.user_id);
       return json(req, 200, { id: request.user_id, is_active: request.is_active });
     }
 
@@ -109,6 +132,7 @@ Deno.serve(async (req) => {
       user_metadata: { must_change_password: true },
     });
     if (pwErr) throw new FunctionError('VALIDATION_ERROR', 400);
+    await audit(request.user_id);
     return json(req, 200, { id: request.user_id, password_reset: true });
   } catch (e) {
     if (e instanceof FunctionError) {

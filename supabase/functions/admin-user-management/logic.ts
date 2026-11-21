@@ -1,7 +1,7 @@
 // Logika murni (tanpa Deno/jaringan) untuk admin-user-management agar dapat diuji di Vitest.
 
 export type ErrorCode =
-  'VALIDATION_ERROR' | 'FORBIDDEN' | 'UNAUTHENTICATED' | 'NOT_FOUND' | 'CONFLICT';
+  'VALIDATION_ERROR' | 'FORBIDDEN' | 'UNAUTHENTICATED' | 'NOT_FOUND' | 'CONFLICT' | 'INTERNAL';
 
 export class FunctionError extends Error {
   constructor(
@@ -94,4 +94,51 @@ export function assertManageableTarget(
 /** Ban sangat panjang = nonaktif (token refresh tidak dapat diperbarui); 'none' = aktif kembali. */
 export function banDuration(isActive: boolean): string {
   return isActive ? 'none' : '876000h';
+}
+
+export interface AuditEntry {
+  actor_id: string;
+  organization_id: null;
+  action: string;
+  entity_type: 'profile';
+  entity_id: string;
+  old_values: Record<string, unknown> | null;
+  new_values: Record<string, unknown> | null;
+}
+
+/** Entri audit untuk aksi akun. Kata sandi tidak pernah masuk ke audit (hanya penanda reset). */
+export function buildAuditEntry(
+  request: AdminRequest,
+  callerId: string,
+  targetId: string,
+): AuditEntry {
+  const base = {
+    actor_id: callerId,
+    organization_id: null,
+    entity_type: 'profile' as const,
+    entity_id: targetId,
+  };
+  switch (request.action) {
+    case 'create':
+      return {
+        ...base,
+        action: 'user.create',
+        old_values: null,
+        new_values: { email: request.email, full_name: request.full_name, role: 'admin' },
+      };
+    case 'set_active':
+      return {
+        ...base,
+        action: 'user.set_active',
+        old_values: { is_active: !request.is_active },
+        new_values: { is_active: request.is_active },
+      };
+    case 'reset_password':
+      return {
+        ...base,
+        action: 'user.reset_password',
+        old_values: null,
+        new_values: { password_reset: true },
+      };
+  }
 }

@@ -72,13 +72,11 @@ export const MENU: Record<MenuId, MenuItem> = {
     label: 'Organisasi',
     path: '/organisasi',
     icon: Building2,
-    availableIn: 'Milestone 3',
   },
   pengaturan: {
     id: 'pengaturan',
     label: 'Pengaturan',
     path: '/pengaturan',
     icon: Settings,
-    availableIn: 'Milestone 3',
   },
 };

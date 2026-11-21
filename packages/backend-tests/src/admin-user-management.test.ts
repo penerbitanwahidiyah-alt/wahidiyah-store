@@ -3,6 +3,7 @@ import {
   FunctionError,
   assertManageableTarget,
   banDuration,
+  buildAuditEntry,
   parseRequest,
 } from '../../../supabase/functions/admin-user-management/logic';
 
@@ -72,5 +73,40 @@ describe('banDuration', () => {
   it('nonaktif = ban panjang, aktif = none', () => {
     expect(banDuration(false)).toBe('876000h');
     expect(banDuration(true)).toBe('none');
+  });
+});
+
+describe('buildAuditEntry', () => {
+  it('create: mencatat email, nama, peran tetapi tidak pernah kata sandi', () => {
+    const req = parseRequest({
+      action: 'create',
+      email: 'a@b.test',
+      full_name: 'A',
+      password: 'rahasia-banget-1',
+    });
+    const entry = buildAuditEntry(req, 'caller', ID);
+    expect(entry).toMatchObject({
+      action: 'user.create',
+      actor_id: 'caller',
+      entity_id: ID,
+      old_values: null,
+    });
+    expect(JSON.stringify(entry)).not.toContain('rahasia-banget-1');
+  });
+
+  it('set_active: nilai sebelum dan sesudah', () => {
+    const entry = buildAuditEntry({ action: 'set_active', user_id: ID, is_active: false }, 'c', ID);
+    expect(entry.old_values).toEqual({ is_active: true });
+    expect(entry.new_values).toEqual({ is_active: false });
+  });
+
+  it('reset_password: hanya penanda, tanpa kata sandi', () => {
+    const entry = buildAuditEntry(
+      { action: 'reset_password', user_id: ID, password: 'sandi-sementara-1' },
+      'c',
+      ID,
+    );
+    expect(entry.new_values).toEqual({ password_reset: true });
+    expect(JSON.stringify(entry)).not.toContain('sandi-sementara-1');
   });
 });

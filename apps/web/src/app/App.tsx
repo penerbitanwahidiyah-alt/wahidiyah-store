@@ -4,6 +4,8 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
+import { OrganizationsPage } from '../features/organizations/OrganizationsPage';
+import { SettingsPage } from '../features/settings/SettingsPage';
 import { UsersPage } from '../features/users/UsersPage';
 import { AppShell } from './AppShell';
 import { useAuth } from './auth/AuthContext';
@@ -26,16 +28,7 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
   return visibleMenus(context, selectedOrgId).includes(menu) ? <>{children}</> : <ForbiddenPage />;
 }
 
-const COMING_SOON: MenuId[] = [
-  'kasir',
-  'transaksi',
-  'produk',
-  'inventori',
-  'keuangan',
-  'laporan',
-  'organisasi',
-  'pengaturan',
-];
+const COMING_SOON: MenuId[] = ['kasir', 'transaksi', 'produk', 'inventori', 'keuangan', 'laporan'];
 
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
@@ -110,6 +103,22 @@ export function App() {
           element={
             <RequireMenu menu="pengguna">
               <UsersPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.organisasi.path}
+          element={
+            <RequireMenu menu="organisasi">
+              <OrganizationsPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.pengaturan.path}
+          element={
+            <RequireMenu menu="pengaturan">
+              <SettingsPage />
             </RequireMenu>
           }
         />
