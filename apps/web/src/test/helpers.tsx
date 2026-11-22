@@ -68,6 +68,20 @@ export const stockCtx: MyContext = {
   ],
 };
 
+const finance = (
+  permissions: Array<'finance.record' | 'finance.view'>,
+  access: 'manage' | 'view' = 'manage',
+): MyContext => ({
+  profile: { id: 'f', email: 'f@x.test', full_name: 'Petugas Keuangan', role: 'admin' },
+  memberships: [
+    { organization_id: ORG_A, code: 'BTWP', name: 'BTWP', access_level: access, permissions },
+  ],
+});
+/** finance.record + finance.view */
+export const financeCtx = finance(['finance.record', 'finance.view']);
+/** hanya finance.view (akses view) */
+export const viewerCtx = finance(['finance.view'], 'view');
+
 export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
     status: 'ready',

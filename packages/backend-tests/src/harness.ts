@@ -10,7 +10,7 @@ const MIGRATIONS_DIR = join(here, '../../../supabase/migrations');
  * Meniru bagian Supabase yang dipakai migrasi: peran (anon/authenticated/service_role),
  * skema auth (auth.users, auth.uid()). Pengujian dengan Postgres nyata (PGlite), bukan mock.
  */
-const SUPABASE_STUB = `
+export const SUPABASE_STUB = `
   create role anon nologin;
   create role authenticated nologin;
   create role service_role nologin bypassrls;
@@ -38,6 +38,14 @@ const SUPABASE_STUB = `
   grant select, insert, update, delete on storage.objects to anon, authenticated;
   grant select on storage.buckets to anon, authenticated;
 `;
+
+/** Isi seluruh migrasi berurutan (dipakai juga oleh harness Postgres sungguhan). */
+export function loadMigrations(): string[] {
+  return readdirSync(MIGRATIONS_DIR)
+    .filter((f) => f.endsWith('.sql'))
+    .sort()
+    .map((f) => readFileSync(join(MIGRATIONS_DIR, f), 'utf8'));
+}
 
 export async function createDb(): Promise<PGlite> {
   const db = new PGlite();

@@ -5,6 +5,7 @@ import { Button } from '../components/ui';
 import { cn } from '../lib/cn';
 import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
+import { SessionChip } from './SessionChip';
 
 /** Kerangka umum: sidebar sadar izin + top bar dengan pemilih organisasi (UI/UX 1.4). */
 export function AppShell() {
@@ -69,6 +70,7 @@ export function AppShell() {
                 {context.memberships[0]?.code ?? 'Tanpa organisasi'}
               </span>
             )}
+            <SessionChip />
           </div>
           <div className="flex items-center gap-3">
             <span className="text-body">{context.profile.full_name}</span>

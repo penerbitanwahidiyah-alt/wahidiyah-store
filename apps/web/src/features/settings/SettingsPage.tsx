@@ -3,6 +3,7 @@ import type { KeyboardEvent } from 'react';
 import { Card } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { AuditLogPanel } from './AuditLogPanel';
+import { ExpenseCategoriesPanel } from './ExpenseCategoriesPanel';
 import { GeneralSettings } from './GeneralSettings';
 
 const TABS = [
@@ -76,11 +77,7 @@ export function SettingsPage() {
             Pengaturan visibilitas data publik tersedia di Milestone 10 bersama aplikasi mobile.
           </Placeholder>
         ) : null}
-        {tab === 'kategori' ? (
-          <Placeholder>
-            Pengelolaan kategori pengeluaran tersedia di Milestone 7 bersama modul keuangan.
-          </Placeholder>
-        ) : null}
+        {tab === 'kategori' ? <ExpenseCategoriesPanel /> : null}
         {tab === 'audit' ? <AuditLogPanel /> : null}
         {tab === 'sesi' ? (
           <Placeholder>

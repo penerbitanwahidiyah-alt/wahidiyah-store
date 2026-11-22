@@ -7,6 +7,8 @@ import {
   renderWithAuth,
   superAdminCtx,
   ORG_A,
+  financeCtx,
+  viewerCtx,
 } from '../test/helpers';
 import { App } from './App';
 
@@ -86,6 +88,29 @@ describe('App (routing dan guard)', () => {
       '/inventori/pergerakan',
     );
     expect(screen.getByRole('heading', { name: /^Pergerakan Stok/ })).toBeInTheDocument();
+  });
+
+  it('rute keuangan: pencatat membuka form pengeluaran (bukan halaman ditolak); pemegang hak lihat saja ditolak', async () => {
+    const { unmount } = renderWithAuth(
+      <App />,
+      authValue({ context: financeCtx, selectedOrgId: ORG_A }),
+      '/keuangan/pengeluaran/baru',
+    );
+    // Tanpa Supabase terkonfigurasi, form memuat lalu menampilkan galat muat; yang penting bukan halaman ditolak.
+    expect(await screen.findByRole('alert')).toHaveTextContent('Aplikasi belum dikonfigurasi.');
+    expect(screen.queryByRole('heading', { name: 'Tidak ada akses' })).not.toBeInTheDocument();
+    unmount();
+    renderWithAuth(
+      <App />,
+      authValue({ context: viewerCtx, selectedOrgId: ORG_A }),
+      '/keuangan/pengeluaran/baru',
+    );
+    expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();
+  });
+
+  it('kasir (pos.sell saja) tidak dapat membuka /keuangan', () => {
+    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/keuangan');
+    expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();
   });
 
   it('halaman yang belum dibangun menyebut milestone-nya', () => {

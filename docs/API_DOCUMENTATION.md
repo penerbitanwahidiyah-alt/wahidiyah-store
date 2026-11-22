@@ -128,6 +128,18 @@ Error `NOT_FOUND` dipakai juga untuk objek di organisasi tanpa akses, agar keber
 | **Perilaku** | `opening_balance` = `counted_cash` sesi tertutup terakhir, atau 0 bila belum ada |
 | **Error** | `FORBIDDEN`, `SESSION_ALREADY_OPEN` |
 
+### 2.7a Dukungan keuangan (Milestone 7)
+
+| Objek | Jenis | Keterangan |
+|---|---|---|
+| `current_session_status(p_organization_id)` | RPC (definer) | `{status:'open'\|'closed', session_id, opened_at}` untuk semua anggota organisasi, tanpa saldo; non-anggota `NOT_FOUND` |
+| `fund_balance(p_fund)` | Fungsi (definer) | Saldo sumber dana; `null` bila tidak berhak; dana bersama dihitung dari seluruh alokasi lintas organisasi |
+| `v_fund_balances`, `v_cash_transactions` | View (invoker) | Saldo per sumber dana; mutasi kas dengan nama kategori, nama penginput, dan penanda `is_reversed` |
+| `expense_categories` | Tabel | Dibaca semua pengguna aktif; ditulis Super Admin (kolom `name`, `sort_order`, `is_active`); diaudit |
+| Bucket `receipts` | Storage | Nota pengeluaran; path `{organization_id}/{berkas}` |
+
+**Aksi audit tambahan:** `cash.open`, `finance.income`, `finance.expense`, `finance.reverse`, `expense_category.create`, `expense_category.update`. `finance.record` mengimplikasikan hak lihat data keuangan organisasi; dana bersama hanya untuk Super Admin atau pengguna ber-`finance.record` di semua organisasi `[Q-1]`. Pembalikan pemasukan (`income_reversal`) ditolak `INSUFFICIENT_FUND` bila dana sudah dipakai.
+
 ### 2.8 `submit_cash_count` — CASH-5 `[A-1]`
 
 | | |

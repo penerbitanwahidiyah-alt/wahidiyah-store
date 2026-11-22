@@ -4,6 +4,11 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
+import { ExpenseFormPage } from '../features/finance/ExpenseFormPage';
+import { ExpensesPage } from '../features/finance/ExpensesPage';
+import { FinanceOverviewPage } from '../features/finance/FinanceOverviewPage';
+import { FundsPage } from '../features/finance/FundsPage';
+import { IncomePage } from '../features/finance/IncomePage';
 import { InventoryPage } from '../features/inventory/InventoryPage';
 import { MovementsPage } from '../features/inventory/MovementsPage';
 import { CategoriesPage } from '../features/products/CategoriesPage';
@@ -33,7 +38,7 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
   return visibleMenus(context, selectedOrgId).includes(menu) ? <>{children}</> : <ForbiddenPage />;
 }
 
-const COMING_SOON: MenuId[] = ['kasir', 'transaksi', 'keuangan', 'laporan'];
+const COMING_SOON: MenuId[] = ['kasir', 'transaksi', 'laporan'];
 
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
@@ -124,6 +129,46 @@ export function App() {
           element={
             <RequireMenu menu="inventori">
               <MovementsPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.keuangan.path}
+          element={
+            <RequireMenu menu="keuangan">
+              <FinanceOverviewPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/keuangan/pemasukan"
+          element={
+            <RequireMenu menu="keuangan">
+              <IncomePage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/keuangan/pengeluaran"
+          element={
+            <RequireMenu menu="keuangan">
+              <ExpensesPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/keuangan/pengeluaran/baru"
+          element={
+            <RequireMenu menu="keuangan">
+              <ExpenseFormPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/keuangan/sumber-dana"
+          element={
+            <RequireMenu menu="keuangan">
+              <FundsPage />
             </RequireMenu>
           }
         />

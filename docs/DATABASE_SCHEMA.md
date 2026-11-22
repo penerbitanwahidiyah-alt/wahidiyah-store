@@ -404,9 +404,9 @@ RLS **diaktifkan dan di-`FORCE`** pada semua tabel. Tanpa kebijakan = tanpa akse
 | `products` | `can_view_org` | INSERT/UPDATE: `has_perm(org,'product.manage')` dengan *WITH CHECK* organisasi sama; kolom `stock_qty` tidak dapat diubah (column privilege); DELETE: tidak ada |
 | `stock_movements` | `can_view_org` | Tidak (RPC) |
 | `transactions`, `transaction_items` | `can_view_org` | Tidak (RPC) |
-| `cash_sessions` | `has_perm(org,'finance.view')` atau `has_perm(org,'cash.count')` | Tidak (RPC) |
-| `cash_transactions`, `cash_transaction_allocations` | `has_perm(org,'finance.view')` | Tidak (RPC) |
-| `fund_sources` | dana organisasi: `has_perm(org,'finance.view')`; dana bersama: pengguna dengan `finance.view` di organisasi mana pun | Tidak |
+| `cash_sessions` | `can_see_finance(org)` atau `has_perm(org,'cash.count')`; kasir hanya mengetahui status lewat `current_session_status` (tanpa saldo) | Tidak (RPC) |
+| `cash_transactions`, `cash_transaction_allocations` | `can_see_finance(org)` (alokasi mengikuti header yang terlihat) | Tidak (RPC); append-only |
+| `fund_sources` | dana organisasi: `can_see_finance(org)`; dana bersama: pengguna dengan `can_see_finance` di organisasi mana pun | Tidak |
 | `expense_categories` | semua pengguna terautentikasi aktif | Super Admin |
 | `visibility_settings` | Super Admin | Tidak (RPC `set_visibility`) |
 | `app_settings` | Super Admin | Super Admin |
@@ -414,6 +414,15 @@ RLS **diaktifkan dan di-`FORCE`** pada semua tabel. Tanpa kebijakan = tanpa akse
 | `receipt_counters` | Tidak | Tidak |
 
 Catatan: Admin dengan akses `view` pada organisasi lain hanya mendapat `SELECT`; semua penulisan lewat RPC yang memeriksa `has_perm` dan level `manage` `[D-001]`.
+
+### 8.2a Keputusan implementasi keuangan (Milestone 7)
+
+- **`can_see_finance(org)`** = `finance.view` **atau** `finance.record`. Pencatat harus dapat melihat saldo untuk mengalokasikan pengeluaran, sehingga `finance.record` mengimplikasikan hak lihat data keuangan organisasinya.
+- **Dana bersama** (`can_use_shared_funds`): hanya Super Admin atau Admin dengan `finance.record` pada **semua** organisasi aktif `[Q-1, D-012]`.
+- **Saldo dana bersama** dihitung lewat fungsi `SECURITY DEFINER` (`fund_balance`) dari seluruh alokasi, bukan hanya baris yang lolos RLS, karena dana ini dipakai lintas organisasi. Fungsi mengembalikan `null` bila pemanggil tidak berhak.
+- **Integritas buku besar**: trigger `BEFORE INSERT` memvalidasi cakupan dan jenis sumber dana serta pasangan pembalikan; *constraint trigger* tertunda memastikan total alokasi = nominal header saat commit (di kedua sisi: header dan alokasi); `UPDATE`, `DELETE`, `TRUNCATE` ditolak (`LEDGER_IMMUTABLE`).
+- **Jenis `income_reversal`** (arah keluar) ditambahkan agar pemasukan dapat dibalik.
+- **Bucket `receipts`**: privat, 5 MB, JPG/PNG/WebP/PDF; baca `can_see_finance`, tulis `finance.record`; tanpa kebijakan UPDATE/DELETE (bukti tidak dapat diubah klien).
 
 ### 8.3 Hak akses (GRANT)
 

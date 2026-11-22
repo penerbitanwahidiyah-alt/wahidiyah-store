@@ -13,6 +13,22 @@ describe('errors', () => {
     expect(extractAppCode('sesuatu lain')).toBeUndefined();
   });
 
+  it('kode keuangan dikenali dan dipetakan ke pesan khusus', () => {
+    for (const code of [
+      'SESSION_CLOSED',
+      'SESSION_ALREADY_OPEN',
+      'ALLOCATION_MISMATCH',
+      'INSUFFICIENT_FUND',
+      'FUND_NOT_ALLOWED',
+      'ALREADY_REVERSED',
+    ]) {
+      expect(extractAppCode(code)).toBe(code);
+      expect(messageForAppError({ message: code })).not.toBe('Terjadi kesalahan. Coba lagi.');
+    }
+    expect(messageForAppError({ message: 'SESSION_CLOSED' })).toMatch(/Kas belum dibuka/);
+    expect(messageForAppError({ message: 'INSUFFICIENT_FUND' })).toMatch(/Saldo sumber dana/);
+  });
+
   it('INSUFFICIENT_STOCK dikenali dan dipetakan', () => {
     expect(extractAppCode('INSUFFICIENT_STOCK')).toBe('INSUFFICIENT_STOCK');
     expect(messageForAppError({ message: 'INSUFFICIENT_STOCK' })).toMatch(/Stok tidak mencukupi/);

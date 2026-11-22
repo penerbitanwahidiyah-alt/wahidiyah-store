@@ -7,6 +7,12 @@ const loadAuditLogs = vi.fn();
 const loadAppSettings = vi.fn();
 const setAppSetting = vi.fn();
 
+vi.mock('../../services/finance', () => ({
+  listExpenseCategories: vi.fn(async () => ({ ok: true, categories: [] })),
+  createExpenseCategory: vi.fn(),
+  updateExpenseCategory: vi.fn(),
+}));
+
 vi.mock('../../services/admin', () => ({
   AUDIT_PAGE_SIZE: 50,
   loadAuditLogs: (...a: unknown[]) => loadAuditLogs(...a),
@@ -131,11 +137,13 @@ describe('SettingsPage (W-19)', () => {
     expect(await screen.findByText('Belum ada catatan audit.')).toBeInTheDocument();
   });
 
-  it('tab yang bergantung modul lain menyebut milestone-nya', async () => {
+  it('tab Visibilitas Publik menyebut milestone-nya; tab Kategori memuat panel kategori pengeluaran', async () => {
     render();
     await userEvent.click(screen.getByRole('tab', { name: 'Visibilitas Publik' }));
     expect(screen.getByText(/Milestone 10/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Kategori Pengeluaran' }));
-    expect(screen.getByText(/Milestone 7/)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: 'Kategori pengeluaran' }),
+    ).toBeInTheDocument();
   });
 });

@@ -11,7 +11,7 @@ Dokumen perancangan ada di [`docs/`](docs): PRD, UI/UX, Technical Design, Databa
 
 ## Status
 
-Milestone 1 (fondasi), 2 (autentikasi dan izin), 3 (organisasi dan audit log), 4 (produk dan kategori), dan 5 (inventori) selesai. Berikutnya Milestone 7 (keuangan), lalu 6 (POS) sesuai urutan kerja D-018. Lihat `docs/IMPLEMENTATION_PLAN.md`.
+Milestone 1 (fondasi), 2 (autentikasi dan izin), 3 (organisasi dan audit log), 4 (produk dan kategori), 5 (inventori), dan 7 (keuangan) selesai. Berikutnya Milestone 6 (POS), lalu 8 (sesi kas penuh dan cash flow) sesuai urutan kerja D-018. Lihat `docs/IMPLEMENTATION_PLAN.md`.
 
 ### Menyiapkan backend (Milestone 2)
 
@@ -21,7 +21,12 @@ Milestone 1 (fondasi), 2 (autentikasi dan izin), 3 (organisasi dan audit log), 4
 3. Buat Super Admin pertama (nilai dari environment, bukan argumen): lihat komentar di `scripts/create-super-admin.mjs`.
 4. Isi `.env.local` web dengan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_ANON_KEY` (kunci anon, bukan service_role).
 
-Uji basis data berjalan tanpa Docker di `packages/backend-tests` (Postgres WASM/PGlite) dan juga di CI.
+Uji basis data berjalan tanpa Docker di `packages/backend-tests`:
+
+- **PGlite** (Postgres WASM): uji RLS, constraint, RPC, dan uji properti.
+- **embedded-postgres** (Postgres sungguhan, banyak koneksi): `src/concurrency.test.ts` membuktikan kunci baris pada stok, sumber dana, pembalikan, dan sesi kas. Di mesin yang memakai root, harness membuat pengguna `postgres` otomatis.
+
+Semua berjalan lewat `pnpm test` dan di CI.
 
 ## Prasyarat
 
