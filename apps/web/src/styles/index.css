@@ -51,3 +51,23 @@
     }
   }
 }
+
+/* Struk digital: hanya area struk yang dicetak (D-008). */
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 80mm;
+    padding: 4mm;
+    background: #fff;
+    color: #000;
+  }
+}

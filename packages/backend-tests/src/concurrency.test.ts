@@ -8,6 +8,8 @@ const SA = '00000000-0000-4000-8000-000000000001';
 const INV = '00000000-0000-4000-8000-0000000000a1'; // BTWP: inventory.adjust
 const FIN_AB = '00000000-0000-4000-8000-0000000000e1'; // BTWP + BUWP: finance.record
 const FIN_A = '00000000-0000-4000-8000-0000000000a2'; // BTWP: finance.record
+const KAS = '00000000-0000-4000-8000-0000000000a5'; // BTWP: pos.sell
+const VOIDER = '00000000-0000-4000-8000-0000000000a6'; // BTWP: pos.sell + pos.void
 
 let real: RealPg;
 let btwp: string;
@@ -83,6 +85,8 @@ beforeAll(async () => {
     [INV, 'inv', 'admin'],
     [FIN_AB, 'fab', 'admin'],
     [FIN_A, 'fa', 'admin'],
+    [KAS, 'kas', 'admin'],
+    [VOIDER, 'voider', 'admin'],
   ]) {
     await real.admin.query('insert into auth.users (id, email) values ($1,$2)', [
       id,
@@ -98,8 +102,8 @@ beforeAll(async () => {
   await real.admin.query(
     `insert into public.organization_members (user_id, organization_id, access_level, permissions) values
        ($1,$2,'manage','{inventory.adjust}'), ($3,$2,'manage','{finance.record}'), ($3,$4,'manage','{finance.record}'),
-       ($5,$2,'manage','{finance.record}')`,
-    [INV, btwp, FIN_AB, buwp, FIN_A],
+       ($5,$2,'manage','{finance.record}'), ($6,$2,'manage','{pos.sell}'), ($7,$2,'manage','{pos.sell,pos.void}')`,
+    [INV, btwp, FIN_AB, buwp, FIN_A, KAS, VOIDER],
   );
   categoryId = await scalar(`select id from public.expense_categories where name='Transportasi'`);
 }, 180_000);
@@ -292,5 +296,189 @@ describe('konkurensi nyata: keuangan', () => {
       `select id from public.fund_sources where source_type <> 'cash_variance' and public._fund_balance(id) < 0`,
     );
     expect(negative.rows).toEqual([]);
+  });
+});
+
+describe('konkurensi nyata: penjualan (POS)', () => {
+  type SaleResult = { transaction_id: string; receipt_no: string; replayed: boolean };
+  let sales: string;
+  let uid = 0;
+  const idem = () => `00000000-0000-4000-9100-${String(++uid).padStart(12, '0')}`;
+
+  const sell = (
+    sub: string,
+    items: Array<{ product_id: string; quantity: number }>,
+    received: number,
+    key = idem(),
+  ) =>
+    asUser(
+      real.pool,
+      sub,
+      async (c) =>
+        (
+          await c.query<{ r: SaleResult }>(
+            'select public.create_sale($1,$2,$3::jsonb,$4,null) as r',
+            [btwp, key, JSON.stringify(items), received],
+          )
+        ).rows[0]!.r,
+    );
+  const voidTx = (sub: string, id: string) =>
+    asUser(real.pool, sub, (c) =>
+      c.query('select public.void_sale($1,$2)', [id, 'Pembatalan serentak']),
+    );
+  const stockOf = async (p: string) =>
+    Number(await scalar('select stock_qty from public.products where id=$1', [p]));
+  const movementSum = async (p: string) =>
+    Number(
+      await scalar(
+        'select coalesce(sum(quantity_delta),0) from public.stock_movements where product_id=$1',
+        [p],
+      ),
+    );
+
+  beforeAll(async () => {
+    sales = await fund('BTWP', 'sales_proceeds');
+    const open = await scalar(
+      `select count(*) from public.cash_sessions where organization_id=$1 and status='open'`,
+      [btwp],
+    );
+    if (Number(open) === 0)
+      await asUser(real.pool, SA, (c) => c.query('select public.open_cash_session($1)', [btwp]));
+  }, 60_000);
+
+  it('12 penjualan serentak pada stok 5: tepat 5 berhasil, 7 INSUFFICIENT_STOCK; stok 0; nomor struk unik', async () => {
+    const p = await newProduct(btwp, 'Rebutan POS', 5);
+    const before = await bal(sales);
+    const res = await settleAll(
+      Array.from({ length: 12 }, () => () => sell(KAS, [{ product_id: p, quantity: 1 }], 1_000)),
+    );
+    expect(countOk(res)).toBe(5);
+    expect(messages(res).every((m) => /INSUFFICIENT_STOCK/.test(m))).toBe(true);
+    expect(await stockOf(p)).toBe(0);
+    expect(await bal(sales)).toBe(before + 5 * 1_000);
+    expect(await movementSum(p)).toBe(0);
+  });
+
+  it('8 permintaan dengan kunci idempotency sama serentak: semua berhasil, satu transaksi, stok berkurang sekali', async () => {
+    const p = await newProduct(btwp, 'Idempoten', 20);
+    const k = idem();
+    const txBefore = Number(await scalar('select count(*) from public.transactions'));
+    const results: SaleResult[] = [];
+    const res = await settleAll(
+      Array.from({ length: 8 }, () => async () => {
+        results.push(await sell(KAS, [{ product_id: p, quantity: 2 }], 5_000, k));
+      }),
+    );
+    expect(countOk(res)).toBe(8);
+    expect(new Set(results.map((r) => r.transaction_id)).size).toBe(1);
+    expect(results.filter((r) => r.replayed).length).toBe(7);
+    expect(Number(await scalar('select count(*) from public.transactions')) - txBefore).toBe(1);
+    expect(await stockOf(p)).toBe(18);
+  });
+
+  it('penjualan serentak dengan urutan item terbalik tidak deadlock; stok dan kas konsisten', async () => {
+    const a = await newProduct(btwp, 'Urutan A', 100);
+    const b = await newProduct(btwp, 'Urutan B', 100);
+    const before = await bal(sales);
+    const ab = [
+      { product_id: a, quantity: 1 },
+      { product_id: b, quantity: 1 },
+    ];
+    const ba = [...ab].reverse();
+    const res = await settleAll([
+      ...Array.from({ length: 12 }, () => () => sell(KAS, ab, 5_000)),
+      ...Array.from({ length: 12 }, () => () => sell(KAS, ba, 5_000)),
+    ]);
+    expect(messages(res).filter((m) => /deadlock/i.test(m))).toEqual([]);
+    expect(countOk(res)).toBe(24);
+    expect(await stockOf(a)).toBe(76);
+    expect(await stockOf(b)).toBe(76);
+    expect(await bal(sales)).toBe(before + 24 * 2_000);
+  });
+
+  it('nomor struk gapless dan unik pada 20 penjualan serentak', async () => {
+    const p = await newProduct(btwp, 'Struk', 100);
+    const before = Number(
+      await scalar(
+        `select coalesce(max(last_no),0) from public.receipt_counters where organization_id=$1`,
+        [btwp],
+      ),
+    );
+    const results: SaleResult[] = [];
+    const res = await settleAll(
+      Array.from({ length: 20 }, () => async () => {
+        results.push(await sell(KAS, [{ product_id: p, quantity: 1 }], 1_000));
+      }),
+    );
+    expect(countOk(res)).toBe(20);
+    const nums = results.map((r) => Number(r.receipt_no.split('-')[1])).sort((x, y) => x - y);
+    expect(nums).toEqual(Array.from({ length: 20 }, (_, i) => before + i + 1));
+  });
+
+  it('6 pembatalan serentak atas satu transaksi: tepat satu berhasil; stok dan kas dipulihkan sekali', async () => {
+    const p = await newProduct(btwp, 'Batal', 10);
+    const t = await sell(KAS, [{ product_id: p, quantity: 3 }], 10_000);
+    expect(await stockOf(p)).toBe(7);
+    const balBefore = await bal(sales);
+    const res = await settleAll(
+      Array.from({ length: 6 }, () => () => voidTx(VOIDER, t.transaction_id)),
+    );
+    expect(countOk(res)).toBe(1);
+    expect(messages(res).every((m) => /ALREADY_REVERSED/.test(m))).toBe(true);
+    expect(await stockOf(p)).toBe(10);
+    expect(await bal(sales)).toBe(balBefore - 3_000);
+    expect(
+      Number(
+        await scalar(
+          `select count(*) from public.stock_movements where transaction_id=$1 and movement_type='void_return'`,
+          [t.transaction_id],
+        ),
+      ),
+    ).toBe(1);
+  });
+
+  it('penjualan dan pembatalan serentak pada produk yang sama: stok = jumlah pergerakan, tidak ada deadlock', async () => {
+    const p = await newProduct(btwp, 'Campur POS', 30);
+    const seeds: SaleResult[] = [];
+    for (let i = 0; i < 6; i++)
+      seeds.push(await sell(KAS, [{ product_id: p, quantity: 2 }], 5_000));
+    const res = await settleAll([
+      ...seeds.map((s) => () => voidTx(VOIDER, s.transaction_id)),
+      ...Array.from({ length: 10 }, () => () => sell(KAS, [{ product_id: p, quantity: 1 }], 2_000)),
+    ]);
+    expect(messages(res).filter((m) => /deadlock/i.test(m))).toEqual([]);
+    expect(messages(res).every((m) => /INSUFFICIENT_FUND|INSUFFICIENT_STOCK/.test(m))).toBe(true);
+    expect(await stockOf(p)).toBe(await movementSum(p));
+    const ledger = (
+      await real.admin.query<{ quantity_delta: number; balance_after: number }>(
+        'select quantity_delta, balance_after from public.stock_movements where product_id=$1 order by id',
+        [p],
+      )
+    ).rows;
+    let running = 0;
+    for (const m of ledger) {
+      running += m.quantity_delta;
+      expect(m.balance_after).toBe(running);
+    }
+  });
+
+  it('invarian akhir: item = total, hasil penjualan = jumlah transaksi selesai, pembatalan menetralkan stok dan kas', async () => {
+    const mismatch = await real.admin.query(
+      `select t.id from public.transactions t join (select transaction_id, sum(subtotal) s from public.transaction_items group by 1) i on i.transaction_id = t.id where i.s <> t.total_amount`,
+    );
+    expect(mismatch.rows).toEqual([]);
+    const completed = Number(
+      await scalar(
+        `select coalesce(sum(total_amount),0) from public.transactions where status='completed' and organization_id=$1`,
+        [btwp],
+      ),
+    );
+    expect(await bal(sales)).toBe(completed);
+    const unbalanced = await real.admin.query(
+      `select t.id from public.transactions t where t.status='voided' and ((select coalesce(sum(quantity_delta),0) from public.stock_movements m where m.transaction_id=t.id) <> 0 or (select coalesce(sum(case when ct.direction='in' then ct.amount else -ct.amount end),0) from public.cash_transactions ct where ct.transaction_id=t.id) <> 0)`,
+    );
+    expect(unbalanced.rows).toEqual([]);
+    const products = await real.admin.query<{ id: string }>('select id from public.products');
+    for (const r of products.rows) expect(await stockOf(r.id)).toBe(await movementSum(r.id));
   });
 });

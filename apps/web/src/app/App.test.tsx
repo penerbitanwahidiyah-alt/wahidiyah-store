@@ -114,7 +114,11 @@ describe('App (routing dan guard)', () => {
   });
 
   it('halaman yang belum dibangun menyebut milestone-nya', () => {
-    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/transaksi');
-    expect(screen.getByText(/Milestone 6/)).toBeInTheDocument();
+    renderWithAuth(
+      <App />,
+      authValue({ context: superAdminCtx, selectedOrgId: ORG_A }),
+      '/laporan',
+    );
+    expect(screen.getByText(/Milestone 9/)).toBeInTheDocument();
   });
 });

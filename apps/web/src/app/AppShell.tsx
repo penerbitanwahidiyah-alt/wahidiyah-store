@@ -1,6 +1,6 @@
 import { visibleMenus } from '@wahidiyah/shared';
 import { LogOut } from 'lucide-react';
-import { NavLink, Outlet } from 'react-router-dom';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Button } from '../components/ui';
 import { cn } from '../lib/cn';
 import { useAuth } from './auth/AuthContext';
@@ -10,39 +10,43 @@ import { SessionChip } from './SessionChip';
 /** Kerangka umum: sidebar sadar izin + top bar dengan pemilih organisasi (UI/UX 1.4). */
 export function AppShell() {
   const { context, selectedOrgId, setSelectedOrgId, signOut } = useAuth();
+  const { pathname } = useLocation();
   if (!context) return null;
+  const kasirMode = pathname.startsWith('/kasir');
 
   const isSuperAdmin = context.profile.role === 'super_admin';
   const menus = visibleMenus(context, selectedOrgId);
 
   return (
     <div className="flex min-h-screen">
-      <aside className="w-60 shrink-0 border-r border-border bg-surface/80 p-4 backdrop-blur">
-        <p className="mb-6 px-2 text-h3">Wahidiyah Store</p>
-        <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
-          {menus.map((id) => {
-            const item = MENU[id];
-            const Icon = item.icon;
-            return (
-              <NavLink
-                key={id}
-                to={item.path}
-                className={({ isActive }) =>
-                  cn(
-                    'flex h-10 items-center gap-3 rounded-md px-3 text-body',
-                    isActive
-                      ? 'bg-surface-2 font-medium text-ink'
-                      : 'text-ink-muted hover:bg-surface-2',
-                  )
-                }
-              >
-                <Icon className="h-5 w-5" aria-hidden="true" />
-                {item.label}
-              </NavLink>
-            );
-          })}
-        </nav>
-      </aside>
+      {kasirMode ? null : (
+        <aside className="w-60 shrink-0 border-r border-border bg-surface/80 p-4 backdrop-blur">
+          <p className="mb-6 px-2 text-h3">Wahidiyah Store</p>
+          <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
+            {menus.map((id) => {
+              const item = MENU[id];
+              const Icon = item.icon;
+              return (
+                <NavLink
+                  key={id}
+                  to={item.path}
+                  className={({ isActive }) =>
+                    cn(
+                      'flex h-10 items-center gap-3 rounded-md px-3 text-body',
+                      isActive
+                        ? 'bg-surface-2 font-medium text-ink'
+                        : 'text-ink-muted hover:bg-surface-2',
+                    )
+                  }
+                >
+                  <Icon className="h-5 w-5" aria-hidden="true" />
+                  {item.label}
+                </NavLink>
+              );
+            })}
+          </nav>
+        </aside>
+      )}
 
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between border-b border-border bg-surface/80 px-6 backdrop-blur">

@@ -424,6 +424,13 @@ Catatan: Admin dengan akses `view` pada organisasi lain hanya mendapat `SELECT`;
 - **Jenis `income_reversal`** (arah keluar) ditambahkan agar pemasukan dapat dibalik.
 - **Bucket `receipts`**: privat, 5 MB, JPG/PNG/WebP/PDF; baca `can_see_finance`, tulis `finance.record`; tanpa kebijakan UPDATE/DELETE (bukti tidak dapat diubah klien).
 
+### 8.2b Keputusan implementasi POS (Milestone 6)
+
+- `transactions` dan `transaction_items` ditulis hanya oleh `create_sale` dan `void_sale`. Perubahan yang diizinkan pada `transactions` hanyalah `completed → voided` (trigger `guard_transaction_update`); `DELETE` dan `TRUNCATE` ditolak.
+- Total transaksi = Σ subtotal item, diperiksa saat commit di kedua tabel (`TOTAL_MISMATCH`). Item menyimpan nama dan harga saat transaksi `[BR-15]` dan terkunci ke organisasi yang sama lewat FK komposit.
+- FK `stock_movements.transaction_id` dan `cash_transactions.transaction_id` ke `transactions` kini berlaku (ditunda dari Milestone 5 dan 7).
+- `receipt_counters` tidak dapat diakses klien; nomor struk dibuat lewat UPSERT atomik.
+
 ### 8.3 Hak akses (GRANT)
 
 - `REVOKE ALL` dari `PUBLIC` dan `anon` pada seluruh tabel, view, dan sequence di skema `public`.

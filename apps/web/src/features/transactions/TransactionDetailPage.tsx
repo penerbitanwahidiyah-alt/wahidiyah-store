@@ -1,0 +1,242 @@
+import { can, formatIDR } from '@wahidiyah/shared';
+import { Receipt as ReceiptIcon, TriangleAlert, Undo2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { useAuth } from '../../app/auth/AuthContext';
+import { Badge, Button, Card, Dialog, Input, Skeleton, Table, Td, Th } from '../../components/ui';
+import { formatDateTimeWIB } from '../../lib/format';
+import { priceToMinor } from '../../lib/price';
+import { getTransaction, voidSale } from '../../services/pos';
+import type { TransactionItemRow, TransactionRow } from '../../services/pos';
+import { Receipt } from '../pos/Receipt';
+
+type State =
+  | { phase: 'loading' }
+  | { phase: 'error'; message: string }
+  | { phase: 'ready'; tx: TransactionRow; items: TransactionItemRow[] };
+
+/** W-10. Detail transaksi, struk digital, dan pembatalan (hanya pos.void). */
+export function TransactionDetailPage() {
+  const { id } = useParams();
+  const { context, selectedOrgId: orgId } = useAuth();
+  const org = context?.memberships.find((m) => m.organization_id === orgId) ?? null;
+  const canVoid = Boolean(context && orgId && can(context, orgId, 'pos.void'));
+  const [state, setState] = useState<State>({ phase: 'loading' });
+  const [showReceipt, setShowReceipt] = useState(false);
+  const [voiding, setVoiding] = useState(false);
+  const [notice, setNotice] = useState<string>();
+
+  const load = useCallback(async () => {
+    if (!id) return;
+    const res = await getTransaction(id);
+    if (!res.ok) return setState({ phase: 'error', message: res.message });
+    if (!res.transaction || res.transaction.organization_id !== orgId)
+      return setState({ phase: 'error', message: 'Transaksi tidak ditemukan.' });
+    setState({ phase: 'ready', tx: res.transaction, items: res.items });
+  }, [id, orgId]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  if (state.phase === 'loading') return <Skeleton className="h-64 max-w-3xl" />;
+  if (state.phase === 'error') {
+    return (
+      <div
+        role="alert"
+        className="max-w-3xl rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger"
+      >
+        {state.message}{' '}
+        <Link className="underline" to="/transaksi">
+          Kembali ke daftar
+        </Link>
+      </div>
+    );
+  }
+  const { tx, items } = state;
+  const voided = tx.status === 'voided';
+
+  return (
+    <div className="max-w-3xl">
+      <nav aria-label="Breadcrumb" className="mb-2 text-caption text-ink-muted">
+        <Link className="underline" to="/transaksi">
+          Transaksi
+        </Link>{' '}
+        / {tx.receipt_no}
+      </nav>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="text-h1">{tx.receipt_no}</h1>
+        {voided ? (
+          <Badge tone="neutral" icon={Undo2}>
+            Dibatalkan
+          </Badge>
+        ) : (
+          <Badge tone="success">Selesai</Badge>
+        )}
+        {tx.has_oversell ? (
+          <Badge tone="warning" icon={TriangleAlert}>
+            Melebihi stok
+          </Badge>
+        ) : null}
+      </div>
+      {notice ? (
+        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
+          {notice}
+        </p>
+      ) : null}
+
+      <Card className="mb-4">
+        <p className="text-body">
+          {formatDateTimeWIB(tx.created_at)} · Penginput: {tx.created_by_name ?? '—'} · {org?.code}
+        </p>
+        {tx.has_oversell ? (
+          <p className="mt-2 text-caption text-warning">
+            Alasan melebihi stok: {tx.oversell_reason}
+          </p>
+        ) : null}
+        {voided ? (
+          <p className="mt-2 text-caption text-ink-muted">
+            Dibatalkan {tx.voided_at ? formatDateTimeWIB(tx.voided_at) : ''} oleh{' '}
+            {tx.voided_by_name ?? '—'}. Alasan: {tx.void_reason}. Stok dikembalikan dan kas dibalik;
+            catatan asli tetap tersimpan.
+          </p>
+        ) : null}
+      </Card>
+
+      <Table>
+        <thead>
+          <tr>
+            <Th>Produk</Th>
+            <Th className="text-right">Harga saat transaksi</Th>
+            <Th className="text-right">Jumlah</Th>
+            <Th className="text-right">Subtotal</Th>
+          </tr>
+        </thead>
+        <tbody>
+          {items.map((i) => (
+            <tr key={i.product_id}>
+              <Td className="font-medium">{i.product_name}</Td>
+              <Td className="tabular text-right">{formatIDR(priceToMinor(i.unit_price))}</Td>
+              <Td className="tabular text-right">{i.quantity}</Td>
+              <Td className="tabular text-right">{formatIDR(priceToMinor(i.subtotal))}</Td>
+            </tr>
+          ))}
+        </tbody>
+      </Table>
+      <dl className="tabular mt-4 grid max-w-xs grid-cols-2 gap-1 text-body">
+        <dt>Total</dt>
+        <dd className="text-right font-bold">{formatIDR(priceToMinor(tx.total_amount))}</dd>
+        <dt>Uang diterima</dt>
+        <dd className="text-right">{formatIDR(priceToMinor(tx.amount_received))}</dd>
+        <dt>Kembalian</dt>
+        <dd className="text-right">{formatIDR(priceToMinor(tx.change_amount))}</dd>
+      </dl>
+
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button variant="secondary" onClick={() => setShowReceipt(true)}>
+          <ReceiptIcon className="h-4 w-4" aria-hidden="true" />
+          Lihat struk
+        </Button>
+        {canVoid && !voided ? (
+          <Button variant="destructive" onClick={() => setVoiding(true)}>
+            Batalkan transaksi
+          </Button>
+        ) : null}
+      </div>
+
+      {showReceipt ? (
+        <Dialog open title="Struk" onClose={() => setShowReceipt(false)}>
+          <Receipt
+            data={{
+              orgName: org?.name ?? '',
+              receiptNo: tx.receipt_no,
+              createdAt: formatDateTimeWIB(tx.created_at),
+              cashier: tx.created_by_name,
+              items: items.map((i) => ({
+                name: i.product_name,
+                qty: i.quantity,
+                unitPrice: priceToMinor(i.unit_price),
+                subtotal: priceToMinor(i.subtotal),
+              })),
+              total: priceToMinor(tx.total_amount),
+              received: priceToMinor(tx.amount_received),
+              change: priceToMinor(tx.change_amount),
+              voided,
+            }}
+          />
+          <div className="mt-3 flex justify-end">
+            <Button variant="secondary" onClick={() => setShowReceipt(false)}>
+              Tutup
+            </Button>
+          </div>
+        </Dialog>
+      ) : null}
+      {voiding ? (
+        <VoidDialog
+          id={tx.id}
+          onClose={() => setVoiding(false)}
+          onDone={() => {
+            setVoiding(false);
+            setNotice('Transaksi dibatalkan. Stok dikembalikan dan kas dibalik.');
+            void load();
+          }}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function VoidDialog({
+  id,
+  onClose,
+  onDone,
+}: {
+  id: string;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [reason, setReason] = useState('');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    const trimmed = reason.trim();
+    if (trimmed.length < 3 || trimmed.length > 500)
+      return setError('Alasan wajib diisi (3 sampai 500 karakter).');
+    setBusy(true);
+    const res = await voidSale(id, trimmed);
+    setBusy(false);
+    if (res.ok) onDone();
+    else setError(res.message);
+  }
+
+  return (
+    <Dialog open title="Batalkan transaksi" onClose={onClose}>
+      <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+        <p className="text-body">Dampak pembatalan:</p>
+        <ul className="list-disc pl-5 text-caption text-ink-muted">
+          <li>Stok produk dikembalikan lewat catatan pergerakan stok.</li>
+          <li>Kas dibalik lewat catatan pembalik; riwayat asli tetap ada.</li>
+          <li>Ditolak bila hasil penjualan sudah terpakai sehingga saldo akan negatif.</li>
+        </ul>
+        <Input
+          label="Alasan *"
+          value={reason}
+          onChange={(e) => setReason(e.target.value)}
+          error={error}
+        />
+        <div className="mt-2 flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button type="submit" variant="destructive" loading={busy}>
+            Batalkan transaksi
+          </Button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}

@@ -1,0 +1,103 @@
+import type { MinorUnits } from '@wahidiyah/shared';
+import { formatIDR, multiplyMoney } from '@wahidiyah/shared';
+
+export const MAX_LINE_QTY = 9999;
+
+export interface CartLine {
+  productId: string;
+  name: string;
+  price: MinorUnits; // sen
+  qty: number;
+  stock: number;
+}
+
+export function addToCart(lines: CartLine[], product: Omit<CartLine, 'qty'>): CartLine[] {
+  const existing = lines.find((l) => l.productId === product.productId);
+  if (!existing) return [...lines, { ...product, qty: 1 }];
+  return lines.map((l) => (l === existing ? { ...l, qty: Math.min(MAX_LINE_QTY, l.qty + 1) } : l));
+}
+
+/** Kuantitas <= 0 menghapus baris; batas atas 9999 (cermin create_sale). */
+export function setQty(lines: CartLine[], productId: string, qty: number): CartLine[] {
+  if (!Number.isFinite(qty) || qty <= 0) return lines.filter((l) => l.productId !== productId);
+  const capped = Math.min(MAX_LINE_QTY, Math.floor(qty));
+  return lines.map((l) => (l.productId === productId ? { ...l, qty: capped } : l));
+}
+
+export const lineSubtotal = (l: CartLine): MinorUnits => multiplyMoney(l.price, l.qty);
+export const cartTotal = (lines: CartLine[]): MinorUnits =>
+  lines.reduce((s, l) => s + lineSubtotal(l), 0);
+export const shortfallLines = (lines: CartLine[]): CartLine[] =>
+  lines.filter((l) => l.qty > l.stock);
+
+export const changeFor = (total: MinorUnits, received: MinorUnits): MinorUnits => received - total;
+
+/**
+ * Tombol cepat pembayaran: uang pas, lalu pembulatan ke atas ke kelipatan pecahan umum
+ * (Rp5.000, 10.000, 20.000, 50.000, 100.000); urut naik, tanpa duplikat, maksimal empat.
+ */
+export function quickAmounts(total: MinorUnits): MinorUnits[] {
+  if (total <= 0) return [];
+  const candidates = new Set<number>();
+  for (const denomRupiah of [5_000, 10_000, 20_000, 50_000, 100_000]) {
+    const denom = denomRupiah * 100;
+    const rounded = Math.ceil(total / denom) * denom;
+    if (rounded !== total) candidates.add(rounded);
+  }
+  return [total, ...[...candidates].sort((x, y) => x - y)].slice(0, 4);
+}
+
+/** Tanda tangan isi keranjang: kunci idempotency baru dibuat bila isi berubah, dipertahankan bila mencoba ulang. */
+export function cartSignature(lines: CartLine[], reason: string): string {
+  return JSON.stringify(
+    [...lines]
+      .map((l) => [l.productId, l.qty])
+      .sort((a, b) => String(a[0]).localeCompare(String(b[0])))
+      .concat([[reason.trim(), 0]]),
+  );
+}
+
+export interface KeyState {
+  key: string;
+  signature: string;
+}
+export function nextKey(
+  current: KeyState | null,
+  signature: string,
+  generate: () => string,
+): KeyState {
+  return current && current.signature === signature ? current : { key: generate(), signature };
+}
+
+export interface ReceiptData {
+  orgName: string;
+  receiptNo: string;
+  createdAt: string; // sudah terformat
+  cashier: string | null;
+  items: Array<{ name: string; qty: number; unitPrice: MinorUnits; subtotal: MinorUnits }>;
+  total: MinorUnits;
+  received: MinorUnits;
+  change: MinorUnits;
+  voided?: boolean;
+}
+
+/** Teks struk polos untuk dibagikan atau disalin. */
+export function receiptText(r: ReceiptData): string {
+  const lines = [
+    r.orgName,
+    `No. ${r.receiptNo}`,
+    r.createdAt,
+    r.cashier ? `Kasir: ${r.cashier}` : '',
+    '----------------',
+  ];
+  for (const i of r.items)
+    lines.push(`${i.name}  ${i.qty} x ${formatIDR(i.unitPrice)} = ${formatIDR(i.subtotal)}`);
+  lines.push(
+    '----------------',
+    `Total: ${formatIDR(r.total)}`,
+    `Tunai: ${formatIDR(r.received)}`,
+    `Kembali: ${formatIDR(r.change)}`,
+  );
+  if (r.voided) lines.push('*** DIBATALKAN ***');
+  return lines.filter((l) => l !== '').join('\n');
+}

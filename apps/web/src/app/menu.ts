@@ -29,14 +29,12 @@ export const MENU: Record<MenuId, MenuItem> = {
     label: 'Kasir',
     path: '/kasir',
     icon: ShoppingCart,
-    availableIn: 'Milestone 6',
   },
   transaksi: {
     id: 'transaksi',
     label: 'Transaksi',
     path: '/transaksi',
     icon: Receipt,
-    availableIn: 'Milestone 6',
   },
   produk: {
     id: 'produk',

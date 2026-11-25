@@ -9,6 +9,9 @@ import { ExpensesPage } from '../features/finance/ExpensesPage';
 import { FinanceOverviewPage } from '../features/finance/FinanceOverviewPage';
 import { FundsPage } from '../features/finance/FundsPage';
 import { IncomePage } from '../features/finance/IncomePage';
+import { PosPage } from '../features/pos/PosPage';
+import { TransactionDetailPage } from '../features/transactions/TransactionDetailPage';
+import { TransactionsPage } from '../features/transactions/TransactionsPage';
 import { InventoryPage } from '../features/inventory/InventoryPage';
 import { MovementsPage } from '../features/inventory/MovementsPage';
 import { CategoriesPage } from '../features/products/CategoriesPage';
@@ -38,7 +41,7 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
   return visibleMenus(context, selectedOrgId).includes(menu) ? <>{children}</> : <ForbiddenPage />;
 }
 
-const COMING_SOON: MenuId[] = ['kasir', 'transaksi', 'laporan'];
+const COMING_SOON: MenuId[] = ['laporan'];
 
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
@@ -169,6 +172,30 @@ export function App() {
           element={
             <RequireMenu menu="keuangan">
               <FundsPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.kasir.path}
+          element={
+            <RequireMenu menu="kasir">
+              <PosPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.transaksi.path}
+          element={
+            <RequireMenu menu="transaksi">
+              <TransactionsPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/transaksi/:id"
+          element={
+            <RequireMenu menu="transaksi">
+              <TransactionDetailPage />
             </RequireMenu>
           }
         />

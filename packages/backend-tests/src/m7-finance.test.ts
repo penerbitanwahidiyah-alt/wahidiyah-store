@@ -96,16 +96,54 @@ async function sessionId(orgId: string): Promise<string> {
     )
   ).id;
 }
-/** Fixture penjualan lewat superuser (POS baru ada di Milestone 6): hasil penjualan masuk ke sumber dana sales_proceeds. */
+const fixtureProducts: Record<string, string> = {};
+async function fixtureProduct(orgId: string): Promise<string> {
+  if (!fixtureProducts[orgId]) {
+    fixtureProducts[orgId] = (
+      await one<{ id: string }>(
+        `insert into public.products (organization_id, name, price, created_by) values ($1,'Produk fixture',1000,$2) returning id`,
+        [orgId, SA],
+      )
+    ).id;
+  }
+  return fixtureProducts[orgId]!;
+}
+let receiptSeq = 0;
+/** Transaksi penjualan minimal yang valid (item + total) sebagai rujukan buku besar kas, lewat superuser. */
+async function mkTxn(
+  client: { query: PGlite['query'] },
+  orgId: string,
+  amount: number,
+  session: string,
+): Promise<string> {
+  // Catatan: PGlite satu koneksi; produk fixture dan sesi disiapkan SEBELUM transaksi dibuka.
+  const product = fixtureProducts[orgId]!;
+  const id = (
+    await client.query<{ id: string }>(
+      `insert into public.transactions (organization_id, cash_session_id, receipt_no, idempotency_key, total_amount, amount_received, change_amount, created_by)
+       values ($1,$2,$3,gen_random_uuid(),$4,$4,0,$5) returning id`,
+      [orgId, session, `FIX-${++receiptSeq}`, amount, SA],
+    )
+  ).rows[0]!.id;
+  await client.query(
+    `insert into public.transaction_items (transaction_id, organization_id, product_id, product_name, unit_price, quantity, subtotal)
+     values ($1,$2,$3,'Produk fixture',$4,1,$4)`,
+    [id, orgId, product, amount],
+  );
+  return id;
+}
+/** Fixture penjualan lewat superuser: hasil penjualan masuk ke sumber dana sales_proceeds. */
 async function seedSale(orgId: string, orgCode: 'BTWP' | 'BUWP', amount: number): Promise<string> {
   const sales = await fund(orgCode, 'sales_proceeds');
   const session = await sessionId(orgId);
+  await fixtureProduct(orgId);
   return db.transaction(async (tx) => {
+    const txn = await mkTxn(tx, orgId, amount, session);
     const ct = (
       await tx.query<{ id: string }>(
         `insert into public.cash_transactions (organization_id,cash_session_id,kind,direction,amount,occurred_on,transaction_id,created_by)
-       values ($1,$2,'sale','in',$3,current_date,gen_random_uuid(),$4) returning id`,
-        [orgId, session, amount, SA],
+       values ($1,$2,'sale','in',$3,current_date,$4,$5) returning id`,
+        [orgId, session, amount, txn, SA],
       )
     ).rows[0]!.id;
     await tx.query(
@@ -819,9 +857,11 @@ describe('integritas buku besar di tingkat tabel (melewati RPC)', () => {
     const extra = kind === 'expense' ? `` : ``;
     const cols =
       kind === 'sale' ? ', transaction_id' : kind === 'expense' ? ', expense_category_id' : '';
-    const vals =
-      kind === 'sale' ? ', gen_random_uuid()' : kind === 'expense' ? `, '${categoryId}'` : '';
+    await fixtureProduct(btwp);
+    const btwpSession = await sessionId(btwp);
     const msg = await tryCommit(async (tx) => {
+      const txnId = kind === 'sale' ? await mkTxn(tx, btwp, 1000, btwpSession) : null;
+      const vals = kind === 'sale' ? `, '${txnId}'` : kind === 'expense' ? `, '${categoryId}'` : '';
       const id = (await tx.query<{ id: string }>(hdr(kind, dir, 1000, vals + extra, cols))).rows[0]!
         .id;
       await tx.query(

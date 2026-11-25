@@ -1,0 +1,188 @@
+import { extractAppCode, messageForAppError, messageForDbError } from '../lib/errors';
+import { getSupabase } from './supabase';
+
+export interface SaleProduct {
+  id: string;
+  name: string;
+  price: number | string;
+  category_id: string | null;
+  image_path: string | null;
+  stock_qty: number;
+}
+
+export interface SaleResult {
+  transaction_id: string;
+  receipt_no: string;
+  status: string;
+  total_amount: number | string;
+  amount_received: number | string;
+  change_amount: number | string;
+  has_oversell: boolean;
+  created_at: string;
+  created_by_name: string | null;
+  replayed: boolean;
+  items: Array<{
+    product_id: string;
+    product_name: string;
+    unit_price: number | string;
+    quantity: number;
+    subtotal: number | string;
+  }>;
+}
+
+export interface TransactionRow {
+  id: string;
+  organization_id: string;
+  receipt_no: string;
+  status: 'completed' | 'voided';
+  total_amount: number | string;
+  amount_received: number | string;
+  change_amount: number | string;
+  has_oversell: boolean;
+  oversell_reason: string | null;
+  created_by_name: string | null;
+  created_at: string;
+  voided_by_name: string | null;
+  voided_at: string | null;
+  void_reason: string | null;
+  item_count: number;
+}
+
+export interface TransactionItemRow {
+  product_id: string;
+  product_name: string;
+  unit_price: number | string;
+  quantity: number;
+  subtotal: number | string;
+}
+
+const NOT_CONFIGURED = 'Aplikasi belum dikonfigurasi.';
+export const TX_PAGE_SIZE = 50;
+type Loaded<T> = ({ ok: true } & T) | { ok: false; message: string };
+
+export async function listSaleProducts(
+  organizationId: string,
+): Promise<Loaded<{ products: SaleProduct[] }>> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  const { data, error } = await sb
+    .from('products')
+    .select('id,name,price,category_id,image_path,stock_qty')
+    .eq('organization_id', organizationId)
+    .eq('is_active', true)
+    .order('name')
+    .limit(1000);
+  if (error) return { ok: false, message: messageForDbError(error) };
+  return { ok: true, products: (data ?? []) as SaleProduct[] };
+}
+
+export type CreateSaleResult =
+  | { ok: true; sale: SaleResult }
+  // definitive=false: hasil tidak diketahui (jaringan); pakai kunci idempotency yang sama saat mencoba lagi.
+  | { ok: false; message: string; definitive: boolean };
+
+export async function createSale(input: {
+  organizationId: string;
+  idempotencyKey: string;
+  items: Array<{ product_id: string; quantity: number }>;
+  amountReceived: string;
+  oversellReason: string | null;
+}): Promise<CreateSaleResult> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED, definitive: true };
+  const { data, error } = await sb.rpc('create_sale', {
+    p_organization_id: input.organizationId,
+    p_idempotency_key: input.idempotencyKey,
+    p_items: input.items,
+    p_amount_received: input.amountReceived,
+    p_oversell_reason: input.oversellReason,
+  });
+  if (error) {
+    const definitive =
+      extractAppCode(error.message) !== undefined || /^(P|PT)\d/.test(error.code ?? '');
+    return {
+      ok: false,
+      definitive,
+      message: definitive
+        ? messageForAppError({ message: error.message })
+        : 'Koneksi terputus. Transaksi belum pasti tersimpan; tekan Selesaikan lagi untuk mencoba ulang dengan aman.',
+    };
+  }
+  return { ok: true, sale: data as SaleResult };
+}
+
+export async function voidSale(
+  transactionId: string,
+  reason: string,
+): Promise<{ ok: true } | { ok: false; message: string }> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  const { error } = await sb.rpc('void_sale', {
+    p_transaction_id: transactionId,
+    p_reason: reason,
+  });
+  return error
+    ? { ok: false, message: messageForAppError({ message: error.message }) }
+    : { ok: true };
+}
+
+export interface TransactionFilter {
+  organizationId: string;
+  status?: string;
+  oversellOnly?: boolean;
+  receiptQuery?: string;
+  fromIso?: string;
+  toIso?: string;
+  page: number;
+}
+
+const TX_COLUMNS =
+  'id,organization_id,receipt_no,status,total_amount,amount_received,change_amount,has_oversell,oversell_reason,created_by_name,created_at,voided_by_name,voided_at,void_reason,item_count';
+
+export async function listTransactions(
+  f: TransactionFilter,
+): Promise<Loaded<{ rows: TransactionRow[]; hasMore: boolean }>> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  let query = sb
+    .from('v_transactions')
+    .select(TX_COLUMNS)
+    .eq('organization_id', f.organizationId)
+    .order('created_at', { ascending: false })
+    .range(f.page * TX_PAGE_SIZE, f.page * TX_PAGE_SIZE + TX_PAGE_SIZE);
+  if (f.status) query = query.eq('status', f.status);
+  if (f.oversellOnly) query = query.eq('has_oversell', true);
+  if (f.receiptQuery)
+    query = query.ilike('receipt_no', `%${f.receiptQuery.replace(/[%_,()]/g, '')}%`);
+  if (f.fromIso) query = query.gte('created_at', f.fromIso);
+  if (f.toIso) query = query.lt('created_at', f.toIso);
+  const { data, error } = await query;
+  if (error) return { ok: false, message: messageForDbError(error) };
+  const all = (data ?? []) as TransactionRow[];
+  return { ok: true, rows: all.slice(0, TX_PAGE_SIZE), hasMore: all.length > TX_PAGE_SIZE };
+}
+
+export async function getTransaction(
+  id: string,
+): Promise<Loaded<{ transaction: TransactionRow | null; items: TransactionItemRow[] }>> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  const { data, error } = await sb
+    .from('v_transactions')
+    .select(TX_COLUMNS)
+    .eq('id', id)
+    .maybeSingle();
+  if (error) return { ok: false, message: messageForDbError(error) };
+  if (!data) return { ok: true, transaction: null, items: [] };
+  const { data: items, error: itemsError } = await sb
+    .from('transaction_items')
+    .select('product_id,product_name,unit_price,quantity,subtotal')
+    .eq('transaction_id', id)
+    .order('product_name');
+  if (itemsError) return { ok: false, message: messageForDbError(itemsError) };
+  return {
+    ok: true,
+    transaction: data as TransactionRow,
+    items: (items ?? []) as TransactionItemRow[],
+  };
+}

@@ -82,6 +82,22 @@ export const financeCtx = finance(['finance.record', 'finance.view']);
 /** hanya finance.view (akses view) */
 export const viewerCtx = finance(['finance.view'], 'view');
 
+const member = (permissions: string[]): MyContext => ({
+  profile: { id: 'p', email: 'p@x.test', full_name: 'Kasir Uji', role: 'admin' },
+  memberships: [
+    {
+      organization_id: ORG_A,
+      code: 'BTWP',
+      name: 'BTWP Event',
+      access_level: 'manage',
+      permissions: permissions as never,
+    },
+  ],
+});
+export const posCtx = member(['pos.sell']);
+export const oversellCtx = member(['pos.sell', 'pos.oversell']);
+export const voidCtx = member(['pos.sell', 'pos.void']);
+
 export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
     status: 'ready',

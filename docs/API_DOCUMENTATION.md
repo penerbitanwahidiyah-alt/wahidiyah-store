@@ -43,29 +43,34 @@ Error `NOT_FOUND` dipakai juga untuk objek di organisasi tanpa akses, agar keber
 
 ## 2. RPC aplikasi (peran `authenticated`)
 
-### 2.1 `create_sale` — POS-5 sampai POS-11
+### 2.1 `create_sale` — POS-5 sampai POS-11 (Milestone 6)
 
 | | |
 |---|---|
-| **Tujuan** | Menyimpan transaksi penjualan tunai secara atomik |
+| **Tujuan** | Menyimpan penjualan tunai secara atomik: transaksi, item, pengurangan stok, pergerakan stok, kas masuk ke Hasil Penjualan, audit |
 | **Input** | `p_organization_id uuid`, `p_idempotency_key uuid`, `p_items jsonb` = `[{"product_id": uuid, "quantity": int}]`, `p_amount_received numeric`, `p_oversell_reason text default null` |
-| **Output** | `{transaction_id, receipt_no, total_amount, amount_received, change_amount, has_oversell, items:[{product_id, product_name, unit_price, quantity, subtotal}], created_at, created_by_name, replayed: boolean}` |
-| **Validasi** | `p_items` tidak kosong, maksimum 100 baris, produk unik (digabung), `quantity` integer 1 sampai 9999; `p_amount_received >= total` (dihitung server dari harga di database); produk milik organisasi dan aktif |
-| **Otorisasi** | `has_perm(org,'pos.sell')`; `access_level = manage`; oversell butuh `pos.oversell` |
-| **Perilaku** | Lihat TECHNICAL_DESIGN Bagian 4. Bila `idempotency_key` sudah ada untuk organisasi: mengembalikan transaksi yang sama dengan `replayed = true`, tanpa efek samping baru |
-| **Error** | `FORBIDDEN`, `SESSION_CLOSED`, `VALIDATION_ERROR`, `PRODUCT_INACTIVE`, `INSUFFICIENT_STOCK`, `OVERSELL_REASON_REQUIRED`, `PAYMENT_INSUFFICIENT` |
+| **Output** | `{transaction_id, receipt_no, status, total_amount, amount_received, change_amount, has_oversell, created_at, created_by_name, replayed, items:[{product_id, product_name, unit_price, quantity, subtotal}]}` |
+| **Validasi** | 1 sampai 100 baris; produk sama digabung; kuantitas 1 sampai 9999 (setelah digabung); `p_amount_received` ≥ total, maksimum 2 desimal; total harus > 0; **harga selalu dari database** |
+| **Otorisasi** | `has_perm(org,'pos.sell')`. Oversell butuh `pos.oversell` **dan** alasan 3 sampai 500 karakter |
+| **Idempotency** | Kunci unik per `(organization, key)`. Permintaan serentak dengan kunci sama diserialkan (`pg_advisory_xact_lock`); yang kedua menerima transaksi yang sama dengan `replayed = true` bahkan bila kas sudah ditutup. Kunci yang sama dari pengguna lain: `CONFLICT`. Kunci dengan isi berbeda mengembalikan transaksi asli, sehingga klien wajib membuat kunci baru saat isi keranjang berubah |
+| **Urutan kunci** | sesi kas `FOR SHARE` → produk `FOR UPDATE` berurutan `id` → (FK) sumber dana. `void_sale` memakai urutan yang sama (lihat 2.2) |
+| **Nomor struk** | `{KODE}-{nomor 5 digit}` per organisasi, tanpa celah (UPSERT pada `receipt_counters` dalam transaksi yang sama) |
+| **Error** | `UNAUTHENTICATED`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR`, `CONFLICT`, `SESSION_CLOSED`, `PRODUCT_INACTIVE` (nonaktif, bukan milik organisasi, atau tidak dikenal), `INSUFFICIENT_STOCK`, `OVERSELL_REASON_REQUIRED`, `PAYMENT_INSUFFICIENT` |
 
-### 2.2 `void_sale` — POS-13, BR-13 `[A-4]`
+### 2.2 `void_sale` — POS-13, BR-13 `[A-4, Q-3, D-013]` (Milestone 6)
 
 | | |
 |---|---|
 | **Tujuan** | Membatalkan transaksi: stok kembali, kas dibalik, riwayat asli tetap |
 | **Input** | `p_transaction_id uuid`, `p_reason text` |
 | **Output** | `{transaction_id, status:'voided', void_cash_transaction_id, restored_items:[{product_id, quantity}]}` |
-| **Validasi** | `p_reason` wajib (3 sampai 500 karakter); status transaksi `completed`; sesi kas **terbuka** (bila tertutup, hanya Super Admin `[Q-3]`); saldo `sales_proceeds` organisasi ≥ total yang dibalik `[D-013]` |
+| **Validasi** | Alasan 3 sampai 500 karakter; status `completed`; sesi kas terbuka; transaksi dari sesi yang sudah ditutup hanya dapat dibatalkan Super Admin (`SESSION_CLOSED`, detail `original_session`); saldo Hasil Penjualan ≥ total (`INSUFFICIENT_FUND`) `[D-013]` |
 | **Otorisasi** | `has_perm(org,'pos.void')` |
-| **Perilaku** | Mengunci transaksi dan sumber dana; mengubah status; menambah `stock_movements` (`void_return`); menambah `cash_transactions` (`sale_void`, `reverses_id` = header penjualan) dengan alokasi ke `sales_proceeds`; audit log |
-| **Error** | `FORBIDDEN`, `NOT_FOUND`, `ALREADY_REVERSED`, `SESSION_CLOSED`, `INSUFFICIENT_FUND`, `VALIDATION_ERROR` |
+| **Perilaku** | Mengunci produk (berurutan) → sumber dana → transaksi, lalu memeriksa ulang status (pembatalan serentak: hanya satu lolos); `void_return` per item; status `voided`; header kas `sale_void` (arah keluar, `reverses_id` = header penjualan) ke Hasil Penjualan |
+| **Catatan** | Urutan kunci produk → sumber dana adalah **wajib**: urutan terbalik menyebabkan deadlock dengan penjualan serentak (ditemukan uji konkurensi nyata) |
+| **Error** | `UNAUTHENTICATED`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR`, `ALREADY_REVERSED`, `SESSION_CLOSED`, `INSUFFICIENT_FUND` |
+
+**Pendukung:** view `v_transactions` (invoker; nama penginput dan pembatal, jumlah barang) dan tabel `transaction_items` untuk detail. Aksi audit: `sale.create`, `sale.void`.
 
 ### 2.3 `adjust_stock` — INV-2 sampai INV-5 (Milestone 5)
 

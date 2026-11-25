@@ -11,7 +11,7 @@ Dokumen perancangan ada di [`docs/`](docs): PRD, UI/UX, Technical Design, Databa
 
 ## Status
 
-Milestone 1 (fondasi), 2 (autentikasi dan izin), 3 (organisasi dan audit log), 4 (produk dan kategori), 5 (inventori), dan 7 (keuangan) selesai. Berikutnya Milestone 6 (POS), lalu 8 (sesi kas penuh dan cash flow) sesuai urutan kerja D-018. Lihat `docs/IMPLEMENTATION_PLAN.md`.
+Milestone 1 (fondasi), 2 (autentikasi dan izin), 3 (organisasi dan audit log), 4 (produk dan kategori), 5 (inventori), 7 (keuangan), dan 6 (POS) selesai. Berikutnya Milestone 8 (sesi kas penuh dan cash flow), lalu 9 (laporan). Lihat `docs/IMPLEMENTATION_PLAN.md`.
 
 ### Menyiapkan backend (Milestone 2)
 
