@@ -14,6 +14,8 @@ vi.mock('../../services/finance', () => ({
 }));
 
 vi.mock('../../services/admin', () => ({
+  loadVisibility: vi.fn(async () => ({ ok: true, rows: [] })),
+  setVisibility: vi.fn(),
   AUDIT_PAGE_SIZE: 50,
   loadAuditLogs: (...a: unknown[]) => loadAuditLogs(...a),
   loadAppSettings: (...a: unknown[]) => loadAppSettings(...a),
@@ -140,7 +142,7 @@ describe('SettingsPage (W-19)', () => {
   it('tab Visibilitas Publik menyebut milestone-nya; tab Kategori memuat panel kategori pengeluaran', async () => {
     render();
     await userEvent.click(screen.getByRole('tab', { name: 'Visibilitas Publik' }));
-    expect(screen.getByText(/Milestone 10/)).toBeInTheDocument();
+    expect(await screen.findByText(/aplikasi mobile publik/)).toBeInTheDocument();
     await userEvent.click(screen.getByRole('tab', { name: 'Kategori Pengeluaran' }));
     expect(
       await screen.findByRole('heading', { name: 'Kategori pengeluaran' }),

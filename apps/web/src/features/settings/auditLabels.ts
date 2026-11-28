@@ -6,6 +6,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'sale.create': 'Penjualan dicatat',
   'sale.void': 'Penjualan dibatalkan',
   'cash.open': 'Kas dibuka',
+  'cash.count': 'Uang fisik diinput',
+  'cash.close': 'Kas ditutup',
   'finance.income': 'Pemasukan dicatat',
   'finance.expense': 'Pengeluaran dicatat',
   'finance.reverse': 'Catatan keuangan dibalik',

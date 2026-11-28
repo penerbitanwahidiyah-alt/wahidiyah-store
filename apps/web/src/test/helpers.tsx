@@ -98,6 +98,8 @@ export const posCtx = member(['pos.sell']);
 export const oversellCtx = member(['pos.sell', 'pos.oversell']);
 export const voidCtx = member(['pos.sell', 'pos.void']);
 
+export const counterCtx = member(['cash.count']);
+
 export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {
     status: 'ready',

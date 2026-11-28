@@ -113,12 +113,12 @@ describe('App (routing dan guard)', () => {
     expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();
   });
 
-  it('halaman yang belum dibangun menyebut milestone-nya', () => {
+  it('/laporan membuka halaman Laporan untuk Super Admin', () => {
     renderWithAuth(
       <App />,
       authValue({ context: superAdminCtx, selectedOrgId: ORG_A }),
       '/laporan',
     );
-    expect(screen.getByText(/Milestone 9/)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Laporan/ })).toBeInTheDocument();
   });
 });

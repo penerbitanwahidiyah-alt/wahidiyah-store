@@ -38,3 +38,19 @@ jobs:
         continue-on-error: false
       - run: supabase stop --no-backup
         if: always()
+
+  mobile-typecheck:
+    # Aplikasi mobile berdiri sendiri (di luar pnpm workspace). Tidak memblokir sampai versi paket dikunci.
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      - run: npm install
+      - run: npx expo install --fix
+      - run: npx tsc -p tsconfig.json

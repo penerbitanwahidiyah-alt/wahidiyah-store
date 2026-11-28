@@ -81,3 +81,27 @@ export async function setAppSetting(key: string, value: unknown): Promise<Action
   if (error) return { ok: false, message: messageForAppError({ message: error.message }) };
   return { ok: true };
 }
+
+export interface VisibilityRow {
+  key: string;
+  is_public: boolean;
+}
+
+export async function loadVisibility(): Promise<
+  { ok: true; rows: VisibilityRow[] } | { ok: false; message: string }
+> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: 'Aplikasi belum dikonfigurasi.' };
+  const { data, error } = await sb.from('visibility_settings').select('key,is_public').order('key');
+  if (error) return { ok: false, message: messageForAppError({ message: error.message }) };
+  return { ok: true, rows: (data ?? []) as VisibilityRow[] };
+}
+
+export async function setVisibility(key: string, isPublic: boolean): Promise<ActionResult> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: 'Aplikasi belum dikonfigurasi.' };
+  const { error } = await sb.rpc('set_visibility', { p_key: key, p_is_public: isPublic });
+  return error
+    ? { ok: false, message: messageForAppError({ message: error.message }) }
+    : { ok: true };
+}

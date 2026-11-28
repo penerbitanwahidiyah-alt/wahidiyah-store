@@ -255,3 +255,148 @@ export async function signedReceiptUrl(path: string): Promise<string | null> {
   const { data } = await sb.storage.from('receipts').createSignedUrl(path, 600);
   return data?.signedUrl ?? null;
 }
+
+export interface CashFlow {
+  session: {
+    id: string;
+    status: 'open' | 'closed';
+    opened_at: string;
+    closed_at: string | null;
+    opening_balance: number | string;
+    counted_cash: number | string | null;
+    system_balance_at_close: number | string | null;
+    difference: number | string | null;
+  };
+  inflow: {
+    sales: number;
+    income: number;
+    expense_reversal: number;
+    count_adjustment: number;
+    total: number;
+  };
+  outflow: {
+    expense: number;
+    sale_void: number;
+    income_reversal: number;
+    count_adjustment: number;
+    total: number;
+  };
+  ending_balance: number;
+  net_sales: number;
+  net_expenses: number;
+  net_other_income: number;
+  operating_result: number;
+}
+
+export interface CashSessionRow {
+  id: string;
+  organization_id: string;
+  status: 'open' | 'closed';
+  opening_balance: number | string;
+  opened_at: string;
+  opened_by_name: string | null;
+  counted_cash: number | string | null;
+  counted_by_name: string | null;
+  system_balance_at_close: number | string | null;
+  difference: number | string | null;
+  closed_at: string | null;
+  closed_by_name: string | null;
+  close_note: string | null;
+}
+
+export async function cashFlowSummary(
+  organizationId: string,
+  sessionId: string | null,
+): Promise<Loaded<{ flow: CashFlow | null }>> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  const { data, error } = await sb.rpc('cash_flow_summary', {
+    p_organization_id: organizationId,
+    p_session_id: sessionId,
+  });
+  if (error) return { ok: false, message: financeMessage(error) };
+  return { ok: true, flow: (data as CashFlow | null) ?? null };
+}
+
+export async function listCashSessions(
+  organizationId: string,
+): Promise<Loaded<{ sessions: CashSessionRow[] }>> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  const { data, error } = await sb
+    .from('v_cash_sessions')
+    .select(
+      'id,organization_id,status,opening_balance,opened_at,opened_by_name,counted_cash,counted_by_name,system_balance_at_close,difference,closed_at,closed_by_name,close_note',
+    )
+    .eq('organization_id', organizationId)
+    .order('opened_at', { ascending: false })
+    .limit(100);
+  if (error) return { ok: false, message: messageForDbError(error) };
+  return { ok: true, sessions: (data ?? []) as CashSessionRow[] };
+}
+
+export async function submitCashCount(
+  sessionId: string,
+  countedDecimal: string,
+): Promise<ActionResult> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  const { error } = await sb.rpc('submit_cash_count', {
+    p_session_id: sessionId,
+    p_counted_cash: countedDecimal,
+  });
+  return error ? { ok: false, message: financeMessage(error) } : { ok: true };
+}
+
+export async function closeCashSession(
+  sessionId: string,
+  note: string | null,
+): Promise<ActionResult> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  const { error } = await sb.rpc('close_cash_session', {
+    p_session_id: sessionId,
+    p_close_note: note,
+  });
+  if (error) {
+    if (error.message.startsWith('COUNT_REQUIRED'))
+      return {
+        ok: false,
+        message: 'Uang fisik belum diinput. Minta petugas menghitung uang fisik dulu.',
+      };
+    return { ok: false, message: financeMessage(error) };
+  }
+  return { ok: true };
+}
+
+export interface DashboardData {
+  sales: { total: number; tx_count: number; voided_count: number; items_sold: number };
+  daily: Array<{ day: string; total: number; count: number }>;
+  best_sellers: Array<{ product_name: string; qty: number; revenue: number }>;
+  recent: Array<{
+    id: string;
+    receipt_no: string;
+    total_amount: number;
+    status: string;
+    created_at: string;
+  }>;
+  finance_visible: boolean;
+  expenses_net: number | null;
+  cash_balance: number | null;
+}
+
+export async function dashboardSummary(
+  organizationId: string | null,
+  fromIso: string,
+  toIso: string,
+): Promise<Loaded<{ data: DashboardData }>> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  const { data, error } = await sb.rpc('dashboard_summary', {
+    p_organization_id: organizationId,
+    p_from: fromIso,
+    p_to: toIso,
+  });
+  if (error) return { ok: false, message: financeMessage(error) };
+  return { ok: true, data: data as DashboardData };
+}

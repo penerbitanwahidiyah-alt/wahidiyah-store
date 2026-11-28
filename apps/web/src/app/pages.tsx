@@ -4,26 +4,6 @@ import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
 import type { MenuId } from '@wahidiyah/shared';
 
-export function DashboardPage() {
-  const { context, selectedOrgId } = useAuth();
-  const org = context?.memberships.find((m) => m.organization_id === selectedOrgId);
-  return (
-    <div>
-      <h1 className="text-h1">Dashboard</h1>
-      <p className="mt-1 text-ink-muted">
-        Selamat datang, {context?.profile.full_name}.{' '}
-        {org ? `Organisasi aktif: ${org.code}.` : 'Mode Gabungan.'}
-      </p>
-      <Card className="mt-6 max-w-xl">
-        <p className="text-ink-muted">
-          Ringkasan penjualan dan keuangan tampil di sini setelah modul terkait selesai (Milestone
-          8).
-        </p>
-      </Card>
-    </div>
-  );
-}
-
 export function ComingSoonPage({ menu }: { menu: MenuId }) {
   const item = MENU[menu];
   return (

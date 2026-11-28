@@ -59,7 +59,6 @@ export const MENU: Record<MenuId, MenuItem> = {
     label: 'Laporan',
     path: '/laporan',
     icon: BarChart3,
-    availableIn: 'Milestone 9',
   },
   pengguna: { id: 'pengguna', label: 'Pengguna', path: '/pengguna', icon: Users },
   organisasi: {

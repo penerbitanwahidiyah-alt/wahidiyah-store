@@ -4,6 +4,9 @@ import type { ReactNode } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
+import { DashboardPage } from '../features/dashboard/DashboardPage';
+import { CashFlowPage } from '../features/finance/CashFlowPage';
+import { SessionPage } from '../features/finance/SessionPage';
 import { ExpenseFormPage } from '../features/finance/ExpenseFormPage';
 import { ExpensesPage } from '../features/finance/ExpensesPage';
 import { FinanceOverviewPage } from '../features/finance/FinanceOverviewPage';
@@ -12,6 +15,7 @@ import { IncomePage } from '../features/finance/IncomePage';
 import { PosPage } from '../features/pos/PosPage';
 import { TransactionDetailPage } from '../features/transactions/TransactionDetailPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
+import { ReportsPage } from '../features/reports/ReportsPage';
 import { InventoryPage } from '../features/inventory/InventoryPage';
 import { MovementsPage } from '../features/inventory/MovementsPage';
 import { CategoriesPage } from '../features/products/CategoriesPage';
@@ -23,7 +27,7 @@ import { UsersPage } from '../features/users/UsersPage';
 import { AppShell } from './AppShell';
 import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
-import { ComingSoonPage, DashboardPage, ForbiddenPage, NotFoundRedirect } from './pages';
+import { ForbiddenPage, NotFoundRedirect } from './pages';
 
 function FullPageMessage({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -40,8 +44,6 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
   if (!context) return null;
   return visibleMenus(context, selectedOrgId).includes(menu) ? <>{children}</> : <ForbiddenPage />;
 }
-
-const COMING_SOON: MenuId[] = ['laporan'];
 
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
@@ -168,6 +170,22 @@ export function App() {
           }
         />
         <Route
+          path="/keuangan/cash-flow"
+          element={
+            <RequireMenu menu="keuangan">
+              <CashFlowPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path="/keuangan/sesi-kas"
+          element={
+            <RequireMenu menu="keuangan">
+              <SessionPage />
+            </RequireMenu>
+          }
+        />
+        <Route
           path="/keuangan/sumber-dana"
           element={
             <RequireMenu menu="keuangan">
@@ -196,6 +214,14 @@ export function App() {
           element={
             <RequireMenu menu="transaksi">
               <TransactionDetailPage />
+            </RequireMenu>
+          }
+        />
+        <Route
+          path={MENU.laporan.path}
+          element={
+            <RequireMenu menu="laporan">
+              <ReportsPage />
             </RequireMenu>
           }
         />
@@ -247,17 +273,6 @@ export function App() {
             </RequireMenu>
           }
         />
-        {COMING_SOON.map((id) => (
-          <Route
-            key={id}
-            path={`${MENU[id].path}/*`}
-            element={
-              <RequireMenu menu={id}>
-                <ComingSoonPage menu={id} />
-              </RequireMenu>
-            }
-          />
-        ))}
         <Route path="*" element={<NotFoundRedirect />} />
       </Route>
     </Routes>

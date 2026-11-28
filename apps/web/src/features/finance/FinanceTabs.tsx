@@ -6,6 +6,8 @@ const TABS = [
   { to: '/keuangan/pemasukan', label: 'Pemasukan', end: false },
   { to: '/keuangan/pengeluaran', label: 'Pengeluaran', end: false },
   { to: '/keuangan/sumber-dana', label: 'Sumber Dana', end: false },
+  { to: '/keuangan/cash-flow', label: 'Cash Flow', end: false },
+  { to: '/keuangan/sesi-kas', label: 'Sesi Kas', end: false },
 ];
 
 export function FinanceTabs() {

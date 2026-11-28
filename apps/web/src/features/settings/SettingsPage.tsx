@@ -5,6 +5,7 @@ import { cn } from '../../lib/cn';
 import { AuditLogPanel } from './AuditLogPanel';
 import { ExpenseCategoriesPanel } from './ExpenseCategoriesPanel';
 import { GeneralSettings } from './GeneralSettings';
+import { VisibilityPanel } from './VisibilityPanel';
 
 const TABS = [
   { id: 'umum', label: 'Umum' },
@@ -72,11 +73,7 @@ export function SettingsPage() {
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`}>
         {tab === 'umum' ? <GeneralSettings /> : null}
-        {tab === 'visibilitas' ? (
-          <Placeholder>
-            Pengaturan visibilitas data publik tersedia di Milestone 10 bersama aplikasi mobile.
-          </Placeholder>
-        ) : null}
+        {tab === 'visibilitas' ? <VisibilityPanel /> : null}
         {tab === 'kategori' ? <ExpenseCategoriesPanel /> : null}
         {tab === 'audit' ? <AuditLogPanel /> : null}
         {tab === 'sesi' ? (

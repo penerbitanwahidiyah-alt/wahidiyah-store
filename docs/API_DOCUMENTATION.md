@@ -287,3 +287,23 @@ Respons selalu menyertakan `updated_at` (waktu server) untuk keterangan "Diperba
 | `set_member_access`, `set_visibility`, `check_integrity` | Ya | Tidak |
 | `report_*` | Ya (gabungan juga) | `report.view` (+ `finance.view` untuk bagian keuangan) |
 | `public_*` | — | Tanpa login (`anon`) |
+
+---
+
+## 6. Catatan implementasi Milestone 8 sampai 10
+
+> Bagian ini mencatat bentuk akhir fungsi yang ditulis pada Milestone 8 sampai 10. Fungsi-fungsi ini **belum pernah dijalankan** (lihat `TESTING_REPORT.md`), kecuali bagian M8 yang berupa basis data.
+
+| Fungsi | Milestone | Ringkasan |
+|---|---|---|
+| `submit_cash_count(p_session_id, p_counted_cash)` | M8 | Pemegang `cash.count` atau Super Admin; sesi harus terbuka; mengembalikan saldo sistem dan pratinjau selisih; diaudit (`cash.count`) |
+| `close_cash_session(p_session_id, p_close_note)` | M8 | Hanya Super Admin; `FOR UPDATE` pada sesi sehingga menunggu penjualan berjalan; `COUNT_REQUIRED` bila uang fisik kosong; selisih dicatat `count_adjustment` ke `cash_variance`; diaudit (`cash.close`) |
+| `cash_flow_summary(p_organization_id, p_session_id)` | M8 | Arus kas satu sesi; hasil operasional = penjualan bersih − pengeluaran bersih (tanpa modal dan selisih kas) |
+| `dashboard_summary(p_organization_id, p_from, p_to)` | M8 | Invoker; `p_organization_id` null = gabungan (Super Admin); bagian keuangan `null` bila tidak berhak |
+| `report_sales(p_org, p_from, p_to)` | M9 | Ringkasan, per hari, terlaris, per kategori, transaksi dibatalkan; butuh `report.view` |
+| `report_finance(p_org, p_from, p_to)` | M9 | Hasil operasional, pemasukan non-penjualan terpisah, pengeluaran per kategori dan sumber dana, daftar pengeluaran, saldo sumber dana, sesi kas; butuh `report.view` **dan** hak keuangan |
+| `report_inventory(p_org, p_from, p_to)` | M9 | Stok dan status, total pergerakan, daftar selisih stok |
+| `set_visibility(p_key, p_is_public)` | M10 | Hanya Super Admin; diaudit (`visibility.update`) |
+| `public_overview`, `public_sales_summary`, `public_sales_chart`, `public_best_sellers`, `public_stock_status`, `public_finance_summary`, `public_info` | M10 | Peran `anon`; hanya agregat; mengembalikan `{"available": false}` bila kategori dimatikan; rentang tetap `today`, `7d`, `all`; `statement_timeout` 3 detik |
+
+Rentang laporan maksimum 366 hari (`VALIDATION_ERROR` bila melebihi).

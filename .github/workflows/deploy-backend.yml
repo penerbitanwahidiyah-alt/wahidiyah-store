@@ -1,0 +1,28 @@
+name: Deploy backend (manual)
+
+# Menerapkan migrasi ke proyek Supabase dan men-deploy Edge Functions. Dijalankan manual dari tab Actions.
+# Prasyarat: secret SUPABASE_ACCESS_TOKEN, SUPABASE_DB_PASSWORD, dan variabel SUPABASE_PROJECT_REF di repositori.
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: staging atau production
+        required: true
+        default: staging
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+      SUPABASE_DB_PASSWORD: ${{ secrets.SUPABASE_DB_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: latest
+      - run: supabase link --project-ref "${{ vars.SUPABASE_PROJECT_REF }}"
+      - run: supabase db push
+      - run: supabase functions deploy admin-user-management
+      - run: supabase functions deploy public-api

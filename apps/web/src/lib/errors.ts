@@ -23,6 +23,7 @@ const CODE_MESSAGES: Record<string, string> = {
   INSUFFICIENT_FUND: 'Saldo sumber dana tidak mencukupi.',
   FUND_NOT_ALLOWED: 'Sumber dana tidak dapat dipakai untuk transaksi ini.',
   ALREADY_REVERSED: 'Catatan ini sudah dibalik sebelumnya.',
+  COUNT_REQUIRED: 'Uang fisik belum diinput. Minta petugas menghitung uang fisik dulu.',
   RATE_LIMITED: 'Terlalu banyak permintaan. Coba lagi sebentar lagi.',
 };
 
@@ -30,7 +31,7 @@ const CODE_MESSAGES: Record<string, string> = {
 export function extractAppCode(message: string | undefined): string | undefined {
   if (!message) return undefined;
   const match =
-    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|INSUFFICIENT_STOCK|SESSION_CLOSED|PRODUCT_INACTIVE|OVERSELL_REASON_REQUIRED|PAYMENT_INSUFFICIENT|SESSION_ALREADY_OPEN|ALLOCATION_MISMATCH|INSUFFICIENT_FUND|FUND_NOT_ALLOWED|ALREADY_REVERSED|RATE_LIMITED)/.exec(
+    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|INSUFFICIENT_STOCK|SESSION_CLOSED|PRODUCT_INACTIVE|OVERSELL_REASON_REQUIRED|PAYMENT_INSUFFICIENT|SESSION_ALREADY_OPEN|ALLOCATION_MISMATCH|INSUFFICIENT_FUND|FUND_NOT_ALLOWED|ALREADY_REVERSED|COUNT_REQUIRED|RATE_LIMITED)/.exec(
       message.trim(),
     );
   return match?.[1];

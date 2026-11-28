@@ -1,0 +1,248 @@
+import { formatIDR } from '@wahidiyah/shared';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useAuth } from '../../app/auth/AuthContext';
+import { Button, MetricCard, Skeleton } from '../../components/ui';
+import { Table, Td, Th } from '../../components/ui';
+import { formatDateOnly, formatDateTimeWIB } from '../../lib/format';
+import { priceToMinor } from '../../lib/price';
+import { dashboardSummary } from '../../services/finance';
+import type { DashboardData } from '../../services/finance';
+import { RANGE_LABELS, rangeFor } from './range';
+import type { RangeKind } from './range';
+
+type State =
+  | { phase: 'loading' }
+  | { phase: 'error'; message: string }
+  | { phase: 'ready'; data: DashboardData };
+
+/** Grafik batang SVG dengan tabel alternatif untuk keterbacaan (UI/UX 4.6). */
+function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
+  const max = Math.max(1, ...daily.map((d) => d.total));
+  const width = 100 / Math.max(1, daily.length);
+  return (
+    <div>
+      <svg
+        role="img"
+        aria-label="Grafik penjualan harian"
+        viewBox="0 0 100 40"
+        preserveAspectRatio="none"
+        className="h-40 w-full"
+      >
+        {daily.map((d, i) => {
+          const h = (d.total / max) * 36;
+          return (
+            <rect
+              key={d.day}
+              x={i * width + width * 0.15}
+              y={40 - h}
+              width={width * 0.7}
+              height={h}
+              fill="var(--primary)"
+              rx="0.5"
+            />
+          );
+        })}
+      </svg>
+      <details className="mt-2">
+        <summary className="cursor-pointer text-caption text-ink-muted">
+          Lihat sebagai tabel
+        </summary>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Tanggal</Th>
+              <Th className="text-right">Penjualan</Th>
+              <Th className="text-right">Transaksi</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {daily.map((d) => (
+              <tr key={d.day}>
+                <Td>{formatDateOnly(d.day)}</Td>
+                <Td className="tabular text-right">{formatIDR(priceToMinor(d.total))}</Td>
+                <Td className="tabular text-right">{d.count}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+      </details>
+    </div>
+  );
+}
+
+/** W-02. Penjualan terpisah dari saldo kas; modal tidak tampil sebagai pendapatan. */
+export function DashboardPage() {
+  const { context, selectedOrgId: orgId } = useAuth();
+  const org = context?.memberships.find((m) => m.organization_id === orgId);
+  const [range, setRange] = useState<RangeKind>('today');
+  const [state, setState] = useState<State>({ phase: 'loading' });
+
+  const load = useCallback(async () => {
+    setState({ phase: 'loading' });
+    const { fromIso, toIso } = rangeFor(range);
+    const res = await dashboardSummary(orgId, fromIso, toIso);
+    setState(
+      res.ok ? { phase: 'ready', data: res.data } : { phase: 'error', message: res.message },
+    );
+  }, [orgId, range]);
+
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  const d = state.phase === 'ready' ? state.data : null;
+  const best = useMemo(() => Math.max(1, ...(d?.best_sellers.map((b) => b.qty) ?? [1])), [d]);
+
+  return (
+    <div>
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-h1">Dashboard</h1>
+          <p className="text-ink-muted">
+            Selamat datang, {context?.profile.full_name}.{' '}
+            {org ? `Organisasi: ${org.code}.` : 'Mode Gabungan.'}
+          </p>
+        </div>
+        <label className="flex items-center gap-2 text-body">
+          Periode
+          <select
+            className="h-10 rounded-sm border border-border-strong bg-surface px-3"
+            value={range}
+            onChange={(e) => setRange(e.target.value as RangeKind)}
+          >
+            {(Object.keys(RANGE_LABELS) as RangeKind[]).map((k) => (
+              <option key={k} value={k}>
+                {RANGE_LABELS[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+
+      {state.phase === 'loading' ? (
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          {Array.from({ length: 5 }, (_, i) => (
+            <Skeleton key={i} className="h-28" />
+          ))}
+        </div>
+      ) : state.phase === 'error' || !d ? (
+        <div
+          role="alert"
+          className="rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger"
+        >
+          {state.phase === 'error' ? state.message : ''}{' '}
+          <Button variant="secondary" onClick={() => void load()}>
+            Coba lagi
+          </Button>
+        </div>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <MetricCard
+              label="Penjualan"
+              value={formatIDR(priceToMinor(d.sales.total))}
+              note="Transaksi selesai"
+            />
+            <MetricCard
+              label="Transaksi"
+              value={String(d.sales.tx_count)}
+              note={d.sales.voided_count > 0 ? `${d.sales.voided_count} dibatalkan` : undefined}
+            />
+            <MetricCard label="Produk terjual" value={String(d.sales.items_sold)} />
+            {d.finance_visible ? (
+              <>
+                <MetricCard
+                  label="Pengeluaran"
+                  value={formatIDR(priceToMinor(d.expenses_net ?? 0))}
+                  note="Bersih (setelah pembalikan)"
+                />
+                <MetricCard
+                  label="Saldo kas"
+                  value={formatIDR(priceToMinor(d.cash_balance ?? 0))}
+                  note="Termasuk modal dan dana tambahan"
+                />
+              </>
+            ) : null}
+          </div>
+
+          <div className="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
+            <section
+              aria-label="Tren penjualan"
+              className="rounded-lg border border-border bg-surface p-5"
+            >
+              <h2 className="mb-3 text-h3">Tren penjualan</h2>
+              {d.daily.length === 0 ? (
+                <p className="text-ink-muted">Belum ada penjualan pada periode ini.</p>
+              ) : (
+                <SalesChart daily={d.daily} />
+              )}
+            </section>
+            <section
+              aria-label="Produk terlaris"
+              className="rounded-lg border border-border bg-surface p-5"
+            >
+              <h2 className="mb-3 text-h3">Produk terlaris</h2>
+              {d.best_sellers.length === 0 ? (
+                <p className="text-ink-muted">Belum ada data.</p>
+              ) : (
+                <ol className="flex flex-col gap-2">
+                  {d.best_sellers.map((b, i) => (
+                    <li key={b.product_name}>
+                      <div className="flex justify-between text-body">
+                        <span>
+                          {i + 1}. {b.product_name}
+                        </span>
+                        <span className="tabular">{b.qty}</span>
+                      </div>
+                      <div className="h-2 rounded-full bg-surface-2">
+                        <div
+                          className="h-2 rounded-full bg-primary"
+                          style={{ width: `${(b.qty / best) * 100}%` }}
+                        />
+                      </div>
+                    </li>
+                  ))}
+                </ol>
+              )}
+            </section>
+          </div>
+
+          <section aria-label="Transaksi terbaru" className="mt-6">
+            <h2 className="mb-3 text-h3">Transaksi terbaru</h2>
+            {d.recent.length === 0 ? (
+              <p className="text-ink-muted">Belum ada transaksi.</p>
+            ) : (
+              <Table>
+                <thead>
+                  <tr>
+                    <Th>No.</Th>
+                    <Th>Waktu (WIB)</Th>
+                    <Th className="text-right">Total</Th>
+                    <Th>Status</Th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {d.recent.map((r) => (
+                    <tr key={r.id}>
+                      <Td>
+                        <Link className="underline" to={`/transaksi/${r.id}`}>
+                          {r.receipt_no}
+                        </Link>
+                      </Td>
+                      <Td>{formatDateTimeWIB(r.created_at)}</Td>
+                      <Td className="tabular text-right">
+                        {formatIDR(priceToMinor(r.total_amount))}
+                      </Td>
+                      <Td>{r.status === 'completed' ? 'Selesai' : 'Dibatalkan'}</Td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+            )}
+          </section>
+        </>
+      )}
+    </div>
+  );
+}
