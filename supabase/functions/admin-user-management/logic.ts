@@ -142,3 +142,80 @@ export function buildAuditEntry(
       };
   }
 }
+
+// ---------------------------------------------------------------------------
+// CORS, diagnostik autentikasi, dan klasifikasi galat basis data (murni, dapat diuji).
+// ---------------------------------------------------------------------------
+
+/** Origin pengembangan lokal yang selalu diizinkan. */
+export const DEV_ORIGIN = 'http://localhost:5173';
+
+/**
+ * Daftar origin yang diizinkan: DEV_ORIGIN + nilai ALLOWED_ORIGIN yang dipisah koma.
+ * Spasi dan entri kosong diabaikan; garis miring di akhir dibuang agar cocok dengan header Origin.
+ */
+export function parseAllowedOrigins(envValue: string | undefined | null): Set<string> {
+  const origins = new Set<string>([DEV_ORIGIN]);
+  for (const raw of (envValue ?? '').split(',')) {
+    const o = raw.trim().replace(/\/+$/, '');
+    if (o !== '') origins.add(o);
+  }
+  return origins;
+}
+
+/**
+ * Header CORS. `Access-Control-Allow-Origin` HANYA dikirim bila origin diizinkan
+ * (mengirim string kosong membuat peramban menolak dengan pesan yang menyesatkan).
+ * `x-client-info` dikirim otomatis oleh supabase-js dan harus diizinkan pada preflight.
+ */
+export function corsHeaders(
+  origin: string | null | undefined,
+  allowed: ReadonlySet<string>,
+): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Access-Control-Allow-Headers': 'authorization, content-type, apikey, x-client-info',
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    Vary: 'Origin',
+  };
+  if (origin && allowed.has(origin)) headers['Access-Control-Allow-Origin'] = origin;
+  return headers;
+}
+
+/** Hanya kode PostgreSQL 23505 (unique_violation) yang merupakan konflik data. */
+export function isUniqueViolation(code: string | null | undefined): boolean {
+  return code === '23505';
+}
+
+export interface AuthDiagnostic {
+  caller_id: string;
+  profile_found: boolean;
+  role: string | null;
+  is_active: boolean | null;
+  reason: 'no_profile' | 'not_super_admin' | 'inactive';
+}
+
+/**
+ * Diagnostik aman untuk log saat 403: hanya ID pemanggil (UUID) dan status profil.
+ * Tidak memuat token, email, kata sandi, atau isi permintaan.
+ */
+export function buildAuthDiagnostic(
+  callerId: string,
+  profile: { role: string; is_active: boolean } | null,
+): AuthDiagnostic {
+  if (!profile) {
+    return {
+      caller_id: callerId,
+      profile_found: false,
+      role: null,
+      is_active: null,
+      reason: 'no_profile',
+    };
+  }
+  return {
+    caller_id: callerId,
+    profile_found: true,
+    role: profile.role,
+    is_active: profile.is_active,
+    reason: profile.role !== 'super_admin' ? 'not_super_admin' : 'inactive',
+  };
+}

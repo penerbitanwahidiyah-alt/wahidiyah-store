@@ -6,24 +6,22 @@ import {
   assertManageableTarget,
   banDuration,
   buildAuditEntry,
+  buildAuthDiagnostic,
+  corsHeaders,
   FunctionError,
+  isUniqueViolation,
+  parseAllowedOrigins,
   parseRequest,
 } from './logic.ts';
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!;
 const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
-const ALLOWED_ORIGIN = Deno.env.get('ALLOWED_ORIGIN') ?? '';
+// ALLOWED_ORIGIN boleh berisi beberapa origin dipisah koma; http://localhost:5173 selalu diizinkan.
+const ALLOWED_ORIGINS = parseAllowedOrigins(Deno.env.get('ALLOWED_ORIGIN'));
 
 function cors(req: Request): Record<string, string> {
-  const origin = req.headers.get('Origin') ?? '';
-  const allow = ALLOWED_ORIGIN !== '' && origin === ALLOWED_ORIGIN ? origin : '';
-  return {
-    'Access-Control-Allow-Origin': allow,
-    'Access-Control-Allow-Headers': 'authorization, content-type, apikey',
-    'Access-Control-Allow-Methods': 'POST, OPTIONS',
-    Vary: 'Origin',
-  };
+  return corsHeaders(req.headers.get('Origin'), ALLOWED_ORIGINS);
 }
 
 function json(req: Request, status: number, body: unknown): Response {
@@ -48,12 +46,24 @@ Deno.serve(async (req) => {
 
     // 2. Pemanggil harus Super Admin aktif (dicek ke database dengan service_role).
     const admin = createClient(SUPABASE_URL, SERVICE_KEY, { auth: { persistSession: false } });
-    const { data: callerProfile } = await admin
+    const { data: callerProfile, error: profileError } = await admin
       .from('profiles')
       .select('id, role, is_active')
       .eq('id', caller.id)
       .maybeSingle();
+    if (profileError) {
+      // Galat basis data bukan masalah izin: jangan disamarkan menjadi 403.
+      console.error(
+        'admin-user-management: galat basis data saat membaca profil pemanggil',
+        profileError.code,
+      );
+      throw new FunctionError('INTERNAL', 500);
+    }
     if (!callerProfile || callerProfile.role !== 'super_admin' || !callerProfile.is_active) {
+      console.error(
+        'AUTH DIAGNOSTIC',
+        JSON.stringify(buildAuthDiagnostic(caller.id, callerProfile)),
+      );
       throw new FunctionError('FORBIDDEN', 403);
     }
 
@@ -95,7 +105,13 @@ Deno.serve(async (req) => {
       if (profileErr) {
         // Kompensasi: jangan tinggalkan akun auth tanpa profil.
         await admin.auth.admin.deleteUser(created.user.id);
-        throw new FunctionError('CONFLICT', 409);
+        // Hanya pelanggaran keunikan (23505) yang merupakan konflik; selain itu galat server.
+        if (isUniqueViolation(profileErr.code)) throw new FunctionError('CONFLICT', 409);
+        console.error(
+          'admin-user-management: galat basis data saat membuat profil',
+          profileErr.code,
+        );
+        throw new FunctionError('INTERNAL', 500);
       }
       await audit(created.user.id);
       return json(req, 201, {
@@ -105,11 +121,18 @@ Deno.serve(async (req) => {
       });
     }
 
-    const { data: target } = await admin
+    const { data: target, error: targetError } = await admin
       .from('profiles')
       .select('id, role')
       .eq('id', request.user_id)
       .maybeSingle();
+    if (targetError) {
+      console.error(
+        'admin-user-management: galat basis data saat membaca profil target',
+        targetError.code,
+      );
+      throw new FunctionError('INTERNAL', 500);
+    }
     assertManageableTarget({ id: caller.id }, target);
 
     if (request.action === 'set_active') {

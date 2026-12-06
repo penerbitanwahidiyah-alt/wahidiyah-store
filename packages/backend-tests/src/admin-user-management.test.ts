@@ -1,9 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DEV_ORIGIN,
   FunctionError,
   assertManageableTarget,
   banDuration,
   buildAuditEntry,
+  buildAuthDiagnostic,
+  corsHeaders,
+  isUniqueViolation,
+  parseAllowedOrigins,
   parseRequest,
 } from '../../../supabase/functions/admin-user-management/logic';
 
@@ -108,5 +113,101 @@ describe('buildAuditEntry', () => {
     );
     expect(entry.new_values).toEqual({ password_reset: true });
     expect(JSON.stringify(entry)).not.toContain('sandi-sementara-1');
+  });
+});
+
+describe('parseAllowedOrigins', () => {
+  it('selalu menyertakan http://localhost:5173 walau environment kosong atau tidak diset', () => {
+    expect([...parseAllowedOrigins(undefined)]).toEqual([DEV_ORIGIN]);
+    expect([...parseAllowedOrigins('')]).toEqual([DEV_ORIGIN]);
+    expect(DEV_ORIGIN).toBe('http://localhost:5173');
+  });
+  it('membaca daftar dipisah koma; spasi, entri kosong, dan garis miring akhir dibuang; tanpa duplikat', () => {
+    const set = parseAllowedOrigins(
+      ' https://app.example.test/ , ,https://admin.example.test,http://localhost:5173 ',
+    );
+    expect([...set].sort()).toEqual([
+      'http://localhost:5173',
+      'https://admin.example.test',
+      'https://app.example.test',
+    ]);
+  });
+  it('satu origin tunggal (kompatibel dengan konfigurasi lama)', () => {
+    expect(
+      parseAllowedOrigins('https://store.example.test').has('https://store.example.test'),
+    ).toBe(true);
+  });
+});
+
+describe('corsHeaders', () => {
+  const allowed = parseAllowedOrigins('https://app.example.test');
+  it('origin diizinkan: Allow-Origin dipantulkan, x-client-info diizinkan, Vary: Origin', () => {
+    for (const origin of ['http://localhost:5173', 'https://app.example.test']) {
+      const h = corsHeaders(origin, allowed);
+      expect(h['Access-Control-Allow-Origin']).toBe(origin);
+      expect(h['Access-Control-Allow-Headers']).toContain('x-client-info');
+      expect(h['Access-Control-Allow-Headers']).toContain('authorization');
+      expect(h.Vary).toBe('Origin');
+    }
+  });
+  it('origin tidak diizinkan, kosong, atau tidak ada: header Allow-Origin TIDAK dikirim (bukan string kosong)', () => {
+    for (const origin of [
+      'https://evil.example.test',
+      'http://localhost:5174',
+      'https://app.example.test.evil.test',
+      '',
+      null,
+      undefined,
+    ]) {
+      const h = corsHeaders(origin, allowed);
+      expect('Access-Control-Allow-Origin' in h).toBe(false);
+      expect(h.Vary).toBe('Origin'); // cache tetap bervariasi menurut origin
+    }
+  });
+  it('tidak pernah memakai wildcard', () => {
+    expect(JSON.stringify(corsHeaders('https://app.example.test', allowed))).not.toContain('"*"');
+  });
+});
+
+describe('isUniqueViolation', () => {
+  it('hanya 23505 yang merupakan konflik', () => {
+    expect(isUniqueViolation('23505')).toBe(true);
+    for (const code of ['23503', '23502', '42501', '42P01', '57014', '', null, undefined]) {
+      expect(isUniqueViolation(code)).toBe(false);
+    }
+  });
+});
+
+describe('buildAuthDiagnostic', () => {
+  it('tanpa profil, bukan Super Admin, dan tidak aktif dibedakan', () => {
+    expect(buildAuthDiagnostic(ID, null)).toEqual({
+      caller_id: ID,
+      profile_found: false,
+      role: null,
+      is_active: null,
+      reason: 'no_profile',
+    });
+    expect(buildAuthDiagnostic(ID, { role: 'admin', is_active: true }).reason).toBe(
+      'not_super_admin',
+    );
+    expect(buildAuthDiagnostic(ID, { role: 'super_admin', is_active: false }).reason).toBe(
+      'inactive',
+    );
+  });
+  it('aman untuk log: hanya kolom yang diizinkan (tanpa email, token, atau kata sandi)', () => {
+    const d = buildAuthDiagnostic(ID, {
+      role: 'admin',
+      is_active: true,
+      email: 'rahasia@x.test',
+      password: 'x',
+    } as never);
+    expect(Object.keys(d).sort()).toEqual([
+      'caller_id',
+      'is_active',
+      'profile_found',
+      'reason',
+      'role',
+    ]);
+    expect(JSON.stringify(d)).not.toMatch(/rahasia|password|token/i);
   });
 });
