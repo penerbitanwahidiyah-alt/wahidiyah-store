@@ -24,7 +24,8 @@ vi.mock('../../services/finance', () => ({
   openCashSession: (...a: unknown[]) => openCashSession(...a),
 }));
 
-import { SessionPage, differenceLabel } from './SessionPage';
+import { differenceLabel } from './difference';
+import { SessionPage } from './SessionPage';
 
 const session = (over: Record<string, unknown> = {}) => ({
   id: 's1',

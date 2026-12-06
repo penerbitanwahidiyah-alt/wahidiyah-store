@@ -181,7 +181,9 @@ begin
                             'counted_cash', s.counted_cash, 'difference', s.difference) order by s.opened_at desc), '[]'::jsonb)
     into v_sessions
     from (select * from public.cash_sessions x where (p_org is null or x.organization_id = p_org)
-             and x.opened_at < (p_to + 1)::timestamptz and coalesce(x.closed_at, now()) >= p_from::timestamptz
+             -- Tanggal laporan adalah tanggal kalender WIB: batasnya harus tengah malam WIB, bukan UTC.
+             and x.opened_at < ((p_to + 1)::timestamp at time zone 'Asia/Jakarta')
+             and coalesce(x.closed_at, now()) >= (p_from::timestamp at time zone 'Asia/Jakarta')
            order by x.opened_at desc limit 100) s;
 
   return jsonb_build_object('sales_net', v_sales_net, 'expenses_net', v_exp_net,

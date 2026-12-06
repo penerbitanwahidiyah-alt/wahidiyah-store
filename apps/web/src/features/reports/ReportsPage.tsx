@@ -94,13 +94,16 @@ export function ReportsPage() {
     }
     if (tab === 'penjualan') {
       const r = await reportSales(orgId, range.fromIso, range.toIso);
-      r.ok ? setSales(r.report as SalesReport) : setError(r.message);
+      if (r.ok) setSales(r.report as SalesReport);
+      else setError(r.message);
     } else if (tab === 'keuangan') {
       const r = await reportFinance(orgId, from, to);
-      r.ok ? setFin(r.report as FinanceReport) : setError(r.message);
+      if (r.ok) setFin(r.report as FinanceReport);
+      else setError(r.message);
     } else {
       const r = await reportInventory(orgId, range.fromIso, range.toIso);
-      r.ok ? setInv(r.report as InventoryReport) : setError(r.message);
+      if (r.ok) setInv(r.report as InventoryReport);
+      else setError(r.message);
     }
     setBusy(false);
   }, [tab, from, to, orgId]);

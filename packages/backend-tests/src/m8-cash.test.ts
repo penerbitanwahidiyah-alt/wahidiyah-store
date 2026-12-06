@@ -60,10 +60,9 @@ const sell = (sub: string, org: string, items: unknown, received: number) =>
   ).then((r) => r[0]!.r);
 const flow = async (sub: string, org: string, session: string | null = null) =>
   (
-    await q<{ r: Record<string, any> | null }>(sub, 'select public.cash_flow_summary($1,$2) as r', [
-      org,
-      session,
-    ])
+    await q<{
+      r: Record<string, any> /* eslint-disable-line @typescript-eslint/no-explicit-any */ | null;
+    }>(sub, 'select public.cash_flow_summary($1,$2) as r', [org, session])
   )[0]!.r;
 const fund = async (org: 'BTWP' | 'BUWP', type: string) =>
   (
@@ -398,11 +397,9 @@ describe('dashboard_summary (DASH-1..DASH-7)', () => {
     to = '2100-01-01T00:00:00Z',
   ) =>
     (
-      await q<{ r: Record<string, any> }>(sub, 'select public.dashboard_summary($1,$2,$3) as r', [
-        org,
-        from,
-        to,
-      ])
+      await q<{
+        r: Record<string, any>; /* eslint-disable-line @typescript-eslint/no-explicit-any */
+      }>(sub, 'select public.dashboard_summary($1,$2,$3) as r', [org, from, to])
     )[0]!.r;
 
   it('penjualan: total, jumlah transaksi, barang terjual, pembatalan dikecualikan; terlaris terurut; harian dalam WIB; terbaru', async () => {

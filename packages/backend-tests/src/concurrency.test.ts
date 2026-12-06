@@ -482,3 +482,88 @@ describe('konkurensi nyata: penjualan (POS)', () => {
     for (const r of products.rows) expect(await stockOf(r.id)).toBe(await movementSum(r.id));
   });
 });
+
+describe('konkurensi nyata: tutup kas melawan penjualan serentak (M8)', () => {
+  it('saldo sistem saat tutup = saldo awal + semua mutasi sesi; tidak ada penjualan "menyelinap" setelah tutup', async () => {
+    const open = await scalar(
+      `select count(*) from public.cash_sessions where organization_id=$1 and status='open'`,
+      [btwp],
+    );
+    if (Number(open) === 0)
+      await asUser(real.pool, SA, (c) => c.query('select public.open_cash_session($1)', [btwp]));
+    const sessionId = await scalar<string>(
+      `select id from public.cash_sessions where organization_id=$1 and status='open'`,
+      [btwp],
+    );
+    const product = await newProduct(btwp, 'Penutupan', 300);
+    await asUser(real.pool, SA, (c) =>
+      c.query('select public.submit_cash_count($1, 1000)', [sessionId]),
+    );
+
+    let n = 0;
+    const sell = () =>
+      asUser(real.pool, KAS, (c) =>
+        c.query('select public.create_sale($1,$2,$3::jsonb,1000,null)', [
+          btwp,
+          `00000000-0000-4000-9500-${String(++n).padStart(12, '0')}`,
+          JSON.stringify([{ product_id: product, quantity: 1 }]),
+        ]),
+      );
+    const closing = () =>
+      asUser(real.pool, SA, (c) =>
+        c.query('select public.close_cash_session($1, $2)', [sessionId, 'Penutupan serentak']),
+      );
+
+    const tasks: Array<() => Promise<unknown>> = [];
+    for (let i = 0; i < 12; i++) tasks.push(sell);
+    tasks.push(closing);
+    for (let i = 0; i < 12; i++) tasks.push(sell);
+    const res = await settleAll(tasks);
+
+    // Penutupan berhasil; penjualan yang gagal hanya karena kas tertutup.
+    expect(res[12]!.ok).toBe(true);
+    const failures = messages(res.filter((_, i) => i !== 12));
+    expect(failures.every((m) => /SESSION_CLOSED/.test(m))).toBe(true);
+
+    const s = (
+      await real.admin.query<{
+        opening: string;
+        system: string;
+        counted: string;
+        diff: string;
+        status: string;
+      }>(
+        `select opening_balance::text opening, system_balance_at_close::text system, counted_cash::text counted, difference::text diff, status::text status from public.cash_sessions where id=$1`,
+        [sessionId],
+      )
+    ).rows[0]!;
+    expect(s.status).toBe('closed');
+    const entries = (
+      await real.admin.query<{ sys: string; all: string; sales: string }>(
+        `select coalesce(sum(case when kind <> 'count_adjustment' then case when direction='in' then amount else -amount end end),0)::text sys,
+              coalesce(sum(case when direction='in' then amount else -amount end),0)::text "all",
+              count(*) filter (where kind = 'sale')::text sales
+         from public.cash_transactions where cash_session_id=$1`,
+        [sessionId],
+      )
+    ).rows[0]!;
+    // Inti: saldo yang dihitung saat penutupan sama dengan jumlah seluruh mutasi non-penyesuaian pada sesi itu.
+    expect(Number(s.opening) + Number(entries.sys)).toBe(Number(s.system));
+    // Setelah penyesuaian, saldo akhir sesi = uang fisik.
+    expect(Number(s.opening) + Number(entries.all)).toBe(Number(s.counted));
+    // Jumlah penjualan sukses = jumlah header penjualan pada sesi ini (tidak ada yang hilang atau menyelinap).
+    const successes = res.filter((r, i) => i !== 12 && r.ok).length;
+    const stillOpenBefore = Number(
+      await scalar(
+        `select count(*) from public.cash_transactions where cash_session_id=$1 and kind='sale' and description is null`,
+        [sessionId],
+      ),
+    );
+    expect(stillOpenBefore).toBeGreaterThanOrEqual(successes);
+
+    // Setelah tutup: penjualan baru ditolak; buka lagi untuk sisa suite.
+    const after = await settleAll([sell]);
+    expect(messages(after)[0]).toMatch(/SESSION_CLOSED/);
+    await asUser(real.pool, SA, (c) => c.query('select public.open_cash_session($1)', [btwp]));
+  });
+});

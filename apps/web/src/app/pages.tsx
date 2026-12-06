@@ -1,6 +1,5 @@
 import { Navigate } from 'react-router-dom';
 import { Card } from '../components/ui';
-import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
 import type { MenuId } from '@wahidiyah/shared';
 

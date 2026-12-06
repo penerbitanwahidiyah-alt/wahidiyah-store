@@ -1,4 +1,4 @@
-import { formatIDR, parseRupiahInput, toDecimalString } from '@wahidiyah/shared';
+import { formatIDR, toDecimalString } from '@wahidiyah/shared';
 import { CircleCheck, Lock } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -26,23 +26,13 @@ import {
   submitCashCount,
 } from '../../services/finance';
 import type { CashFlow, CashSessionRow } from '../../services/finance';
+import { differenceLabel } from './difference';
 import { FinanceTabs, NeedOrganization } from './FinanceTabs';
 
 type State =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
   | { phase: 'ready'; sessions: CashSessionRow[]; flow: CashFlow | null };
-
-/** Hasil perbandingan uang fisik dan saldo sistem untuk tampilan (ikon + teks, bukan hanya warna). */
-export function differenceLabel(diffMinor: number): {
-  text: string;
-  tone: 'success' | 'warning' | 'danger';
-} {
-  if (diffMinor === 0) return { text: 'Cocok', tone: 'success' };
-  return diffMinor > 0
-    ? { text: `Lebih ${formatIDR(diffMinor)}`, tone: 'warning' }
-    : { text: `Kurang ${formatIDR(-diffMinor)}`, tone: 'danger' };
-}
 
 /** W-14b. Buka dan tutup kas hanya Super Admin; uang fisik diinput petugas berizin cash.count (A-1). */
 export function SessionPage() {

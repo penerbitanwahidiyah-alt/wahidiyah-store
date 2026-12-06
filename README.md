@@ -11,7 +11,7 @@ Dokumen perancangan ada di [`docs/`](docs): PRD, UI/UX, Technical Design, Databa
 
 ## Status
 
-Milestone 1 (fondasi), 2 (autentikasi dan izin), 3 (organisasi dan audit log), 4 (produk dan kategori), 5 (inventori), 7 (keuangan), dan 6 (POS) selesai dan teruji. Milestone 8 sampai 12 **ditulis tetapi belum diverifikasi penuh**: baca `docs/TESTING_REPORT.md` sebelum memakai. Lihat `docs/IMPLEMENTATION_PLAN.md`.
+Milestone 1 (fondasi), 2 (autentikasi dan izin), 3 (organisasi dan audit log), 4 (produk dan kategori), 5 (inventori), 7 (keuangan), dan 6 (POS) selesai dan teruji. Milestone 8 sampai 10 teruji di sisi basis data dan web (605 tes). **Belum terbukti:** aplikasi mobile, gerbang `public-api`, CSP, deploy, dan uji di Supabase serta perangkat nyata. Baca `docs/TESTING_REPORT.md` sebelum memakai. Lihat `docs/IMPLEMENTATION_PLAN.md`.
 
 ### Menyiapkan backend (Milestone 2)
 
