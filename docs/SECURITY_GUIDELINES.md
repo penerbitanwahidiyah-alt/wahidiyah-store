@@ -43,3 +43,11 @@
 - Kunci bocor: rotasi di Supabase, perbarui rahasia di Edge Function dan CI, cabut sesi pengguna.
 - Akun disalahgunakan: Super Admin menonaktifkan akun (token tidak dapat diperbarui), tinjau audit log, balik transaksi/pengeluaran yang salah lewat pembalikan (jangan menghapus).
 - Data publik tidak semestinya terbuka: matikan kategori terkait di Pengaturan → Visibilitas Publik (berlaku langsung).
+
+## 5. Akses mode Gabungan dan CORS
+
+- **Mode Gabungan** bukan hak akses data. Akun yang disetujui Super Admin hanya mendapat tampilan lintas organisasi atas data yang **sudah** boleh dilihatnya; RLS dan izin per organisasi tidak berubah. Pemberian dan pencabutan diaudit. Klien tidak dapat mengubah flag sendiri (tanpa hak UPDATE pada `profiles`).
+- **Risiko yang diterima:** `http://localhost:5173` selalu diizinkan CORS pada `admin-user-management` untuk pengembangan. CORS hanya mengatur pembacaan oleh peramban; fungsi tetap menolak pemanggil yang bukan Super Admin. Meski demikian, di produksi sebaiknya hapus `DEV_ORIGIN`.
+- **Seed:** `supabase/seed.sql` berisi data contoh dan hanya dijalankan oleh `supabase db reset`. Jangan menjalankannya terhadap produksi.
+- **Kasir lintas organisasi:** penjualan sebagian dapat berhasil sementara organisasi lain gagal; hasil yang tersimpan ditampilkan jelas dan tidak dikirim ulang (kunci idempotensi per organisasi).
+

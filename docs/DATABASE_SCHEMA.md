@@ -431,6 +431,12 @@ Catatan: Admin dengan akses `view` pada organisasi lain hanya mendapat `SELECT`;
 - FK `stock_movements.transaction_id` dan `cash_transactions.transaction_id` ke `transactions` kini berlaku (ditunda dari Milestone 5 dan 7).
 - `receipt_counters` tidak dapat diakses klien; nomor struk dibuat lewat UPSERT atomik.
 
+### 8.2c Akses mode Gabungan (Milestone 11)
+
+- `profiles.can_view_combined boolean not null default false`. Klien tidak punya hak UPDATE pada `profiles`; satu-satunya jalan mengubahnya adalah RPC `set_combined_access` (Super Admin, hanya akun `admin` aktif, diaudit `user.combined_access`).
+- `can_use_combined()` = akun aktif yang Super Admin atau `can_view_combined`. Flag ini hanya mengubah **cakupan tampilan**: RLS tetap membatasi baris ke organisasi tempat pengguna menjadi anggota, dan `create_sale` tetap memeriksa `pos.sell` per organisasi.
+- `dashboard_summary(null, ...)` kini dapat dipanggil akun yang disetujui; bagian keuangan gabungan tetap hanya Super Admin. Laporan gabungan (`report_*` dengan org null) tetap hanya Super Admin.
+
 ### 8.3 Hak akses (GRANT)
 
 - `REVOKE ALL` dari `PUBLIC` dan `anon` pada seluruh tabel, view, dan sequence di skema `public`.

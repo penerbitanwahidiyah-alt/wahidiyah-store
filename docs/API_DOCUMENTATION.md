@@ -307,3 +307,22 @@ Respons selalu menyertakan `updated_at` (waktu server) untuk keterangan "Diperba
 | `public_overview`, `public_sales_summary`, `public_sales_chart`, `public_best_sellers`, `public_stock_status`, `public_finance_summary`, `public_info` | M10 | Peran `anon`; hanya agregat; mengembalikan `{"available": false}` bila kategori dimatikan; rentang tetap `today`, `7d`, `all`; `statement_timeout` 3 detik |
 
 Rentang laporan maksimum 366 hari (`VALIDATION_ERROR` bila melebihi).
+
+---
+
+## 7. Catatan Milestone 11: akses mode Gabungan dan Edge Function
+
+| Fungsi | Ringkasan |
+|---|---|
+| `set_combined_access(p_user_id, p_allowed)` | Hanya Super Admin; target harus akun `admin` aktif (`NOT_FOUND` bila tidak); `p_allowed` null = `VALIDATION_ERROR`; diaudit `user.combined_access` hanya bila nilai berubah |
+| `can_use_combined()` | Akun aktif yang Super Admin atau `can_view_combined` |
+| `get_my_context()` | `profile` kini memuat `can_view_combined` (hanya untuk tampilan; backend tidak mempercayai klien) |
+| `dashboard_summary(null, ...)` | Dapat dipakai akun yang disetujui; data tetap dibatasi RLS ke organisasi miliknya; `finance_visible` hanya true untuk Super Admin |
+
+**Edge Function `admin-user-management`:**
+- CORS memakai `ALLOWED_ORIGIN` (boleh dipisah koma) ditambah `http://localhost:5173`; header `Access-Control-Allow-Origin` hanya dikirim bila origin diizinkan; `x-client-info` diizinkan pada preflight.
+- Galat basis data saat membaca profil pemanggil atau target dikembalikan `500 INTERNAL` (tidak lagi disamarkan sebagai `403`); `403` mencatat log `AUTH DIAGNOSTIC` berisi ID pemanggil, peran, dan status aktif saja.
+- Pembuatan profil: `409 CONFLICT` hanya untuk kode PostgreSQL `23505`; galat lain `500 INTERNAL`. Akun auth yang sudah dibuat selalu dihapus kembali (kompensasi).
+
+**Kasir mode Gabungan:** klien memanggil `create_sale` **satu kali per organisasi** dengan kunci idempotensi masing-masing; tidak ada RPC lintas organisasi. Uang diterima dipecah di klien (setiap organisasi menerima subtotalnya, sisa pada organisasi terakhir).
+

@@ -6,9 +6,9 @@ Laporan ini jujur tentang apa yang **sudah** dan **belum** diuji. Aplikasi **bel
 
 | Paket | Tes | Cakupan |
 |---|---|---|
-| `packages/shared` | 21 | Util uang (tanpa floating point), izin |
-| `packages/backend-tests` | 360 | RLS, constraint, RPC, buku besar append-only, audit, penjualan, pembatalan, stok, keuangan, tutup kas, dashboard, **laporan**, **fungsi publik**, uji properti (PGlite) dan **17 tes konkurensi di Postgres sungguhan** |
-| `apps/web` | 224 | Komponen, halaman, guard izin, logika kasir/alokasi, sesi kas, cash flow, dashboard |
+| `packages/shared` | 24 | Util uang (tanpa floating point), izin |
+| `packages/backend-tests` | 387 | RLS, constraint, RPC, buku besar append-only, audit, penjualan, pembatalan, stok, keuangan, tutup kas, dashboard, **laporan**, **fungsi publik**, uji properti (PGlite) dan **17 tes konkurensi di Postgres sungguhan** |
+| `apps/web` | 242 | Komponen, halaman, guard izin, logika kasir/alokasi, sesi kas, cash flow, dashboard |
 
 Juga lulus: ESLint (0 error), TypeScript, Prettier, build web, pemeriksaan rahasia pada bundle.
 
@@ -19,6 +19,8 @@ Juga lulus: ESLint (0 error), TypeScript, Prettier, build web, pemeriksaan rahas
 2. `report_finance` membandingkan tanggal WIB dengan batas waktu UTC sehingga daftar sesi kas bisa kosong setelah 17.00 UTC. Ada tes deterministik yang gagal pada kode lama dan lulus pada perbaikan.
 3. Pesan error di dalam `<label>` merusak nama aksesibel select.
 
+**Perubahan terbaru (Milestone 11, semua teruji):** akses mode Gabungan per akun (`set_combined_access`, mutasi pada cek Super Admin, filter target, audit, dan batas keuangan gabungan semuanya terdeteksi), CORS multi-origin dan klasifikasi galat Edge Function (fungsi murni), Kasir lintas organisasi dengan checkout per organisasi dan reset saat organisasi berganti, `seed.sql` idempoten (dijalankan dua kali di PGlite).
+
 ## 2. Ditulis tetapi BELUM diverifikasi
 
 | Bagian | Status |
@@ -27,7 +29,9 @@ Juga lulus: ESLint (0 error), TypeScript, Prettier, build web, pemeriksaan rahas
 | Layar web Laporan (`ReportsPage`) dan ekspor CSV | Tidak punya tes (hanya rute yang diuji). Fungsi basis datanya teruji |
 | Panel Visibilitas Publik di web | Hanya diuji tidak merusak halaman Pengaturan (dengan layanan palsu); fungsi `set_visibility` di basis data teruji |
 | `public-api` (Edge Function), CSP di `vercel.json`, workflow CI baru | Tidak pernah dijalankan; CSP dapat memblokir sumber daya yang terlewat |
-| Edge Function `admin-user-management` | Logika murni teruji; pemanggilan ke Auth Admin API belum |
+| Edge Function `admin-user-management` | Logika murni (CORS, klasifikasi galat, diagnostik) teruji; **pemanggilan ke Supabase Auth Admin API dan respons CORS nyata di peramban belum** |
+| Kasir lintas organisasi di Supabase nyata | Diuji dengan layanan palsu; pemisahan checkout dan perilaku sebagian-gagal belum dicoba terhadap basis data sungguhan |
+| Dialog untuk formulir Pengeluaran dan Produk | Teruji di jsdom; tampilan visual (latar kosong di balik dialog) belum dilihat di peramban |
 
 ## 3. Belum dilakukan sama sekali
 

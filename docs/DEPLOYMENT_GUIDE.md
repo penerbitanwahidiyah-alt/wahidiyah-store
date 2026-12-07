@@ -8,7 +8,7 @@
 2. Periksa paket layanan: kebijakan jeda proyek, backup harian, dan *point-in-time recovery* (belum diverifikasi, `TQ-3`).
 3. Konfigurasi Auth: matikan pendaftaran publik, kata sandi minimal 10 karakter, aktifkan MFA.
 4. Terapkan migrasi: `supabase link --project-ref <ref>` lalu `supabase db push` (atau workflow manual `Deploy backend`).
-5. Deploy fungsi: `supabase functions deploy admin-user-management` dan `public-api`; set rahasia `ALLOWED_ORIGIN` (URL web).
+5. Deploy fungsi: `supabase functions deploy admin-user-management` dan `public-api`; set rahasia `ALLOWED_ORIGIN` berisi URL web; boleh beberapa origin dipisah koma (mis. `https://app.example.com,https://admin.example.com`). `http://localhost:5173` selalu diizinkan oleh `admin-user-management`; bila tidak diinginkan di produksi, hapus `DEV_ORIGIN` dari `logic.ts` sebelum deploy.
 6. Buat Super Admin pertama dengan `scripts/create-super-admin.mjs` (nilai dari environment). Buat **dua** Super Admin.
 7. Verifikasi bucket `product-images` dan `receipts` ada dan privat; verifikasi seed (BTWP, BUWP, sumber dana, kategori).
 8. Verifikasi RLS di proyek nyata (lihat `SECURITY_GUIDELINES.md` bagian 3).

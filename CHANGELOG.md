@@ -2,6 +2,21 @@
 
 Semua perubahan penting. Versi 0.x belum dinyatakan siap produksi (lihat `docs/TESTING_REPORT.md`).
 
+## [0.2.0] — 2026-12-05
+
+### Ditambahkan
+
+- Akses mode Gabungan per akun: kolom `profiles.can_view_combined`, RPC `set_combined_access` (Super Admin, diaudit), `can_use_combined()`, dan tombol Izinkan/Cabut Gabungan di halaman Pengguna.
+- Kasir mode Gabungan: produk lintas organisasi, satu penjualan dan struk per organisasi, penanganan sebagian-gagal.
+- `supabase/seed.sql`: 4 kategori dan 6 produk contoh untuk BTWP, MBSW, dan BUWP (idempoten).
+
+### Diubah
+
+- Edge Function `admin-user-management`: CORS multi-origin (`ALLOWED_ORIGIN` dipisah koma, `http://localhost:5173` selalu diizinkan, `x-client-info` diizinkan); galat basis data pada profil pemanggil dan target menjadi `500 INTERNAL`; `409 CONFLICT` hanya untuk `23505`.
+- Kasir memasang ulang layar saat organisasi berganti sehingga keranjang, dialog bayar, struk, dan kunci idempotensi ter-reset.
+- Tabel Pemasukan, Pengeluaran, dan Inventori dibungkus `Card`; formulir Pengeluaran dan Produk tampil sebagai `Dialog`.
+- Mode Gabungan: Super Admin dan akun yang disetujui; menu Kasir tersedia di mode Gabungan.
+
 ## [0.1.0] — 2026-11-25
 
 ### Ditambahkan

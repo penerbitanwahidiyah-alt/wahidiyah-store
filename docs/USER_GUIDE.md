@@ -44,3 +44,11 @@
 | Sumber dana | Kantong dana: modal awal, dana tambahan, hasil penjualan, pemasukan lain, selisih kas |
 | Pembalikan | Catatan pembalik untuk membatalkan efek catatan lama tanpa menghapusnya |
 | Selisih kas | Beda antara uang fisik dan saldo sistem saat tutup kas |
+
+## Mode Gabungan dan Kasir lintas organisasi
+
+- **Super Admin** dapat memilih **Gabungan** di pemilih organisasi (Dashboard, Kasir, Laporan). Untuk **Admin**, Super Admin harus mengizinkannya lebih dulu: Pengguna → **Izinkan Gabungan** (dapat dicabut kapan saja).
+- Akun yang diizinkan melihat Dashboard dan Kasir di mode Gabungan, hanya untuk organisasi tempat ia menjadi anggota. Laporan gabungan dan keuangan gabungan tetap khusus Super Admin.
+- **Kasir Gabungan:** produk dari beberapa organisasi tampil dengan label organisasi. Saat Bayar, sistem membuat **satu struk per organisasi**. Jika salah satu gagal (mis. kas organisasi itu belum dibuka), yang sudah tersimpan tidak diulang; sisa keranjang dapat dicoba lagi.
+- Berganti organisasi di Kasir **mengosongkan keranjang**, menutup dialog bayar, dan menghapus struk sebelumnya.
+
