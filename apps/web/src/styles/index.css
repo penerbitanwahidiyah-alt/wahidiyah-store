@@ -22,6 +22,43 @@
   --warning-soft: #fffbeb;
   --info: #1d4ed8;
   --info-soft: #eff6ff;
+
+  /* Gerak: 120 sampai 200 ms, easing lembut, hanya untuk umpan balik (bukan dekoratif). */
+  --motion-fast: 120ms;
+  --motion-base: 160ms;
+  --motion-slow: 200ms;
+  --ease-soft: cubic-bezier(0.2, 0, 0, 1);
+}
+
+/* Hanya opacity dan transform (tidak memicu layout). Keadaan akhir `transform: none` agar tidak
+   menciptakan konteks penumpukan atau containing block yang tertinggal setelah animasi selesai. */
+@keyframes motion-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes motion-rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes motion-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 @layer base {
@@ -44,11 +81,38 @@
     outline: 2px solid var(--primary);
     outline-offset: 2px;
   }
+  /* Semua dialog (native <dialog>) dan latarnya muncul halus; pesan status dan galat memudar masuk. */
+  dialog[open] {
+    animation: motion-pop-in var(--motion-base) var(--ease-soft) both;
+  }
+  dialog[open]::backdrop {
+    animation: motion-fade-in var(--motion-base) var(--ease-soft) both;
+  }
+  [role='alert'],
+  [role='status'] {
+    animation: motion-fade-in var(--motion-base) var(--ease-soft) both;
+  }
   @media (prefers-reduced-motion: reduce) {
-    * {
+    *,
+    ::before,
+    ::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
     }
+  }
+}
+
+@layer components {
+  .motion-fade-in {
+    animation: motion-fade-in var(--motion-base) var(--ease-soft) both;
+  }
+  .motion-rise-in {
+    animation: motion-rise-in var(--motion-slow) var(--ease-soft) both;
+  }
+  .motion-pop-in {
+    animation: motion-pop-in var(--motion-base) var(--ease-soft) both;
   }
 }
 

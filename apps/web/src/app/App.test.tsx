@@ -1,3 +1,4 @@
+import userEvent from '@testing-library/user-event';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
@@ -111,6 +112,20 @@ describe('App (routing dan guard)', () => {
   it('kasir (pos.sell saja) tidak dapat membuka /keuangan', () => {
     renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/keuangan');
     expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();
+  });
+
+  it('konten halaman dibungkus penanda transisi dan dipasang ulang saat berpindah halaman', async () => {
+    const { container } = renderWithAuth(
+      <App />,
+      authValue({ context: superAdminCtx, selectedOrgId: ORG_A }),
+      '/dashboard',
+    );
+    const before = container.querySelector('main > div.motion-rise-in');
+    expect(before).not.toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'Produk' }));
+    const after = container.querySelector('main > div.motion-rise-in');
+    expect(after).not.toBeNull();
+    expect(after).not.toBe(before); // elemen baru: animasi masuk diputar ulang
   });
 
   it('/laporan membuka halaman Laporan untuk Super Admin', () => {

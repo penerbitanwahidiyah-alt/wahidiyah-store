@@ -801,3 +801,20 @@ Prioritas konten saat ruang menyempit: total dan tombol aksi utama selalu terlih
 | QD-4 | Gambar referensi dashboard | Dibutuhkan untuk finalisasi token dan layout high-fidelity |
 
 Pertanyaan bisnis yang tersisa (Q-1 sampai Q-6) mengikuti usulan default di PRD sampai ada keputusan lain.
+
+## Implementasi gerak (Milestone 11)
+
+Token di `apps/web/src/styles/index.css`: `--motion-fast` 120 ms, `--motion-base` 160 ms, `--motion-slow` 200 ms, `--ease-soft` `cubic-bezier(0.2, 0, 0, 1)`; tersedia sebagai utilitas Tailwind `duration-fast|base|slow` dan `ease-soft`.
+
+| Elemen | Gerak |
+|---|---|
+| Dialog dan latarnya | Muncul: skala 0,97 ke 1 dan memudar (160 ms) |
+| Perpindahan halaman | Konten baru memudar dan naik 6 px (200 ms) |
+| Tabel, kartu metrik | Memudar saat data menggantikan skeleton (160 ms) |
+| Pesan status dan galat (`role=status|alert`) | Memudar masuk (160 ms) |
+| Tombol, produk Kasir | Warna 120 ms; ditekan: skala 0,98 (0,97 untuk produk) |
+| Menu, tab, baris tabel | Transisi warna 120 ms |
+| Baris keranjang baru, panel sukses | Memudar masuk, panel sukses dengan skala |
+
+Aturan: hanya `opacity` dan `transform`; tidak ada animasi berulang; `prefers-reduced-motion` mematikan animasi dan transisi. Hanya animasi **masuk** yang ada: komponen dilepas dari DOM saat ditutup sehingga animasi keluar tidak tampil. Tes `styles/motion.test.ts` menjaga aturan ini.
+

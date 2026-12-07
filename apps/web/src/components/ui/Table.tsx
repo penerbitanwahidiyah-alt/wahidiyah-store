@@ -11,11 +11,19 @@ export function Table({
 }) {
   return (
     <div
-      className={
-        bare ? 'overflow-x-auto' : 'overflow-x-auto rounded-lg border border-border bg-surface'
-      }
+      className={cn(
+        'motion-fade-in overflow-x-auto',
+        !bare && 'rounded-lg border border-border bg-surface',
+      )}
     >
-      <table className={cn('w-full border-collapse text-left text-body', className)} {...rest} />
+      <table
+        className={cn(
+          'w-full border-collapse text-left text-body',
+          '[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-fast [&_tbody_tr]:ease-soft [&_tbody_tr:hover]:bg-surface-2/50',
+          className,
+        )}
+        {...rest}
+      />
     </div>
   );
 }

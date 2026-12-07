@@ -60,7 +60,7 @@ export function SettingsPage() {
             onClick={() => setTab(t.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
             className={cn(
-              'h-10 rounded-t-md px-4 text-body',
+              'h-10 rounded-t-md px-4 text-body transition-colors duration-fast ease-soft',
               tab === t.id
                 ? 'border-b-2 border-primary font-medium text-ink'
                 : 'text-ink-muted hover:bg-surface-2',

@@ -20,7 +20,7 @@ export function FinanceTabs() {
           end={t.end}
           className={({ isActive }) =>
             cn(
-              'h-10 rounded-t-md px-4 py-2 text-body',
+              'h-10 rounded-t-md px-4 py-2 text-body transition-colors duration-fast ease-soft',
               isActive
                 ? 'border-b-2 border-primary font-medium text-ink'
                 : 'text-ink-muted hover:bg-surface-2',

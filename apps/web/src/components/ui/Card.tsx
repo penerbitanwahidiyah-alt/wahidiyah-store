@@ -19,7 +19,7 @@ export interface MetricCardProps {
 
 export function MetricCard({ label, value, note }: MetricCardProps) {
   return (
-    <Card>
+    <Card className="motion-fade-in">
       <p className="text-caption text-ink-muted">{label}</p>
       <p className="tabular mt-1 text-display text-ink">{value}</p>
       {note ? <p className="mt-1 text-caption text-ink-muted">{note}</p> : null}

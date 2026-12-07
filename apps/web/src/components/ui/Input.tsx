@@ -23,6 +23,7 @@ export function Input({ label, hint, error, className, id, ...rest }: InputProps
         aria-describedby={describedBy}
         className={cn(
           'h-10 rounded-sm border bg-surface px-3 text-body text-ink shadow-sm',
+          'transition-[border-color,background-color] duration-fast ease-soft',
           'placeholder:text-ink-muted disabled:bg-surface-2',
           error ? 'border-danger' : 'border-border-strong',
           className,

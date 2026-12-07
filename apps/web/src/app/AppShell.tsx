@@ -33,6 +33,7 @@ export function AppShell() {
                   className={({ isActive }) =>
                     cn(
                       'flex h-10 items-center gap-3 rounded-md px-3 text-body',
+                      'transition-colors duration-fast ease-soft',
                       isActive
                         ? 'bg-surface-2 font-medium text-ink'
                         : 'text-ink-muted hover:bg-surface-2',
@@ -85,7 +86,10 @@ export function AppShell() {
           </div>
         </header>
         <main className="flex-1 p-8">
-          <Outlet />
+          {/* key = path: konten baru memudar-naik halus saat berpindah halaman (umpan balik navigasi). */}
+          <div key={pathname} className="motion-rise-in">
+            <Outlet />
+          </div>
         </main>
       </div>
     </div>

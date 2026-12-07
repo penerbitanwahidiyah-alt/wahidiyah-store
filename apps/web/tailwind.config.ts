@@ -40,6 +40,13 @@ export default {
         lg: '16px',
         xl: '24px',
       },
+      // Gerak: UI_UX_SPECIFICATION (120 sampai 200 ms, easing lembut, hanya umpan balik).
+      transitionDuration: {
+        fast: 'var(--motion-fast)',
+        base: 'var(--motion-base)',
+        slow: 'var(--motion-slow)',
+      },
+      transitionTimingFunction: { soft: 'var(--ease-soft)' },
       boxShadow: {
         sm: '0 1px 2px rgba(10,10,11,.06)',
         md: '0 4px 16px rgba(10,10,11,.08)',

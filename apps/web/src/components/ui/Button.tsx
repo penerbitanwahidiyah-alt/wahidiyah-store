@@ -44,7 +44,9 @@ export function Button({
       aria-busy={loading || undefined}
       onClick={isDisabled ? undefined : onClick}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors',
+        'inline-flex items-center justify-center gap-2 rounded-md font-medium',
+        'transition-[color,background-color,border-color,opacity,transform] duration-fast ease-soft',
+        'enabled:active:scale-[0.98] motion-reduce:enabled:active:scale-100',
         'disabled:cursor-not-allowed disabled:opacity-40',
         variants[variant],
         sizes[size],

@@ -262,7 +262,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
   if (done) {
     return (
-      <div className="mx-auto max-w-md">
+      <div className="motion-pop-in mx-auto max-w-md">
         <Card className="mb-4 text-center">
           <p className="text-h2 text-success">Transaksi berhasil</p>
           <p className="tabular mt-2 text-pos-total">Kembalian {formatIDR(done.changeMinor)}</p>
@@ -424,7 +424,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
                       disabled={disabled}
                       onClick={() => add(p)}
                       aria-label={`Tambah ${p.name}`}
-                      className="flex min-h-32 w-full flex-col items-start gap-1 rounded-lg border border-border bg-surface p-3 text-left shadow-sm hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex min-h-32 w-full flex-col items-start gap-1 rounded-lg border border-border bg-surface p-3 text-left shadow-sm transition-[background-color,transform,opacity] duration-fast ease-soft hover:bg-surface-2 enabled:active:scale-[0.97] motion-reduce:enabled:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {combined ? (
                         <Badge tone="neutral">{orgById.get(id)?.code ?? ''}</Badge>
@@ -465,7 +465,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           ) : (
             <ul className="flex flex-col gap-3">
               {cart.map((l) => (
-                <li key={l.productId} className="border-b border-border pb-2">
+                <li key={l.productId} className="motion-fade-in border-b border-border pb-2">
                   <div className="flex justify-between gap-2">
                     <span className="font-medium">
                       {l.name}

@@ -16,6 +16,7 @@ Semua perubahan penting. Versi 0.x belum dinyatakan siap produksi (lihat `docs/T
 - Kasir memasang ulang layar saat organisasi berganti sehingga keranjang, dialog bayar, struk, dan kunci idempotensi ter-reset.
 - Tabel Pemasukan, Pengeluaran, dan Inventori dibungkus `Card`; formulir Pengeluaran dan Produk tampil sebagai `Dialog`.
 - Mode Gabungan: Super Admin dan akun yang disetujui; menu Kasir tersedia di mode Gabungan.
+- Transisi antarmuka (CSS murni, 120 sampai 200 ms, hanya opacity dan transform): dialog dan latarnya, perpindahan halaman, tabel dan kartu metrik saat data muncul, pesan status dan galat, tombol (umpan balik tekan), tautan menu, tab, baris tabel, produk dan baris keranjang di Kasir, serta panel sukses. Mengikuti `prefers-reduced-motion`; ada tes penjaga aturan gerak.
 
 ## [0.1.0] — 2026-11-25
 
