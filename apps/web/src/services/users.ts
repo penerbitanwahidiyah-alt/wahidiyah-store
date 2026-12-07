@@ -9,6 +9,8 @@ export interface AdminRow {
   email: string;
   full_name: string;
   is_active: boolean;
+  /** Disetujui Super Admin memakai mode Gabungan. */
+  can_view_combined: boolean;
 }
 export interface MemberRow {
   user_id: string;
@@ -32,7 +34,7 @@ export async function loadUsers(): Promise<
   const [profiles, members, orgs] = await Promise.all([
     sb
       .from('profiles')
-      .select('id,email,full_name,is_active')
+      .select('id,email,full_name,is_active,can_view_combined')
       .eq('role', 'admin')
       .order('full_name'),
     sb.from('organization_members').select('user_id,organization_id,access_level,permissions'),
@@ -85,6 +87,15 @@ export async function setMemberAccess(
     p_access_level: accessLevel,
     p_permissions: permissions,
   });
+  if (error) return { ok: false, message: messageForAppError({ message: error.message }) };
+  return { ok: true };
+}
+
+/** Super Admin memberi atau mencabut akses mode Gabungan akun Admin (RPC set_combined_access, diaudit). */
+export async function setCombinedAccess(userId: string, allowed: boolean): Promise<ActionResult> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: 'Aplikasi belum dikonfigurasi.' };
+  const { error } = await sb.rpc('set_combined_access', { p_user_id: userId, p_allowed: allowed });
   if (error) return { ok: false, message: messageForAppError({ message: error.message }) };
   return { ok: true };
 }

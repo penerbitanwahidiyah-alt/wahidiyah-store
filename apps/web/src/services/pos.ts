@@ -3,6 +3,7 @@ import { getSupabase } from './supabase';
 
 export interface SaleProduct {
   id: string;
+  organization_id?: string;
   name: string;
   price: number | string;
   category_id: string | null;
@@ -67,11 +68,32 @@ export async function listSaleProducts(
   if (!sb) return { ok: false, message: NOT_CONFIGURED };
   const { data, error } = await sb
     .from('products')
-    .select('id,name,price,category_id,image_path,stock_qty')
+    .select('id,organization_id,name,price,category_id,image_path,stock_qty')
     .eq('organization_id', organizationId)
     .eq('is_active', true)
     .order('name')
     .limit(1000);
+  if (error) return { ok: false, message: messageForDbError(error) };
+  return { ok: true, products: (data ?? []) as SaleProduct[] };
+}
+
+/**
+ * Mode Gabungan: produk aktif dari beberapa organisasi sekaligus. Hanya organisasi yang diminta
+ * (tempat pengguna berizin pos.sell) dan baris yang lolos RLS yang pernah dikembalikan.
+ */
+export async function listAllSaleProducts(
+  organizationIds: string[],
+): Promise<Loaded<{ products: SaleProduct[] }>> {
+  const sb = getSupabase();
+  if (!sb) return { ok: false, message: NOT_CONFIGURED };
+  if (organizationIds.length === 0) return { ok: true, products: [] };
+  const { data, error } = await sb
+    .from('products')
+    .select('id,organization_id,name,price,category_id,image_path,stock_qty')
+    .in('organization_id', organizationIds)
+    .eq('is_active', true)
+    .order('name')
+    .limit(2000);
   if (error) return { ok: false, message: messageForDbError(error) };
   return { ok: true, products: (data ?? []) as SaleProduct[] };
 }

@@ -4,7 +4,7 @@ import { CircleCheck, CircleOff, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Badge, Button, Dialog, Input, Skeleton, Table, Td, Th } from '../../components/ui';
-import { adminAction, loadUsers, setMemberAccess } from '../../services/users';
+import { adminAction, loadUsers, setCombinedAccess, setMemberAccess } from '../../services/users';
 import type { AdminRow, UsersData } from '../../services/users';
 import {
   PERMISSION_LABELS,
@@ -26,6 +26,26 @@ export function UsersPage() {
   const [resetting, setResetting] = useState<AdminRow | null>(null);
   const [toggling, setToggling] = useState<AdminRow | null>(null);
   const [notice, setNotice] = useState<string>();
+  const [error, setError] = useState<string>();
+  const [combinedBusy, setCombinedBusy] = useState<string | null>(null);
+
+  async function toggleCombined(admin: AdminRow) {
+    if (combinedBusy) return;
+    setCombinedBusy(admin.id);
+    setError(undefined);
+    const res = await setCombinedAccess(admin.id, !admin.can_view_combined);
+    setCombinedBusy(null);
+    if (res.ok) {
+      setNotice(
+        admin.can_view_combined
+          ? `Akses mode Gabungan ${admin.full_name} dicabut.`
+          : `Akses mode Gabungan ${admin.full_name} diizinkan.`,
+      );
+      void reload();
+    } else {
+      setError(res.message);
+    }
+  }
 
   const reload = useCallback(async () => {
     const res = await loadUsers();
@@ -53,6 +73,11 @@ export function UsersPage() {
       {notice ? (
         <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
           {notice}
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-2 text-danger">
+          {error}
         </p>
       ) : null}
 
@@ -96,6 +121,7 @@ export function UsersPage() {
                   <Td>
                     <div className="flex flex-wrap gap-1">
                       {rows.length === 0 ? <span className="text-ink-muted">Tidak ada</span> : null}
+                      {admin.can_view_combined ? <Badge tone="warning">Gabungan</Badge> : null}
                       {rows.map((m) => {
                         const org = data.orgs.find((o) => o.id === m.organization_id);
                         return (
@@ -124,6 +150,14 @@ export function UsersPage() {
                     <div className="flex flex-wrap gap-1">
                       <Button variant="secondary" onClick={() => setEditing(admin)}>
                         Atur akses
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        loading={combinedBusy === admin.id}
+                        aria-pressed={admin.can_view_combined}
+                        onClick={() => void toggleCombined(admin)}
+                      >
+                        {admin.can_view_combined ? 'Cabut Gabungan' : 'Izinkan Gabungan'}
                       </Button>
                       <Button variant="ghost" onClick={() => setResetting(admin)}>
                         Reset sandi

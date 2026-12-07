@@ -17,6 +17,8 @@ export interface Profile {
   email: string;
   full_name: string;
   role: AppRole;
+  /** Disetujui Super Admin untuk memakai mode Gabungan (Super Admin selalu boleh). */
+  can_view_combined?: boolean;
 }
 
 /** Bentuk hasil RPC get_my_context. */
@@ -27,6 +29,11 @@ export interface MyContext {
 
 export function isSuperAdmin(ctx: MyContext): boolean {
   return ctx.profile.role === 'super_admin';
+}
+
+/** Boleh memakai mode Gabungan (tampilan lintas organisasi; data tetap dibatasi RLS per organisasi). */
+export function canUseCombined(ctx: MyContext): boolean {
+  return isSuperAdmin(ctx) || ctx.profile.can_view_combined === true;
 }
 
 export function membershipFor(ctx: MyContext, organizationId: string): Membership | undefined {

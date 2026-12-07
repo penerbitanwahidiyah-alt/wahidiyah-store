@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   addToCart,
+  allocateReceived,
   cartSignature,
   cartTotal,
   changeFor,
+  groupByOrg,
   nextKey,
   quickAmounts,
   receiptText,
@@ -12,8 +14,30 @@ import {
 } from './logic';
 import type { CartLine } from './logic';
 
-const kopi = { productId: 'k', name: 'Kopi', price: 750_050, stock: 10 };
-const teh = { productId: 't', name: 'Teh', price: 500_000, stock: 1 };
+const kopi = {
+  productId: 'k',
+  orgId: 'org-a',
+  orgCode: 'BTWP',
+  name: 'Kopi',
+  price: 750_050,
+  stock: 10,
+};
+const teh = {
+  productId: 't',
+  orgId: 'org-a',
+  orgCode: 'BTWP',
+  name: 'Teh',
+  price: 500_000,
+  stock: 1,
+};
+const kopiB = {
+  productId: 'kb',
+  orgId: 'org-b',
+  orgCode: 'BUWP',
+  name: 'Kopi BUWP',
+  price: 500_000,
+  stock: 5,
+};
 
 describe('keranjang', () => {
   it('menambah produk baru dan menaikkan kuantitas produk yang sama', () => {
@@ -90,5 +114,42 @@ describe('receiptText', () => {
     expect(text).toContain('Kopi  2 x Rp7.500,50 = Rp15.001');
     expect(text).toContain('Kembali: Rp4.999');
     expect(text).toContain('DIBATALKAN');
+  });
+});
+
+describe('keranjang lintas organisasi (mode Gabungan)', () => {
+  it('dikelompokkan per organisasi, urut kode, dengan subtotal masing-masing', () => {
+    let c: CartLine[] = addToCart([], kopiB);
+    c = addToCart(c, kopi);
+    c = addToCart(c, kopi);
+    c = addToCart(c, teh);
+    const g = groupByOrg(c);
+    expect(g.map((x) => x.orgCode)).toEqual(['BTWP', 'BUWP']);
+    expect(g[0]!.lines.map((l) => l.productId)).toEqual(['k', 't']);
+    expect(g[0]!.total).toBe(2 * 750_050 + 500_000);
+    expect(g[1]!.total).toBe(500_000);
+    expect(g.reduce((s, x) => s + x.total, 0)).toBe(cartTotal(c));
+  });
+  it('satu organisasi menghasilkan satu kelompok; keranjang kosong tanpa kelompok', () => {
+    expect(groupByOrg(addToCart([], kopi))).toHaveLength(1);
+    expect(groupByOrg([])).toEqual([]);
+  });
+});
+
+describe('allocateReceived', () => {
+  it('tiap organisasi menerima subtotalnya; sisa (kembalian) pada organisasi terakhir; jumlah = uang diterima', () => {
+    expect(allocateReceived([1_500_100, 500_000], 5_000_000)).toEqual([1_500_100, 3_499_900]);
+    const r = allocateReceived([300, 200, 100], 1000)!;
+    expect(r).toEqual([300, 200, 500]);
+    expect(r.reduce((s, x) => s + x, 0)).toBe(1000);
+  });
+  it('uang pas dan satu organisasi', () => {
+    expect(allocateReceived([500_000, 700_000], 1_200_000)).toEqual([500_000, 700_000]);
+    expect(allocateReceived([750_050], 1_000_000)).toEqual([1_000_000]);
+  });
+  it('uang kurang, bukan bilangan bulat, atau tanpa organisasi: null', () => {
+    expect(allocateReceived([500_000, 700_000], 1_199_999)).toBeNull();
+    expect(allocateReceived([500_000], 500_000.5)).toBeNull();
+    expect(allocateReceived([], 1000)).toBeNull();
   });
 });

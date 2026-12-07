@@ -1,4 +1,4 @@
-import { can, formatIDR } from '@wahidiyah/shared';
+import { can, formatIDR, toDecimalString } from '@wahidiyah/shared';
 import { ImageOff, Lock, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -8,16 +8,17 @@ import { cn } from '../../lib/cn';
 import { formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import { currentSessionStatus } from '../../services/finance';
-import { createSale, listSaleProducts } from '../../services/pos';
+import { createSale, listAllSaleProducts, listSaleProducts } from '../../services/pos';
 import type { SaleProduct, SaleResult } from '../../services/pos';
 import { listCategories, signedImageUrls } from '../../services/products';
-import type { CategoryRow } from '../../services/products';
 import { PaymentDialog } from './PaymentDialog';
 import { Receipt } from './Receipt';
 import {
   addToCart,
+  allocateReceived,
   cartSignature,
   cartTotal,
+  groupByOrg,
   lineSubtotal,
   nextKey,
   setQty,
@@ -25,57 +26,105 @@ import {
 } from './logic';
 import type { CartLine, KeyState } from './logic';
 
+interface Sellable {
+  orgId: string;
+  code: string;
+  name: string;
+}
 type Load =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
-  | { phase: 'ready'; products: SaleProduct[]; categories: CategoryRow[] };
+  | { phase: 'ready'; products: SaleProduct[] };
+interface Done {
+  sales: Array<{ orgCode: string; orgName: string; sale: SaleResult }>;
+  receivedMinor: number;
+  changeMinor: number;
+}
 
-/** W-03 Kasir. Tablet-first; harga final selalu dihitung ulang server (POS-6). */
+/**
+ * W-03 Kasir. Pembungkus ini memasang ulang layar (key) setiap organisasi berganti, sehingga keranjang,
+ * dialog pembayaran, struk, dan kunci idempotensi SELALU dimulai dari nol: keranjang satu organisasi
+ * tidak pernah terkirim ke organisasi lain.
+ */
 export function PosPage() {
-  const { context, selectedOrgId: orgId } = useAuth();
-  const org = context?.memberships.find((m) => m.organization_id === orgId) ?? null;
-  const canOversell = Boolean(context && orgId && can(context, orgId, 'pos.oversell'));
+  const { selectedOrgId } = useAuth();
+  return <PosScreen key={selectedOrgId ?? 'gabungan'} orgId={selectedOrgId} />;
+}
+
+function PosScreen({ orgId }: { orgId: string | null }) {
+  const { context } = useAuth();
+  const combined = orgId === null;
+
+  // Organisasi tempat pengguna boleh menjual: satu organisasi, atau (mode Gabungan) semua yang berizin pos.sell.
+  const sellable: Sellable[] = useMemo(() => {
+    if (!context) return [];
+    return context.memberships
+      .filter((m) =>
+        combined ? can(context, m.organization_id, 'pos.sell') : m.organization_id === orgId,
+      )
+      .map((m) => ({ orgId: m.organization_id, code: m.code, name: m.name }));
+  }, [context, combined, orgId]);
+  const orgById = useMemo(() => new Map(sellable.map((o) => [o.orgId, o])), [sellable]);
 
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
+  const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
   const [images, setImages] = useState<Record<string, string>>({});
-  const [sessionOpen, setSessionOpen] = useState<boolean | null>(null);
+  const [sessionOpen, setSessionOpen] = useState<Record<string, boolean | null>>({});
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
   const [paying, setPaying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [payError, setPayError] = useState<string>();
-  const [done, setDone] = useState<SaleResult | null>(null);
-  const keyRef = useRef<KeyState | null>(null);
+  const [done, setDone] = useState<Done | null>(null);
+  const [saved, setSaved] = useState<SaleResult[]>([]);
+  const keysRef = useRef<Record<string, KeyState>>({});
   const searchRef = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
-    if (!orgId) return;
-    const [p, c, s] = await Promise.all([
-      listSaleProducts(orgId),
-      listCategories(orgId),
-      currentSessionStatus(orgId),
+    if (sellable.length === 0) return setLoad({ phase: 'ready', products: [] });
+    const ids = sellable.map((o) => o.orgId);
+    const [p, cats, statuses] = await Promise.all([
+      combined ? listAllSaleProducts(ids) : listSaleProducts(ids[0]!),
+      Promise.all(ids.map((id) => listCategories(id))),
+      Promise.all(ids.map((id) => currentSessionStatus(id))),
     ]);
     if (!p.ok) return setLoad({ phase: 'error', message: p.message });
-    setLoad({
-      phase: 'ready',
-      products: p.products,
-      categories: c.ok ? c.categories.filter((x) => x.is_active) : [],
-    });
-    setSessionOpen(s.ok ? s.status === 'open' : null);
-    const paths = p.products.map((x) => x.image_path).filter((x): x is string => x !== null);
+    const products = p.products.map((x) => ({
+      ...x,
+      organization_id: x.organization_id ?? ids[0]!,
+    }));
+    setLoad({ phase: 'ready', products });
+    const names: Record<string, string> = {};
+    for (const c of cats)
+      if (c.ok) for (const x of c.categories) if (x.is_active) names[x.id] = x.name;
+    setCategoryNames(names);
+    setSessionOpen(
+      Object.fromEntries(
+        ids.map((id, i) => [id, statuses[i]!.ok ? statuses[i]!.status === 'open' : null]),
+      ),
+    );
+    const paths = products.map((x) => x.image_path).filter((x): x is string => x !== null);
     setImages(await signedImageUrls(paths));
-  }, [orgId]);
+  }, [sellable, combined]);
 
   useEffect(() => {
     void reload();
   }, [reload]);
 
+  const canOversellOrg = useCallback(
+    (id: string) => Boolean(context && can(context, id, 'pos.oversell')),
+    [context],
+  );
+  const isLocked = useCallback((id: string) => sessionOpen[id] === false, [sessionOpen]);
+
   const total = cartTotal(cart);
   const short = shortfallLines(cart);
-  const locked = sessionOpen === false;
-  const blockedByStock = short.length > 0 && !canOversell;
-  const canPay = cart.length > 0 && !locked && !blockedByStock;
+  const lockedInCart = cart.filter((l) => isLocked(l.orgId));
+  const blockedByStock = short.some((l) => !canOversellOrg(l.orgId));
+  const canPay = cart.length > 0 && lockedInCart.length === 0 && !blockedByStock;
+  const allLocked = sellable.length > 0 && sellable.every((o) => isLocked(o.orgId));
+  const someLocked = sellable.some((o) => isLocked(o.orgId));
 
   // Pintasan: "/" fokus pencarian, F2 bayar.
   useEffect(() => {
@@ -96,32 +145,40 @@ export function PosPage() {
     return () => window.removeEventListener('keydown', onKey);
   }, [canPay, paying]);
 
+  const categoryChips = useMemo(
+    () => [...new Set(Object.values(categoryNames))].sort(),
+    [categoryNames],
+  );
   const visible = useMemo(() => {
     if (load.phase !== 'ready') return [];
     const term = search.trim().toLowerCase();
     return load.products.filter(
       (p) =>
         (term === '' || p.name.toLowerCase().includes(term)) &&
-        (category === '' || p.category_id === category),
+        (category === '' || (p.category_id !== null && categoryNames[p.category_id] === category)),
     );
-  }, [load, search, category]);
+  }, [load, search, category, categoryNames]);
 
-  if (!orgId) {
+  if (sellable.length === 0) {
     return (
       <div>
         <h1 className="text-h1">Kasir</h1>
         <p className="mt-2 text-ink-muted">
-          Pilih salah satu organisasi di bagian atas untuk berjualan.
+          Anda tidak memiliki izin berjualan di organisasi mana pun.
         </p>
       </div>
     );
   }
 
   function add(p: SaleProduct) {
-    if (locked) return;
+    const id = p.organization_id!;
+    const org = orgById.get(id);
+    if (!org || isLocked(id)) return;
     setCart((c) =>
       addToCart(c, {
         productId: p.id,
+        orgId: id,
+        orgCode: org.code,
         name: p.name,
         price: priceToMinor(p.price),
         stock: p.stock_qty,
@@ -129,67 +186,117 @@ export function PosPage() {
     );
   }
 
-  async function confirm(receivedDecimal: string, reason: string | null) {
-    if (busy || !orgId) return;
+  async function confirm(receivedMinor: number, reason: string | null) {
+    if (busy) return;
+    const groups = groupByOrg(cart);
+    const allocation = allocateReceived(
+      groups.map((g) => g.total),
+      receivedMinor,
+    );
+    if (!allocation) return setPayError('Uang diterima kurang dari total.');
     setBusy(true);
     setPayError(undefined);
-    // Kunci idempotency dipertahankan untuk keranjang yang sama (coba ulang aman), baru bila isi berubah.
-    keyRef.current = nextKey(keyRef.current, cartSignature(cart, reason ?? ''), () =>
-      crypto.randomUUID(),
-    );
-    const res = await createSale({
-      organizationId: orgId,
-      idempotencyKey: keyRef.current.key,
-      items: cart.map((l) => ({ product_id: l.productId, quantity: l.qty })),
-      amountReceived: receivedDecimal,
-      oversellReason: reason,
-    });
+
+    const okSales: Done['sales'] = [];
+    const failed: Array<{ orgCode: string; message: string }> = [];
+    // Satu penjualan per organisasi (organization_id tidak pernah dicampur); berurutan agar pesan jelas.
+    for (const [i, g] of groups.entries()) {
+      const groupReason = g.lines.some((l) => l.qty > l.stock) ? reason : null;
+      const key = nextKey(
+        keysRef.current[g.orgId] ?? null,
+        cartSignature(g.lines, groupReason ?? ''),
+        () => crypto.randomUUID(),
+      );
+      keysRef.current[g.orgId] = key;
+      const res = await createSale({
+        organizationId: g.orgId,
+        idempotencyKey: key.key,
+        items: g.lines.map((l) => ({ product_id: l.productId, quantity: l.qty })),
+        amountReceived: toDecimalString(allocation[i]!),
+        oversellReason: groupReason,
+      });
+      if (res.ok) {
+        okSales.push({
+          orgCode: g.orgCode,
+          orgName: orgById.get(g.orgId)?.name ?? g.orgCode,
+          sale: res.sale,
+        });
+        delete keysRef.current[g.orgId];
+      } else {
+        failed.push({ orgCode: g.orgCode, message: res.message });
+        if (res.definitive) delete keysRef.current[g.orgId]; // penolakan pasti: kunci baru; jaringan putus: kunci dipertahankan
+      }
+    }
     setBusy(false);
-    if (res.ok) {
-      keyRef.current = null;
-      setDone(res.sale);
+
+    const okOrgIds = new Set(
+      groups.filter((g) => okSales.some((s) => s.orgCode === g.orgCode)).map((g) => g.orgId),
+    );
+    if (failed.length === 0) {
+      setDone({
+        sales: okSales,
+        receivedMinor,
+        changeMinor: okSales.reduce((s, x) => s + priceToMinor(x.sale.change_amount), 0),
+      });
+      setSaved([]);
       setPaying(false);
       setCart([]);
       void reload();
-    } else {
-      setPayError(res.message);
-      if (res.definitive) keyRef.current = null;
+      return;
     }
+    // Sebagian gagal: yang sudah tersimpan keluar dari keranjang, sisanya tetap untuk dicoba lagi.
+    if (okSales.length > 0) {
+      setCart((c) => c.filter((l) => !okOrgIds.has(l.orgId)));
+      setSaved((s) => [...s, ...okSales.map((x) => x.sale)]);
+      void reload();
+    }
+    const savedText =
+      okSales.length > 0
+        ? ` Sudah tersimpan: ${okSales.map((x) => `${x.orgCode} (${x.sale.receipt_no})`).join(', ')}; jangan diulang.`
+        : '';
+    const failText = failed
+      .map((f) => (combined ? `${f.orgCode}: ${f.message}` : f.message))
+      .join(' ');
+    setPayError(`${failText}${savedText}`);
   }
 
   if (done) {
-    const sale = done;
     return (
       <div className="mx-auto max-w-md">
         <Card className="mb-4 text-center">
           <p className="text-h2 text-success">Transaksi berhasil</p>
-          <p className="tabular mt-2 text-pos-total">
-            Kembalian {formatIDR(priceToMinor(sale.change_amount))}
+          <p className="tabular mt-2 text-pos-total">Kembalian {formatIDR(done.changeMinor)}</p>
+          <p className="mt-1 text-caption text-ink-muted">
+            {done.sales.map((s) => `No. ${s.sale.receipt_no}`).join(' · ')}
           </p>
-          <p className="mt-1 text-caption text-ink-muted">No. {sale.receipt_no}</p>
-          {sale.has_oversell ? (
+          {done.sales.some((s) => s.sale.has_oversell) ? (
             <div className="mt-2">
               <Badge tone="warning">Melebihi stok tercatat</Badge>
             </div>
           ) : null}
         </Card>
-        <Receipt
-          data={{
-            orgName: org?.name ?? '',
-            receiptNo: sale.receipt_no,
-            createdAt: formatDateTimeWIB(sale.created_at),
-            cashier: sale.created_by_name,
-            items: sale.items.map((i) => ({
-              name: i.product_name,
-              qty: i.quantity,
-              unitPrice: priceToMinor(i.unit_price),
-              subtotal: priceToMinor(i.subtotal),
-            })),
-            total: priceToMinor(sale.total_amount),
-            received: priceToMinor(sale.amount_received),
-            change: priceToMinor(sale.change_amount),
-          }}
-        />
+        <div className="flex flex-col gap-6">
+          {done.sales.map(({ orgName, sale }) => (
+            <Receipt
+              key={sale.transaction_id}
+              data={{
+                orgName,
+                receiptNo: sale.receipt_no,
+                createdAt: formatDateTimeWIB(sale.created_at),
+                cashier: sale.created_by_name,
+                items: sale.items.map((i) => ({
+                  name: i.product_name,
+                  qty: i.quantity,
+                  unitPrice: priceToMinor(i.unit_price),
+                  subtotal: priceToMinor(i.subtotal),
+                })),
+                total: priceToMinor(sale.total_amount),
+                received: priceToMinor(sale.amount_received),
+                change: priceToMinor(sale.change_amount),
+              }}
+            />
+          ))}
+        </div>
         <div className="mt-4 flex justify-center">
           <Button size="lg" onClick={() => setDone(null)}>
             Transaksi baru
@@ -199,18 +306,19 @@ export function PosPage() {
     );
   }
 
+  const title = combined ? 'Gabungan' : sellable[0]!.code;
   return (
     <div>
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-h1">
-          Kasir {org ? <span className="text-ink-muted">· {org.code}</span> : null}
+          Kasir <span className="text-ink-muted">· {title}</span>
         </h1>
         <Link to="/dashboard" className="text-body underline">
           ← Keluar dari Kasir
         </Link>
       </div>
 
-      {locked ? (
+      {allLocked ? (
         <div
           role="alert"
           className="mb-4 flex items-center gap-2 rounded-md bg-warning-soft px-4 py-3 text-warning"
@@ -218,12 +326,31 @@ export function PosPage() {
           <Lock className="h-4 w-4" aria-hidden="true" />
           Kas belum dibuka. Hubungi Super Admin untuk membuka kas.
         </div>
+      ) : someLocked ? (
+        <div
+          role="alert"
+          className="mb-4 flex items-center gap-2 rounded-md bg-warning-soft px-4 py-3 text-warning"
+        >
+          <Lock className="h-4 w-4" aria-hidden="true" />
+          Kas belum dibuka untuk:{' '}
+          {sellable
+            .filter((o) => isLocked(o.orgId))
+            .map((o) => o.code)
+            .join(', ')}
+          . Produk organisasi itu tidak dapat dijual.
+        </div>
+      ) : null}
+      {saved.length > 0 ? (
+        <div role="status" className="mb-4 rounded-md bg-success-soft px-4 py-3 text-success">
+          Sudah tersimpan: {saved.map((s) => s.receipt_no).join(', ')}. Sisa keranjang belum
+          terbayar.
+        </div>
       ) : null}
 
       <div
         className={cn(
           'grid gap-4 lg:grid-cols-[2fr_1fr]',
-          locked && 'pointer-events-none opacity-50',
+          allLocked && 'pointer-events-none opacity-50',
         )}
       >
         <section aria-label="Produk">
@@ -241,24 +368,22 @@ export function PosPage() {
               />
             </label>
             <div role="group" aria-label="Kategori" className="flex flex-wrap gap-1">
-              {[{ id: '', name: 'Semua' }, ...(load.phase === 'ready' ? load.categories : [])].map(
-                (c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    aria-pressed={category === c.id}
-                    onClick={() => setCategory(c.id)}
-                    className={cn(
-                      'h-12 rounded-full border px-4 text-body',
-                      category === c.id
-                        ? 'border-primary bg-primary text-primary-fg'
-                        : 'border-border-strong bg-surface hover:bg-surface-2',
-                    )}
-                  >
-                    {c.name}
-                  </button>
-                ),
-              )}
+              {['', ...categoryChips].map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={category === name}
+                  onClick={() => setCategory(name)}
+                  className={cn(
+                    'h-12 rounded-full border px-4 text-body',
+                    category === name
+                      ? 'border-primary bg-primary text-primary-fg'
+                      : 'border-border-strong bg-surface hover:bg-surface-2',
+                  )}
+                >
+                  {name === '' ? 'Semua' : name}
+                </button>
+              ))}
             </div>
           </div>
 
@@ -287,8 +412,10 @@ export function PosPage() {
           ) : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
               {visible.map((p) => {
+                const id = p.organization_id!;
                 const out = p.stock_qty <= 0;
-                const disabled = out && !canOversell;
+                const locked = isLocked(id);
+                const disabled = locked || (out && !canOversellOrg(id));
                 const url = p.image_path ? images[p.image_path] : undefined;
                 return (
                   <li key={p.id}>
@@ -299,6 +426,9 @@ export function PosPage() {
                       aria-label={`Tambah ${p.name}`}
                       className="flex min-h-32 w-full flex-col items-start gap-1 rounded-lg border border-border bg-surface p-3 text-left shadow-sm hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-40"
                     >
+                      {combined ? (
+                        <Badge tone="neutral">{orgById.get(id)?.code ?? ''}</Badge>
+                      ) : null}
                       {url ? (
                         <img
                           src={url}
@@ -313,7 +443,9 @@ export function PosPage() {
                       <span className="tabular text-pos-price">
                         {formatIDR(priceToMinor(p.price))}
                       </span>
-                      {out ? (
+                      {locked ? (
+                        <Badge tone="warning">Kas tertutup</Badge>
+                      ) : out ? (
                         <Badge tone="danger">HABIS</Badge>
                       ) : (
                         <span className="text-caption text-ink-muted">stok {p.stock_qty}</span>
@@ -335,7 +467,12 @@ export function PosPage() {
               {cart.map((l) => (
                 <li key={l.productId} className="border-b border-border pb-2">
                   <div className="flex justify-between gap-2">
-                    <span className="font-medium">{l.name}</span>
+                    <span className="font-medium">
+                      {l.name}
+                      {combined ? (
+                        <span className="ml-1 text-caption text-ink-muted">({l.orgCode})</span>
+                      ) : null}
+                    </span>
                     <span className="tabular">{formatIDR(lineSubtotal(l))}</span>
                   </div>
                   <div className="mt-1 flex items-center gap-1">
@@ -374,7 +511,7 @@ export function PosPage() {
                   </div>
                   {l.qty > l.stock ? (
                     <p className="mt-1 text-caption text-warning">
-                      {canOversell
+                      {canOversellOrg(l.orgId)
                         ? `Melebihi stok (${l.stock}); butuh alasan saat bayar.`
                         : `Stok tidak cukup (${l.stock}).`}
                     </p>
@@ -383,6 +520,16 @@ export function PosPage() {
               ))}
             </ul>
           )}
+          {combined && cart.length > 0 ? (
+            <ul aria-label="Subtotal per organisasi" className="mt-3 text-caption text-ink-muted">
+              {groupByOrg(cart).map((g) => (
+                <li key={g.orgId} className="flex justify-between">
+                  <span>{g.orgCode}</span>
+                  <span className="tabular">{formatIDR(g.total)}</span>
+                </li>
+              ))}
+            </ul>
+          ) : null}
           <div className="mt-4 flex items-baseline justify-between">
             <span className="text-body">Total</span>
             <span className="tabular text-pos-total" data-testid="cart-total">
@@ -405,6 +552,11 @@ export function PosPage() {
           {blockedByStock ? (
             <p className="mt-2 text-caption text-danger">
               Kurangi jumlah produk yang melebihi stok untuk melanjutkan.
+            </p>
+          ) : null}
+          {combined && cart.length > 0 && groupByOrg(cart).length > 1 ? (
+            <p className="mt-2 text-caption text-ink-muted">
+              Pembayaran dipecah menjadi satu struk per organisasi.
             </p>
           ) : null}
         </aside>

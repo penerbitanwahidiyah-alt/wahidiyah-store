@@ -5,6 +5,9 @@ export const MAX_LINE_QTY = 9999;
 
 export interface CartLine {
   productId: string;
+  /** Organisasi pemilik produk (mode Gabungan memuat produk lintas organisasi). */
+  orgId: string;
+  orgCode: string;
   name: string;
   price: MinorUnits; // sen
   qty: number;
@@ -31,6 +34,38 @@ export const shortfallLines = (lines: CartLine[]): CartLine[] =>
   lines.filter((l) => l.qty > l.stock);
 
 export const changeFor = (total: MinorUnits, received: MinorUnits): MinorUnits => received - total;
+
+/** Kelompok baris keranjang per organisasi, urut kode organisasi (satu penjualan per organisasi saat bayar). */
+export interface OrgGroup {
+  orgId: string;
+  orgCode: string;
+  lines: CartLine[];
+  total: MinorUnits;
+}
+export function groupByOrg(lines: CartLine[]): OrgGroup[] {
+  const map = new Map<string, OrgGroup>();
+  for (const l of lines) {
+    const g = map.get(l.orgId) ?? { orgId: l.orgId, orgCode: l.orgCode, lines: [], total: 0 };
+    g.lines.push(l);
+    g.total += lineSubtotal(l);
+    map.set(l.orgId, g);
+  }
+  return [...map.values()].sort((a, b) => a.orgCode.localeCompare(b.orgCode));
+}
+
+/**
+ * Membagi uang diterima ke tiap penjualan: setiap organisasi menerima persis subtotalnya, dan sisa
+ * (kembalian) dicatat pada organisasi terakhir. Mengembalikan null bila uang kurang dari jumlah semua subtotal.
+ * Jumlah hasil selalu sama dengan uang diterima, sehingga tidak ada rupiah yang hilang atau berlebih.
+ */
+export function allocateReceived(totals: MinorUnits[], received: MinorUnits): MinorUnits[] | null {
+  if (totals.length === 0) return null;
+  const sum = totals.reduce((s, t) => s + t, 0);
+  if (!Number.isInteger(received) || received < sum) return null;
+  const result = totals.slice();
+  result[result.length - 1] = received - (sum - totals[totals.length - 1]!);
+  return result;
+}
 
 /**
  * Tombol cepat pembayaran: uang pas, lalu pembulatan ke atas ke kelipatan pecahan umum

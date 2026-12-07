@@ -69,9 +69,10 @@ describe('visibleMenus', () => {
     ]);
   });
 
-  it('mode Gabungan hanya Dashboard dan Laporan (+ administrasi) untuk Super Admin', () => {
+  it('mode Gabungan: Dashboard, Kasir, dan Laporan (+ administrasi) untuk Super Admin', () => {
     expect(visibleMenus(superAdmin, null)).toEqual([
       'dashboard',
+      'kasir',
       'laporan',
       'pengguna',
       'organisasi',
@@ -79,8 +80,26 @@ describe('visibleMenus', () => {
     ]);
   });
 
-  it('mode Gabungan kosong untuk Admin', () => {
+  it('mode Gabungan kosong untuk Admin tanpa persetujuan Super Admin', () => {
     expect(visibleMenus(kasir, null)).toEqual([]);
+    expect(
+      visibleMenus({ ...kasir, profile: { ...kasir.profile, can_view_combined: false } }, null),
+    ).toEqual([]);
+  });
+
+  it('Admin yang disetujui: Gabungan memuat Dashboard dan Kasir (bila ada izin pos.sell), tanpa Laporan dan administrasi', () => {
+    const approved = { ...kasir, profile: { ...kasir.profile, can_view_combined: true } };
+    expect(visibleMenus(approved, null)).toEqual(['dashboard', 'kasir']);
+  });
+
+  it('Admin yang disetujui tetapi tanpa pos.sell di organisasi mana pun: Gabungan hanya Dashboard', () => {
+    const approved = { ...pemantau, profile: { ...pemantau.profile, can_view_combined: true } };
+    expect(visibleMenus(approved, null)).toEqual(['dashboard']);
+  });
+
+  it('persetujuan Gabungan tidak menambah menu pada mode satu organisasi', () => {
+    const approved = { ...kasir, profile: { ...kasir.profile, can_view_combined: true } };
+    expect(visibleMenus(approved, ORG_A)).toEqual(visibleMenus(kasir, ORG_A));
   });
 
   it('kasir hanya melihat menu operasional dasar tanpa keuangan, laporan, administrasi', () => {

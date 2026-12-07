@@ -1,4 +1,4 @@
-import { formatIDR, toDecimalString } from '@wahidiyah/shared';
+import { formatIDR } from '@wahidiyah/shared';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Dialog, Input, MoneyInput } from '../../components/ui';
@@ -18,7 +18,8 @@ export function PaymentDialog({
   busy: boolean;
   error?: string;
   onClose: () => void;
-  onConfirm: (receivedDecimal: string, reason: string | null) => void;
+  /** Uang diterima dalam sen (MinorUnits). */
+  onConfirm: (receivedMinor: number, reason: string | null) => void;
 }) {
   const [received, setReceived] = useState(0);
   const [reason, setReason] = useState('');
@@ -32,7 +33,7 @@ export function PaymentDialog({
     if (needsReason && reason.trim().length < 3)
       return setReasonError('Alasan wajib diisi (minimal 3 karakter).');
     setReasonError(undefined);
-    onConfirm(toDecimalString(received), needsReason ? reason.trim() : null);
+    onConfirm(received, needsReason ? reason.trim() : null);
   }
 
   return (

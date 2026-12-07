@@ -6,11 +6,13 @@ import { ORG_A, ORG_B, authValue, renderWithAuth, superAdminCtx } from '../../te
 const loadUsers = vi.fn();
 const adminAction = vi.fn();
 const setMemberAccess = vi.fn();
+const setCombinedAccess = vi.fn();
 
 vi.mock('../../services/users', () => ({
   loadUsers: (...a: unknown[]) => loadUsers(...a),
   adminAction: (...a: unknown[]) => adminAction(...a),
   setMemberAccess: (...a: unknown[]) => setMemberAccess(...a),
+  setCombinedAccess: (...a: unknown[]) => setCombinedAccess(...a),
 }));
 
 import { UsersPage } from './UsersPage';
@@ -18,7 +20,15 @@ import { UsersPage } from './UsersPage';
 const USER_ID = '11111111-1111-4111-8111-111111111111';
 const data = {
   ok: true as const,
-  admins: [{ id: USER_ID, email: 'budi@x.test', full_name: 'Budi', is_active: true }],
+  admins: [
+    {
+      id: USER_ID,
+      email: 'budi@x.test',
+      full_name: 'Budi',
+      is_active: true,
+      can_view_combined: false,
+    },
+  ],
   members: [
     {
       user_id: USER_ID,
@@ -38,6 +48,7 @@ beforeEach(() => {
   loadUsers.mockResolvedValue(data);
   adminAction.mockResolvedValue({ ok: true });
   setMemberAccess.mockResolvedValue({ ok: true });
+  setCombinedAccess.mockResolvedValue({ ok: true });
 });
 
 const render = () =>
@@ -106,6 +117,40 @@ describe('UsersPage (W-17)', () => {
         is_active: false,
       }),
     );
+  });
+
+  it('akses mode Gabungan: diizinkan lewat set_combined_access lalu data dimuat ulang', async () => {
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Izinkan Gabungan' }));
+    await waitFor(() => expect(setCombinedAccess).toHaveBeenCalledWith(USER_ID, true));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Akses mode Gabungan Budi diizinkan.',
+    );
+    expect(loadUsers).toHaveBeenCalledTimes(2);
+  });
+
+  it('akun yang sudah diizinkan ditandai badge Gabungan dan dapat dicabut', async () => {
+    loadUsers.mockResolvedValue({
+      ...data,
+      admins: [{ ...data.admins[0]!, can_view_combined: true }],
+    });
+    render();
+    expect(await screen.findByText('Gabungan')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cabut Gabungan' }));
+    await waitFor(() => expect(setCombinedAccess).toHaveBeenCalledWith(USER_ID, false));
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Akses mode Gabungan Budi dicabut.',
+    );
+  });
+
+  it('kegagalan server saat mengubah akses Gabungan ditampilkan', async () => {
+    setCombinedAccess.mockResolvedValueOnce({
+      ok: false,
+      message: 'Anda tidak memiliki izin untuk aksi ini.',
+    });
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Izinkan Gabungan' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('tidak memiliki izin');
   });
 
   it('menampilkan error dengan tombol Coba lagi bila gagal memuat', async () => {

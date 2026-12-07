@@ -1,4 +1,4 @@
-import { visibleMenus } from '@wahidiyah/shared';
+import { canUseCombined, visibleMenus } from '@wahidiyah/shared';
 import { LogOut } from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Button } from '../components/ui';
@@ -14,7 +14,7 @@ export function AppShell() {
   if (!context) return null;
   const kasirMode = pathname.startsWith('/kasir');
 
-  const isSuperAdmin = context.profile.role === 'super_admin';
+  const combinedAllowed = canUseCombined(context);
   const menus = visibleMenus(context, selectedOrgId);
 
   return (
@@ -51,7 +51,7 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex h-16 items-center justify-between border-b border-border bg-surface/80 px-6 backdrop-blur">
           <div className="flex items-center gap-3">
-            {context.memberships.length > 1 || isSuperAdmin ? (
+            {context.memberships.length > 1 || combinedAllowed ? (
               <label className="flex items-center gap-2 text-caption text-ink-muted">
                 Organisasi
                 <select
@@ -61,7 +61,7 @@ export function AppShell() {
                     setSelectedOrgId(e.target.value === '__all__' ? null : e.target.value)
                   }
                 >
-                  {isSuperAdmin ? <option value="__all__">Gabungan</option> : null}
+                  {combinedAllowed ? <option value="__all__">Gabungan</option> : null}
                   {context.memberships.map((m) => (
                     <option key={m.organization_id} value={m.organization_id}>
                       {m.code}

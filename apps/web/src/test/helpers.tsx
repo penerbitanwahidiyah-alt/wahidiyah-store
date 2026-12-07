@@ -99,6 +99,32 @@ export const oversellCtx = member(['pos.sell', 'pos.oversell']);
 export const voidCtx = member(['pos.sell', 'pos.void']);
 
 export const counterCtx = member(['cash.count']);
+/** Admin yang disetujui memakai mode Gabungan; menjual di BTWP (dengan oversell) dan BUWP. */
+export const combinedCtx: MyContext = {
+  profile: {
+    id: 'c',
+    email: 'c@x.test',
+    full_name: 'Kasir Gabungan',
+    role: 'admin',
+    can_view_combined: true,
+  },
+  memberships: [
+    {
+      organization_id: ORG_A,
+      code: 'BTWP',
+      name: 'BTWP Event',
+      access_level: 'manage',
+      permissions: ['pos.sell', 'pos.oversell'],
+    },
+    {
+      organization_id: ORG_B,
+      code: 'BUWP',
+      name: 'BUWP Event',
+      access_level: 'manage',
+      permissions: ['pos.sell'],
+    },
+  ],
+};
 
 export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContextValue {
   return {

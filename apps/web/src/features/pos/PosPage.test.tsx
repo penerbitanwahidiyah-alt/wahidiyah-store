@@ -1,9 +1,21 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { render as rtlRender, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ORG_A, authValue, oversellCtx, posCtx, renderWithAuth } from '../../test/helpers';
+import { AuthContext } from '../../app/auth/AuthContext';
+import {
+  ORG_A,
+  ORG_B,
+  authValue,
+  combinedCtx,
+  oversellCtx,
+  posCtx,
+  renderWithAuth,
+} from '../../test/helpers';
 
 const listSaleProducts = vi.fn();
+const listAllSaleProducts = vi.fn();
 const createSale = vi.fn();
 const listCategories = vi.fn();
 const signedImageUrls = vi.fn();
@@ -11,6 +23,7 @@ const currentSessionStatus = vi.fn();
 
 vi.mock('../../services/pos', () => ({
   listSaleProducts: (...a: unknown[]) => listSaleProducts(...a),
+  listAllSaleProducts: (...a: unknown[]) => listAllSaleProducts(...a),
   createSale: (...a: unknown[]) => createSale(...a),
 }));
 vi.mock('../../services/products', () => ({
@@ -82,12 +95,6 @@ const tap = (name: string) =>
   userEvent.click(screen.getByRole('button', { name: `Tambah ${name}` }));
 
 describe('PosPage (W-03)', () => {
-  it('mode Gabungan: meminta memilih organisasi', () => {
-    render(posCtx, null);
-    expect(screen.getByText(/Pilih salah satu organisasi/)).toBeInTheDocument();
-    expect(listSaleProducts).not.toHaveBeenCalled();
-  });
-
   it('produk habis tidak dapat ditambah oleh kasir biasa, tetapi dapat oleh yang berizin oversell', async () => {
     const { unmount } = render();
     await screen.findByText('Kopi');
@@ -245,5 +252,264 @@ describe('PosPage (W-03)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('tidak memiliki izin');
     await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
     expect(await screen.findByText('Kopi')).toBeInTheDocument();
+  });
+});
+
+describe('PosPage mode Gabungan dan pergantian organisasi', () => {
+  const prod = (id: string, org: string, name: string, price: number) => ({
+    id,
+    organization_id: org,
+    name,
+    price,
+    category_id: null,
+    image_path: null,
+    stock_qty: 50,
+  });
+  const combinedValue = (over: Record<string, unknown> = {}) =>
+    authValue({ context: combinedCtx, selectedOrgId: null, ...over });
+
+  beforeEach(() => {
+    listAllSaleProducts.mockResolvedValue({
+      ok: true,
+      products: [prod('k', ORG_A, 'Kopi', 7500.5), prod('kb', ORG_B, 'Kopi BUWP', 5000)],
+    });
+    createSale.mockImplementation(
+      async (input: { organizationId: string; amountReceived: string }) => ({
+        ok: true,
+        sale: sale({
+          transaction_id: `t-${input.organizationId}`,
+          receipt_no: input.organizationId === ORG_A ? 'BTWP-00001' : 'BUWP-00001',
+          amount_received: Number(input.amountReceived),
+        }),
+      }),
+    );
+  });
+
+  it('Kasir tampil di mode Gabungan (bukan "Tidak ada akses"): produk lintas organisasi dengan label organisasi', async () => {
+    renderWithAuth(<PosPage />, combinedValue());
+    expect(await screen.findByText('Kopi')).toBeInTheDocument();
+    expect(screen.getByText('Kopi BUWP')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Kasir/ })).toHaveTextContent('Gabungan');
+    expect(listAllSaleProducts).toHaveBeenCalledWith([ORG_A, ORG_B]);
+    expect(listSaleProducts).not.toHaveBeenCalled();
+    expect(screen.getByText('BTWP')).toBeInTheDocument();
+    expect(screen.getByText('BUWP')).toBeInTheDocument();
+  });
+
+  it('hanya organisasi berizin pos.sell yang dimuat dan dapat dijual', async () => {
+    const onlyA = {
+      ...combinedCtx,
+      memberships: [
+        combinedCtx.memberships[0]!,
+        { ...combinedCtx.memberships[1]!, permissions: ['report.view' as const] },
+      ],
+    };
+    renderWithAuth(<PosPage />, authValue({ context: onlyA, selectedOrgId: null }));
+    await screen.findByText('Kopi');
+    expect(listAllSaleProducts).toHaveBeenCalledWith([ORG_A]);
+  });
+
+  it('tanpa organisasi berizin: pesan jelas dan tidak memuat produk', () => {
+    const none = {
+      ...combinedCtx,
+      memberships: [{ ...combinedCtx.memberships[0]!, permissions: ['report.view' as const] }],
+    };
+    renderWithAuth(<PosPage />, authValue({ context: none, selectedOrgId: null }));
+    expect(screen.getByText(/tidak memiliki izin berjualan/)).toBeInTheDocument();
+    expect(listAllSaleProducts).not.toHaveBeenCalled();
+  });
+
+  it('checkout lintas organisasi: satu penjualan per organisasi dengan kunci berbeda; uang diterima dipisah; satu panel sukses', async () => {
+    renderWithAuth(<PosPage />, combinedValue());
+    await screen.findByText('Kopi');
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah Kopi' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah Kopi' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah Kopi BUWP' }));
+    const subtotals = screen.getByRole('list', { name: 'Subtotal per organisasi' });
+    expect(within(subtotals).getByText('Rp15.001')).toBeInTheDocument();
+    expect(within(subtotals).getByText('Rp5.000')).toBeInTheDocument();
+    expect(screen.getByText(/satu struk per organisasi/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: /Bayar/ }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Uang diterima'), '50000');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Selesaikan' }));
+    await screen.findByText('Transaksi berhasil');
+
+    expect(createSale).toHaveBeenCalledTimes(2);
+    type Call = {
+      organizationId: string;
+      idempotencyKey: string;
+      items: Array<{ product_id: string; quantity: number }>;
+      amountReceived: string;
+    };
+    const calls = createSale.mock.calls.map((c) => c[0] as Call);
+    const a = calls[0]!;
+    const b = calls[1]!;
+    expect(a).toMatchObject({
+      organizationId: ORG_A,
+      items: [{ product_id: 'k', quantity: 2 }],
+      amountReceived: '15001.00',
+    }); // tepat subtotalnya
+    expect(b).toMatchObject({
+      organizationId: ORG_B,
+      items: [{ product_id: 'kb', quantity: 1 }],
+      amountReceived: '34999.00',
+    }); // sisa (kembalian) di organisasi terakhir
+    expect(a.idempotencyKey).not.toBe(b.idempotencyKey);
+    expect(a.items.some((i) => i.product_id === 'kb')).toBe(false); // barang organisasi lain tidak ikut
+    expect(screen.getByText(/BTWP-00001 · No\. BUWP-00001/)).toBeInTheDocument();
+  });
+
+  it('sebagian gagal: yang tersimpan keluar dari keranjang dan tidak dikirim ulang; sisa dapat dicoba lagi', async () => {
+    createSale.mockImplementation(async (input: { organizationId: string }) =>
+      input.organizationId === ORG_B
+        ? { ok: false, message: 'Stok tidak mencukupi.', definitive: true }
+        : { ok: true, sale: sale({ transaction_id: 't-a', receipt_no: 'BTWP-00009' }) },
+    );
+    renderWithAuth(<PosPage />, combinedValue());
+    await screen.findByText('Kopi');
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah Kopi' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Tambah Kopi BUWP' }));
+    await userEvent.click(screen.getByRole('button', { name: /Bayar/ }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Uang pas' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Selesaikan' }));
+    const alert = await within(dialog).findByRole('alert');
+    expect(alert).toHaveTextContent('BUWP: Stok tidak mencukupi.');
+    expect(alert).toHaveTextContent('Sudah tersimpan: BTWP (BTWP-00009); jangan diulang.');
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('Rp5.000'); // hanya BUWP tersisa
+    const cartRegion = screen.getByLabelText('Keranjang');
+    expect(
+      within(cartRegion).queryByRole('button', { name: 'Hapus Kopi' }),
+    ).not.toBeInTheDocument(); // BTWP sudah tersimpan
+    expect(within(cartRegion).getByRole('button', { name: 'Hapus Kopi BUWP' })).toBeInTheDocument();
+
+    createSale.mockClear();
+    createSale.mockResolvedValue({
+      ok: true,
+      sale: sale({ transaction_id: 't-b', receipt_no: 'BUWP-00002' }),
+    });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Uang pas' }));
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Selesaikan' }));
+    await screen.findByText('Transaksi berhasil');
+    expect(createSale).toHaveBeenCalledTimes(1); // BTWP tidak dikirim ulang
+    expect(createSale.mock.calls[0]![0]).toMatchObject({ organizationId: ORG_B });
+  });
+
+  it('kas satu organisasi tertutup: produknya terkunci dan tidak dapat dijual, organisasi lain tetap bisa', async () => {
+    currentSessionStatus.mockImplementation(async (id: string) => ({
+      ok: true,
+      status: id === ORG_B ? 'closed' : 'open',
+      openedAt: null,
+    }));
+    renderWithAuth(<PosPage />, combinedValue());
+    await screen.findByText('Kopi');
+    expect(screen.getByRole('alert')).toHaveTextContent('Kas belum dibuka untuk: BUWP');
+    expect(screen.getByRole('button', { name: 'Tambah Kopi BUWP' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tambah Kopi' })).toBeEnabled();
+  });
+
+  it('oversell dinilai per organisasi: izin pos.oversell BTWP tidak berlaku untuk BUWP', async () => {
+    listAllSaleProducts.mockResolvedValue({
+      ok: true,
+      products: [
+        { ...prod('k', ORG_A, 'Kopi', 7500.5), stock_qty: 0 },
+        { ...prod('kb', ORG_B, 'Kopi BUWP', 5000), stock_qty: 0 },
+      ],
+    });
+    renderWithAuth(<PosPage />, combinedValue());
+    await screen.findByText('Kopi');
+    expect(screen.getByRole('button', { name: 'Tambah Kopi' })).toBeEnabled(); // BTWP berizin oversell
+    expect(screen.getByRole('button', { name: 'Tambah Kopi BUWP' })).toBeDisabled(); // BUWP tidak
+  });
+
+  it('berganti organisasi mereset keranjang, dialog bayar, dan struk; keranjang lama tidak pernah terkirim ke organisasi baru', async () => {
+    function Harness() {
+      const [org, setOrg] = useState<string | null>(ORG_A);
+      return (
+        <AuthContext.Provider
+          value={authValue({ context: combinedCtx, selectedOrgId: org, setSelectedOrgId: setOrg })}
+        >
+          <button onClick={() => setOrg(ORG_B)}>ke BUWP</button>
+          <button onClick={() => setOrg(null)}>ke Gabungan</button>
+          <PosPage />
+        </AuthContext.Provider>
+      );
+    }
+    listSaleProducts.mockImplementation(async (id: string) => ({
+      ok: true,
+      products:
+        id === ORG_A ? [prod('k', ORG_A, 'Kopi', 7500.5)] : [prod('kb', ORG_B, 'Kopi BUWP', 5000)],
+    }));
+    rtlRender(
+      <MemoryRouter>
+        <Harness />
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Tambah Kopi' }));
+    await userEvent.click(screen.getByRole('button', { name: /Bayar/ }));
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('Rp7.500,50');
+
+    await userEvent.click(screen.getByRole('button', { name: 'ke BUWP' }));
+    expect(await screen.findByRole('button', { name: 'Tambah Kopi BUWP' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument(); // dialog pembayaran tertutup
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('Rp0'); // keranjang kosong
+    expect(screen.getByText('Ketuk produk untuk menambah.')).toBeInTheDocument();
+    expect(createSale).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'ke Gabungan' }));
+    await screen.findByText('Kopi BUWP');
+    expect(screen.getByTestId('cart-total')).toHaveTextContent('Rp0');
+  });
+
+  it('struk dan kunci idempotensi tidak terbawa saat organisasi berganti', async () => {
+    function Harness() {
+      const [org, setOrg] = useState<string | null>(ORG_A);
+      return (
+        <AuthContext.Provider
+          value={authValue({ context: combinedCtx, selectedOrgId: org, setSelectedOrgId: setOrg })}
+        >
+          <button onClick={() => setOrg(ORG_B)}>ke BUWP</button>
+          <PosPage />
+        </AuthContext.Provider>
+      );
+    }
+    listSaleProducts.mockImplementation(async (id: string) => ({
+      ok: true,
+      products:
+        id === ORG_A ? [prod('k', ORG_A, 'Kopi', 7500.5)] : [prod('kb', ORG_B, 'Kopi BUWP', 5000)],
+    }));
+    rtlRender(
+      <MemoryRouter>
+        <Harness />
+      </MemoryRouter>,
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Tambah Kopi' }));
+    await userEvent.click(screen.getByRole('button', { name: /Bayar/ }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Uang pas' }),
+    );
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Selesaikan' }),
+    );
+    await screen.findByText('Transaksi berhasil');
+    await userEvent.click(screen.getByRole('button', { name: 'ke BUWP' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Tambah Kopi BUWP' }));
+    await userEvent.click(screen.getByRole('button', { name: /Bayar/ }));
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Uang pas' }),
+    );
+    await userEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Selesaikan' }),
+    );
+    await screen.findByText('Transaksi berhasil');
+    const keys = createSale.mock.calls.map(
+      (c) => (c[0] as { idempotencyKey: string }).idempotencyKey,
+    );
+    expect(keys).toHaveLength(2);
+    expect(new Set(keys).size).toBe(2);
+    expect(createSale.mock.calls[1]![0]).toMatchObject({ organizationId: ORG_B });
   });
 });
