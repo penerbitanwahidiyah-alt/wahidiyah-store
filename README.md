@@ -121,6 +121,6 @@ scripts/          Skrip bantu (Super Admin pertama, pemeriksaan rahasia di bundl
 - Jangan commit `.env*` berisi nilai asli. `.env.example` hanya memuat nama variabel.
 - `SUPABASE_SERVICE_ROLE_KEY` hanya untuk Edge Function dan CI; tidak pernah di klien.
 - Pendaftaran publik dimatikan (`supabase/config.toml`); akun dibuat oleh Super Admin.
-- Klien tidak punya hak tulis langsung ke tabel bisnis; semua lewat RPC. Peran `anon` tidak punya hak tabel dan hanya dapat memanggil fungsi `public_*` yang mengembalikan angka agregat.
+- Data uang, stok, penjualan, kas, dan audit hanya dapat berubah lewat RPC dan bersifat append-only; klien tidak punya hak tulis langsung ke tabelnya. Produk, kategori, kategori pengeluaran, dan nama organisasi ditulis langsung tetapi dibatasi hak per kolom dan RLS (tanpa hak DELETE). Peran `anon` tidak punya hak tabel dan hanya dapat memanggil fungsi `public_*` yang mengembalikan angka agregat.
 - CI menjalankan `scripts/check-no-secrets.mjs` pada bundle build.
 - Daftar periksa sebelum produksi (MFA, backup, rotasi kunci): [`docs/SECURITY_GUIDELINES.md`](docs/SECURITY_GUIDELINES.md).
