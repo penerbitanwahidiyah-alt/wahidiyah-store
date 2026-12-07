@@ -91,6 +91,16 @@ describe('ExpenseFormPage (W-13)', () => {
     expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();
   });
 
+  it('tampil sebagai dialog modal berjudul Pengeluaran Baru dan Batal kembali ke daftar', async () => {
+    render();
+    await ready();
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Pengeluaran Baru' })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText('Nominal *')).toBeInTheDocument(); // formulir berada di dalam dialog
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Batal' }));
+    expect(await screen.findByText('Daftar pengeluaran')).toBeInTheDocument();
+  });
+
   it('opsi sumber dana: tanpa selisih kas dan nonaktif; saldo ditampilkan; kategori nonaktif tidak ditawarkan; Simpan nonaktif', async () => {
     render();
     await ready();

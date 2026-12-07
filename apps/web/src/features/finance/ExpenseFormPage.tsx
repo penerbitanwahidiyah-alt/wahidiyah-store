@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { ForbiddenPage } from '../../app/pages';
-import { Button, Card, Input, MoneyInput, Skeleton } from '../../components/ui';
+import { Button, Dialog, Input, MoneyInput, Skeleton } from '../../components/ui';
 import { todayWIB } from '../../lib/format';
 import { validateReceiptFile } from '../../lib/receipt';
 import {
@@ -163,22 +163,19 @@ export function ExpenseFormPage() {
   }
 
   return (
-    <div className="max-w-3xl">
-      <nav aria-label="Breadcrumb" className="mb-2 text-caption text-ink-muted">
-        <Link className="underline" to="/keuangan/pengeluaran">
-          Pengeluaran
-        </Link>{' '}
-        / Baru
-      </nav>
-      <h1 className="mb-6 text-h1">Pengeluaran Baru</h1>
-
+    <Dialog
+      open
+      wide
+      title="Pengeluaran Baru"
+      dismissible={!busy}
+      onClose={() => navigate('/keuangan/pengeluaran')}
+    >
       {!sessionOpen ? (
         <p role="alert" className="mb-4 rounded-md bg-warning-soft px-4 py-3 text-warning">
           Kas belum dibuka. Hubungi Super Admin untuk membuka kas sebelum mencatat pengeluaran.
         </p>
       ) : null}
 
-      <Card>
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
           <div className="grid gap-4 sm:grid-cols-3">
             <Input
@@ -332,7 +329,6 @@ export function ExpenseFormPage() {
             </Button>
           </div>
         </form>
-      </Card>
-    </div>
+    </Dialog>
   );
 }

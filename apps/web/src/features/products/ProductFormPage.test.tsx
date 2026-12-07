@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -64,6 +64,15 @@ function render(route: string, ctx = managerCtx) {
 }
 
 describe('ProductFormPage (W-05)', () => {
+  it('Produk Baru tampil sebagai dialog modal; Batal kembali ke daftar produk', async () => {
+    render('/produk/baru');
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Produk Baru' })).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Nama produk/)).toBeInTheDocument();
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Batal' }));
+    expect(await screen.findByText('Daftar produk')).toBeInTheDocument();
+  });
+
   it('pengguna tanpa product.manage mendapat Tidak ada akses', () => {
     render('/produk/baru', kasirCtx);
     expect(screen.getByRole('heading', { name: 'Tidak ada akses' })).toBeInTheDocument();

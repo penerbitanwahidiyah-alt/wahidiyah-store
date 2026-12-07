@@ -2,7 +2,7 @@ import { toDecimalString } from '@wahidiyah/shared';
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { Button, Card, Input, MoneyInput, Skeleton } from '../../components/ui';
+import { Button, Dialog, Input, MoneyInput, Skeleton } from '../../components/ui';
 import { ForbiddenPage } from '../../app/pages';
 import { validateImageFile } from '../../lib/image';
 import { priceToMinor } from '../../lib/price';
@@ -145,15 +145,12 @@ export function ProductFormPage() {
   const selectableCategories = categories.filter((c) => c.is_active || c.id === categoryId);
 
   return (
-    <div className="max-w-xl">
-      <nav aria-label="Breadcrumb" className="mb-2 text-caption text-ink-muted">
-        <Link className="underline" to="/produk">
-          Produk
-        </Link>{' '}
-        / {isEdit ? 'Ubah produk' : 'Produk baru'}
-      </nav>
-      <h1 className="mb-6 text-h1">{isEdit ? 'Ubah Produk' : 'Produk Baru'}</h1>
-      <Card>
+    <Dialog
+      open
+      title={isEdit ? 'Ubah Produk' : 'Produk Baru'}
+      dismissible={!busy}
+      onClose={() => navigate('/produk')}
+    >
         <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
           <Input
             label="Nama produk *"
@@ -259,7 +256,6 @@ export function ProductFormPage() {
             </Button>
           </div>
         </form>
-      </Card>
-    </div>
+    </Dialog>
   );
 }

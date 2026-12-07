@@ -2,7 +2,7 @@ import { formatIDR } from '@wahidiyah/shared';
 import { FileText, Plus, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Badge, Button, Skeleton, Table, Td, Th } from '../../components/ui';
+import { Badge, Button, Card, Skeleton, Table, Td, Th } from '../../components/ui';
 import { formatDateOnly } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import {
@@ -183,7 +183,8 @@ export function ExpensesPage() {
         <p className="text-ink-muted">Belum ada pengeluaran untuk filter ini.</p>
       ) : (
         <>
-          <Table>
+          <Card className="overflow-hidden p-0">
+<Table bare>
             <thead>
               <tr>
                 <Th>Tanggal</Th>
@@ -252,6 +253,7 @@ export function ExpensesPage() {
               ))}
             </tbody>
           </Table>
+</Card>
           <div className="mt-4 flex gap-2">
             <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
               Sebelumnya

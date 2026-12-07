@@ -2,17 +2,7 @@ import { formatIDR, toDecimalString } from '@wahidiyah/shared';
 import { ArrowDown, ArrowUp, Plus, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import {
-  Badge,
-  Button,
-  Dialog,
-  Input,
-  MoneyInput,
-  Skeleton,
-  Table,
-  Td,
-  Th,
-} from '../../components/ui';
+import { Badge, Button, Card, Dialog, Input, MoneyInput, Skeleton, Table, Td, Th } from '../../components/ui';
 import { formatDateOnly, todayWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import {
@@ -122,7 +112,8 @@ export function IncomePage() {
         <p className="text-ink-muted">Belum ada pemasukan yang dicatat.</p>
       ) : (
         <>
-          <Table>
+          <Card className="overflow-hidden p-0">
+<Table bare>
             <thead>
               <tr>
                 <Th>Tanggal</Th>
@@ -173,6 +164,7 @@ export function IncomePage() {
               ))}
             </tbody>
           </Table>
+</Card>
           <div className="mt-4 flex gap-2">
             <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
               Sebelumnya

@@ -3,7 +3,7 @@ import { CircleCheck, CircleOff, History, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
-import { Badge, Button, Skeleton, Table, Td, Th } from '../../components/ui';
+import { Badge, Button, Card, Skeleton, Table, Td, Th } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { listStock } from '../../services/inventory';
 import type { StockRow } from '../../services/inventory';
@@ -171,7 +171,8 @@ export function InventoryPage() {
       ) : visible.length === 0 ? (
         <p className="text-ink-muted">Tidak ada produk yang cocok dengan filter.</p>
       ) : (
-        <Table>
+        <Card className="overflow-hidden p-0">
+<Table bare>
           <thead>
             <tr>
               <Th>Produk</Th>
@@ -227,6 +228,7 @@ export function InventoryPage() {
             ))}
           </tbody>
         </Table>
+</Card>
       )}
 
       {adjusting ? (
