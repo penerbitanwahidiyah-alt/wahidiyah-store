@@ -2,7 +2,18 @@ import { formatIDR, toDecimalString } from '@wahidiyah/shared';
 import { ArrowDown, ArrowUp, Plus, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
-import { Badge, Button, Card, Dialog, Input, MoneyInput, Skeleton, Table, Td, Th } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  Input,
+  MoneyInput,
+  Skeleton,
+  Table,
+  Td,
+  Th,
+} from '../../components/ui';
 import { formatDateOnly, todayWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import {
@@ -113,58 +124,58 @@ export function IncomePage() {
       ) : (
         <>
           <Card className="overflow-hidden p-0">
-<Table bare>
-            <thead>
-              <tr>
-                <Th>Tanggal</Th>
-                <Th>Jenis</Th>
-                <Th>Sumber dana</Th>
-                <Th>Keterangan</Th>
-                <Th className="text-right">Nominal</Th>
-                <Th>Penginput</Th>
-                <Th>Status</Th>
-                {canRecord ? <Th>Aksi</Th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {state.rows.map((r) => (
-                <tr key={r.id}>
-                  <Td className="whitespace-nowrap">{formatDateOnly(r.occurred_on)}</Td>
-                  <Td>{LEDGER_KIND_LABELS[r.kind] ?? r.kind}</Td>
-                  <Td>{fundNames(r)}</Td>
-                  <Td className="max-w-xs">{r.description}</Td>
-                  <Td className="tabular text-right">
-                    <span className="inline-flex items-center gap-1">
-                      {r.direction === 'in' ? (
-                        <ArrowUp className="h-3.5 w-3.5 text-success" aria-label="Masuk" />
-                      ) : (
-                        <ArrowDown className="h-3.5 w-3.5 text-danger" aria-label="Keluar" />
-                      )}
-                      {formatIDR(priceToMinor(r.amount))}
-                    </span>
-                  </Td>
-                  <Td>{r.created_by_name ?? '—'}</Td>
-                  <Td>
-                    {r.is_reversed ? (
-                      <Badge tone="neutral" icon={Undo2}>
-                        Dibalik
-                      </Badge>
-                    ) : null}
-                  </Td>
-                  {canRecord ? (
+            <Table bare>
+              <thead>
+                <tr>
+                  <Th>Tanggal</Th>
+                  <Th>Jenis</Th>
+                  <Th>Sumber dana</Th>
+                  <Th>Keterangan</Th>
+                  <Th className="text-right">Nominal</Th>
+                  <Th>Penginput</Th>
+                  <Th>Status</Th>
+                  {canRecord ? <Th>Aksi</Th> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {state.rows.map((r) => (
+                  <tr key={r.id}>
+                    <Td className="whitespace-nowrap">{formatDateOnly(r.occurred_on)}</Td>
+                    <Td>{LEDGER_KIND_LABELS[r.kind] ?? r.kind}</Td>
+                    <Td>{fundNames(r)}</Td>
+                    <Td className="max-w-xs">{r.description}</Td>
+                    <Td className="tabular text-right">
+                      <span className="inline-flex items-center gap-1">
+                        {r.direction === 'in' ? (
+                          <ArrowUp className="h-3.5 w-3.5 text-success" aria-label="Masuk" />
+                        ) : (
+                          <ArrowDown className="h-3.5 w-3.5 text-danger" aria-label="Keluar" />
+                        )}
+                        {formatIDR(priceToMinor(r.amount))}
+                      </span>
+                    </Td>
+                    <Td>{r.created_by_name ?? '—'}</Td>
                     <Td>
-                      {r.kind === 'income' && !r.is_reversed ? (
-                        <Button variant="destructive" onClick={() => setReversing(r)}>
-                          Balik
-                        </Button>
+                      {r.is_reversed ? (
+                        <Badge tone="neutral" icon={Undo2}>
+                          Dibalik
+                        </Badge>
                       ) : null}
                     </Td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-</Card>
+                    {canRecord ? (
+                      <Td>
+                        {r.kind === 'income' && !r.is_reversed ? (
+                          <Button variant="destructive" onClick={() => setReversing(r)}>
+                            Balik
+                          </Button>
+                        ) : null}
+                      </Td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
           <div className="mt-4 flex gap-2">
             <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
               Sebelumnya

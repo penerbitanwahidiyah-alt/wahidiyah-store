@@ -151,111 +151,111 @@ export function ProductFormPage() {
       dismissible={!busy}
       onClose={() => navigate('/produk')}
     >
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-          <Input
-            label="Nama produk *"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            error={errors.name}
-          />
-          <label className="flex flex-col gap-1 text-caption">
-            Kategori
-            <select
-              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
-              value={categoryId}
-              onChange={(e) => setCategoryId(e.target.value)}
-            >
-              <option value="">Tanpa kategori</option>
-              {selectableCategories.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                  {c.is_active ? '' : ' (nonaktif)'}
-                </option>
-              ))}
-            </select>
-          </label>
-          <MoneyInput
-            label="Harga jual *"
-            value={price}
-            onChange={setPrice}
-            error={errors.price}
-            hint={isEdit ? 'Perubahan harga tidak mengubah transaksi lama.' : undefined}
-          />
-          <fieldset className="flex flex-col gap-1">
-            <legend className="text-caption">Status</legend>
-            <label className="flex items-center gap-2 text-body">
-              <input
-                type="radio"
-                name="status"
-                checked={isActive}
-                onChange={() => setIsActive(true)}
-              />{' '}
-              Aktif
-            </label>
-            <label className="flex items-center gap-2 text-body">
-              <input
-                type="radio"
-                name="status"
-                checked={!isActive}
-                onChange={() => setIsActive(false)}
-              />{' '}
-              Nonaktif (tidak muncul di kasir)
-            </label>
-          </fieldset>
-          <div className="flex flex-col gap-2">
-            <label htmlFor="product-image" className="text-caption">
-              Gambar (JPG, PNG, atau WebP, maksimal 2 MB)
-            </label>
-            {imagePreview ? (
-              <img
-                src={imagePreview}
-                alt="Pratinjau gambar produk"
-                className="h-24 w-24 rounded-md object-cover"
-              />
-            ) : null}
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        <Input
+          label="Nama produk *"
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+          error={errors.name}
+        />
+        <label className="flex flex-col gap-1 text-caption">
+          Kategori
+          <select
+            className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+            value={categoryId}
+            onChange={(e) => setCategoryId(e.target.value)}
+          >
+            <option value="">Tanpa kategori</option>
+            {selectableCategories.map((c) => (
+              <option key={c.id} value={c.id}>
+                {c.name}
+                {c.is_active ? '' : ' (nonaktif)'}
+              </option>
+            ))}
+          </select>
+        </label>
+        <MoneyInput
+          label="Harga jual *"
+          value={price}
+          onChange={setPrice}
+          error={errors.price}
+          hint={isEdit ? 'Perubahan harga tidak mengubah transaksi lama.' : undefined}
+        />
+        <fieldset className="flex flex-col gap-1">
+          <legend className="text-caption">Status</legend>
+          <label className="flex items-center gap-2 text-body">
             <input
-              id="product-image"
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={onPickFile}
+              type="radio"
+              name="status"
+              checked={isActive}
+              onChange={() => setIsActive(true)}
+            />{' '}
+            Aktif
+          </label>
+          <label className="flex items-center gap-2 text-body">
+            <input
+              type="radio"
+              name="status"
+              checked={!isActive}
+              onChange={() => setIsActive(false)}
+            />{' '}
+            Nonaktif (tidak muncul di kasir)
+          </label>
+        </fieldset>
+        <div className="flex flex-col gap-2">
+          <label htmlFor="product-image" className="text-caption">
+            Gambar (JPG, PNG, atau WebP, maksimal 2 MB)
+          </label>
+          {imagePreview ? (
+            <img
+              src={imagePreview}
+              alt="Pratinjau gambar produk"
+              className="h-24 w-24 rounded-md object-cover"
             />
-            {imagePath || newFile ? (
-              <div>
-                <Button
-                  variant="ghost"
-                  onClick={() => {
-                    setImagePath(null);
-                    setNewFile(null);
-                    setImagePreview(null);
-                  }}
-                >
-                  Hapus gambar
-                </Button>
-              </div>
-            ) : null}
-            {errors.image ? (
-              <p role="alert" className="text-caption text-danger">
-                {errors.image}
-              </p>
-            ) : null}
-          </div>
-          <p className="text-caption text-ink-muted">
-            Organisasi: {orgCode} (mengikuti organisasi yang dipilih).
-          </p>
-          {errors.form ? (
+          ) : null}
+          <input
+            id="product-image"
+            type="file"
+            accept="image/jpeg,image/png,image/webp"
+            onChange={onPickFile}
+          />
+          {imagePath || newFile ? (
+            <div>
+              <Button
+                variant="ghost"
+                onClick={() => {
+                  setImagePath(null);
+                  setNewFile(null);
+                  setImagePreview(null);
+                }}
+              >
+                Hapus gambar
+              </Button>
+            </div>
+          ) : null}
+          {errors.image ? (
             <p role="alert" className="text-caption text-danger">
-              {errors.form}
+              {errors.image}
             </p>
           ) : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => navigate('/produk')}>
-              Batal
-            </Button>
-            <Button type="submit" loading={busy}>
-              Simpan
-            </Button>
-          </div>
-        </form>
+        </div>
+        <p className="text-caption text-ink-muted">
+          Organisasi: {orgCode} (mengikuti organisasi yang dipilih).
+        </p>
+        {errors.form ? (
+          <p role="alert" className="text-caption text-danger">
+            {errors.form}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => navigate('/produk')}>
+            Batal
+          </Button>
+          <Button type="submit" loading={busy}>
+            Simpan
+          </Button>
+        </div>
+      </form>
     </Dialog>
   );
 }

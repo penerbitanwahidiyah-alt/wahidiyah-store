@@ -176,159 +176,157 @@ export function ExpenseFormPage() {
         </p>
       ) : null}
 
-        <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Input
-              label="Tanggal *"
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              error={errors.date}
-            />
-            <div className="flex flex-col gap-1">
-              <label htmlFor="expense-category" className="text-caption">
-                Kategori *
-              </label>
-              <select
-                id="expense-category"
-                aria-invalid={errors.category ? true : undefined}
-                aria-describedby={errors.category ? 'expense-category-error' : undefined}
-                className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
-                value={categoryId}
-                onChange={(e) => setCategoryId(e.target.value)}
-              >
-                <option value="">Pilih…</option>
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
-              {errors.category ? (
-                <span id="expense-category-error" role="alert" className="text-caption text-danger">
-                  {errors.category}
-                </span>
-              ) : null}
-            </div>
-            <MoneyInput label="Nominal *" value={total} onChange={setTotal} />
-          </div>
+      <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        <div className="grid gap-4 sm:grid-cols-3">
           <Input
-            label="Keterangan *"
-            value={description}
-            onChange={(e) => setDescription(e.target.value)}
-            error={errors.description}
+            label="Tanggal *"
+            type="date"
+            value={date}
+            onChange={(e) => setDate(e.target.value)}
+            error={errors.date}
           />
-
-          <div className="flex flex-col gap-2">
-            <label htmlFor="receipt" className="text-caption">
-              Nota (opsional; JPG, PNG, WebP, atau PDF, maksimal 5 MB)
+          <div className="flex flex-col gap-1">
+            <label htmlFor="expense-category" className="text-caption">
+              Kategori *
             </label>
-            <input
-              id="receipt"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,application/pdf"
-              onChange={onPickReceipt}
-            />
-            {receipt ? (
-              <p className="text-caption text-ink-muted">Dipilih: {receipt.name}</p>
-            ) : null}
-            {errors.receipt ? (
-              <p role="alert" className="text-caption text-danger">
-                {errors.receipt}
-              </p>
+            <select
+              id="expense-category"
+              aria-invalid={errors.category ? true : undefined}
+              aria-describedby={errors.category ? 'expense-category-error' : undefined}
+              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+              value={categoryId}
+              onChange={(e) => setCategoryId(e.target.value)}
+            >
+              <option value="">Pilih…</option>
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+            {errors.category ? (
+              <span id="expense-category-error" role="alert" className="text-caption text-danger">
+                {errors.category}
+              </span>
             ) : null}
           </div>
+          <MoneyInput label="Nominal *" value={total} onChange={setTotal} />
+        </div>
+        <Input
+          label="Keterangan *"
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          error={errors.description}
+        />
 
-          <fieldset className="flex flex-col gap-3 rounded-md border border-border p-4">
-            <legend className="px-1 text-h3">Sumber dana</legend>
-            {rows.map((row, i) => (
-              <div key={i} className="grid items-start gap-2 sm:grid-cols-[1fr_200px_auto]">
-                <label className="flex flex-col gap-1 text-caption">
-                  Sumber dana {i + 1}
-                  <select
-                    className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
-                    value={row.fundId}
-                    onChange={(e) => updateRow(i, { fundId: e.target.value })}
-                  >
-                    <option value="">Pilih…</option>
-                    {options.map((f) => (
-                      <option
-                        key={f.fund_source_id}
-                        value={f.fund_source_id}
-                        disabled={usedIds.has(f.fund_source_id) && f.fund_source_id !== row.fundId}
-                      >
-                        {f.name} · {FUND_TYPE_LABELS[f.source_type]} ({fundScopeLabel(f)}) · saldo{' '}
-                        {formatIDR(fundBalanceMinor(f))}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <MoneyInput
-                  label={`Nominal alokasi ${i + 1}`}
-                  value={row.amount}
-                  onChange={(amount) => updateRow(i, { amount })}
-                  error={row.fundId !== '' || row.amount > 0 ? state.rowErrors[i] : undefined}
-                />
-                <div className="pt-6">
-                  <Button
-                    variant="ghost"
-                    aria-label={`Hapus sumber dana ${i + 1}`}
-                    disabled={rows.length === 1}
-                    onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))}
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden="true" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="secondary"
-                disabled={!canAddRow}
-                onClick={() => setRows((prev) => [...prev, { fundId: '', amount: 0 }])}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                Tambah sumber dana
-              </Button>
-              <Button variant="secondary" disabled={total <= 0} onClick={onAutoSplit}>
-                Bagi otomatis
-              </Button>
-            </div>
-            <p className="tabular text-body" aria-live="polite" data-testid="allocation-summary">
-              Teralokasi {formatIDR(state.allocated)} dari {formatIDR(total)} · Sisa:{' '}
-              <strong>{formatIDR(state.remaining)}</strong>{' '}
-              {state.remaining === 0 && total > 0 ? (
-                <span className="inline-flex items-center gap-1 text-success">
-                  <CircleCheck className="h-4 w-4" aria-hidden="true" />
-                  Seimbang
-                </span>
-              ) : (
-                <span className="inline-flex items-center gap-1 text-warning">
-                  <TriangleAlert className="h-4 w-4" aria-hidden="true" />
-                  Belum seimbang
-                </span>
-              )}
-            </p>
-          </fieldset>
-
-          <p className="text-caption text-ink-muted">
-            Organisasi: {orgCode}. Dana bersama hanya dapat dipakai Super Admin atau pengguna yang
-            berizin mencatat keuangan di semua organisasi.
-          </p>
-          {errors.form ? (
+        <div className="flex flex-col gap-2">
+          <label htmlFor="receipt" className="text-caption">
+            Nota (opsional; JPG, PNG, WebP, atau PDF, maksimal 5 MB)
+          </label>
+          <input
+            id="receipt"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,application/pdf"
+            onChange={onPickReceipt}
+          />
+          {receipt ? <p className="text-caption text-ink-muted">Dipilih: {receipt.name}</p> : null}
+          {errors.receipt ? (
             <p role="alert" className="text-caption text-danger">
-              {errors.form}
+              {errors.receipt}
             </p>
           ) : null}
-          <div className="flex justify-end gap-2">
-            <Button variant="secondary" onClick={() => navigate('/keuangan/pengeluaran')}>
-              Batal
+        </div>
+
+        <fieldset className="flex flex-col gap-3 rounded-md border border-border p-4">
+          <legend className="px-1 text-h3">Sumber dana</legend>
+          {rows.map((row, i) => (
+            <div key={i} className="grid items-start gap-2 sm:grid-cols-[1fr_200px_auto]">
+              <label className="flex flex-col gap-1 text-caption">
+                Sumber dana {i + 1}
+                <select
+                  className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+                  value={row.fundId}
+                  onChange={(e) => updateRow(i, { fundId: e.target.value })}
+                >
+                  <option value="">Pilih…</option>
+                  {options.map((f) => (
+                    <option
+                      key={f.fund_source_id}
+                      value={f.fund_source_id}
+                      disabled={usedIds.has(f.fund_source_id) && f.fund_source_id !== row.fundId}
+                    >
+                      {f.name} · {FUND_TYPE_LABELS[f.source_type]} ({fundScopeLabel(f)}) · saldo{' '}
+                      {formatIDR(fundBalanceMinor(f))}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <MoneyInput
+                label={`Nominal alokasi ${i + 1}`}
+                value={row.amount}
+                onChange={(amount) => updateRow(i, { amount })}
+                error={row.fundId !== '' || row.amount > 0 ? state.rowErrors[i] : undefined}
+              />
+              <div className="pt-6">
+                <Button
+                  variant="ghost"
+                  aria-label={`Hapus sumber dana ${i + 1}`}
+                  disabled={rows.length === 1}
+                  onClick={() => setRows((prev) => prev.filter((_, idx) => idx !== i))}
+                >
+                  <Trash2 className="h-4 w-4" aria-hidden="true" />
+                </Button>
+              </div>
+            </div>
+          ))}
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              disabled={!canAddRow}
+              onClick={() => setRows((prev) => [...prev, { fundId: '', amount: 0 }])}
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Tambah sumber dana
             </Button>
-            <Button type="submit" loading={busy} disabled={!state.canSubmit || !sessionOpen}>
-              Simpan
+            <Button variant="secondary" disabled={total <= 0} onClick={onAutoSplit}>
+              Bagi otomatis
             </Button>
           </div>
-        </form>
+          <p className="tabular text-body" aria-live="polite" data-testid="allocation-summary">
+            Teralokasi {formatIDR(state.allocated)} dari {formatIDR(total)} · Sisa:{' '}
+            <strong>{formatIDR(state.remaining)}</strong>{' '}
+            {state.remaining === 0 && total > 0 ? (
+              <span className="inline-flex items-center gap-1 text-success">
+                <CircleCheck className="h-4 w-4" aria-hidden="true" />
+                Seimbang
+              </span>
+            ) : (
+              <span className="inline-flex items-center gap-1 text-warning">
+                <TriangleAlert className="h-4 w-4" aria-hidden="true" />
+                Belum seimbang
+              </span>
+            )}
+          </p>
+        </fieldset>
+
+        <p className="text-caption text-ink-muted">
+          Organisasi: {orgCode}. Dana bersama hanya dapat dipakai Super Admin atau pengguna yang
+          berizin mencatat keuangan di semua organisasi.
+        </p>
+        {errors.form ? (
+          <p role="alert" className="text-caption text-danger">
+            {errors.form}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={() => navigate('/keuangan/pengeluaran')}>
+            Batal
+          </Button>
+          <Button type="submit" loading={busy} disabled={!state.canSubmit || !sessionOpen}>
+            Simpan
+          </Button>
+        </div>
+      </form>
     </Dialog>
   );
 }

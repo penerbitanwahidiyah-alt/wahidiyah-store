@@ -172,63 +172,63 @@ export function InventoryPage() {
         <p className="text-ink-muted">Tidak ada produk yang cocok dengan filter.</p>
       ) : (
         <Card className="overflow-hidden p-0">
-<Table bare>
-          <thead>
-            <tr>
-              <Th>Produk</Th>
-              <Th>Kategori</Th>
-              <Th className="text-right">Stok</Th>
-              <Th>Status</Th>
-              {canAdjust ? <Th>Aksi</Th> : null}
-            </tr>
-          </thead>
-          <tbody>
-            {visible.map((r) => (
-              <tr key={r.product_id}>
-                <Td className="font-medium">
-                  {r.name}
-                  {r.is_active ? null : (
-                    <span className="ml-2 text-caption text-ink-muted">(nonaktif)</span>
-                  )}
-                </Td>
-                <Td>{categoryName(r.category_id)}</Td>
-                <Td className="tabular text-right">{r.stock_qty}</Td>
-                <Td>
-                  <div className="flex flex-wrap gap-1">
-                    {r.status === 'available' ? (
-                      <Badge tone="success" icon={CircleCheck}>
-                        {STATUS_LABELS.available}
-                      </Badge>
-                    ) : r.status === 'low' ? (
-                      <Badge tone="warning" icon={TriangleAlert}>
-                        {STATUS_LABELS.low}
-                      </Badge>
-                    ) : (
-                      <Badge tone="danger" icon={CircleOff}>
-                        {STATUS_LABELS.out}
-                      </Badge>
-                    )}
-                    {r.has_deficit ? (
-                      <span title="Stok negatif akibat penjualan melebihi stok; perlu penyesuaian.">
-                        <Badge tone="warning" icon={TriangleAlert}>
-                          Selisih
-                        </Badge>
-                      </span>
-                    ) : null}
-                  </div>
-                </Td>
-                {canAdjust ? (
-                  <Td>
-                    <Button variant="secondary" onClick={() => setAdjusting(r)}>
-                      Sesuaikan
-                    </Button>
-                  </Td>
-                ) : null}
+          <Table bare>
+            <thead>
+              <tr>
+                <Th>Produk</Th>
+                <Th>Kategori</Th>
+                <Th className="text-right">Stok</Th>
+                <Th>Status</Th>
+                {canAdjust ? <Th>Aksi</Th> : null}
               </tr>
-            ))}
-          </tbody>
-        </Table>
-</Card>
+            </thead>
+            <tbody>
+              {visible.map((r) => (
+                <tr key={r.product_id}>
+                  <Td className="font-medium">
+                    {r.name}
+                    {r.is_active ? null : (
+                      <span className="ml-2 text-caption text-ink-muted">(nonaktif)</span>
+                    )}
+                  </Td>
+                  <Td>{categoryName(r.category_id)}</Td>
+                  <Td className="tabular text-right">{r.stock_qty}</Td>
+                  <Td>
+                    <div className="flex flex-wrap gap-1">
+                      {r.status === 'available' ? (
+                        <Badge tone="success" icon={CircleCheck}>
+                          {STATUS_LABELS.available}
+                        </Badge>
+                      ) : r.status === 'low' ? (
+                        <Badge tone="warning" icon={TriangleAlert}>
+                          {STATUS_LABELS.low}
+                        </Badge>
+                      ) : (
+                        <Badge tone="danger" icon={CircleOff}>
+                          {STATUS_LABELS.out}
+                        </Badge>
+                      )}
+                      {r.has_deficit ? (
+                        <span title="Stok negatif akibat penjualan melebihi stok; perlu penyesuaian.">
+                          <Badge tone="warning" icon={TriangleAlert}>
+                            Selisih
+                          </Badge>
+                        </span>
+                      ) : null}
+                    </div>
+                  </Td>
+                  {canAdjust ? (
+                    <Td>
+                      <Button variant="secondary" onClick={() => setAdjusting(r)}>
+                        Sesuaikan
+                      </Button>
+                    </Td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        </Card>
       )}
 
       {adjusting ? (

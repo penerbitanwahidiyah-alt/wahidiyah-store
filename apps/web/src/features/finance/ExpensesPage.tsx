@@ -184,76 +184,76 @@ export function ExpensesPage() {
       ) : (
         <>
           <Card className="overflow-hidden p-0">
-<Table bare>
-            <thead>
-              <tr>
-                <Th>Tanggal</Th>
-                <Th>Kategori</Th>
-                <Th>Keterangan</Th>
-                <Th className="text-right">Nominal</Th>
-                <Th>Sumber dana</Th>
-                <Th>Penginput</Th>
-                <Th>Status</Th>
-                {canRecord ? <Th>Aksi</Th> : null}
-              </tr>
-            </thead>
-            <tbody>
-              {state.rows.map((r) => (
-                <tr key={r.id}>
-                  <Td className="whitespace-nowrap">{formatDateOnly(r.occurred_on)}</Td>
-                  <Td>
-                    {r.kind === 'expense'
-                      ? (r.expense_category_name ?? '—')
-                      : (LEDGER_KIND_LABELS[r.kind] ?? r.kind)}
-                  </Td>
-                  <Td className="max-w-xs">
-                    {r.description}
-                    {r.receipt_path ? (
-                      <button
-                        type="button"
-                        className="ml-2 inline-flex items-center gap-1 text-caption underline"
-                        onClick={() => void openReceipt(r.receipt_path!)}
-                      >
-                        <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                        Lihat nota
-                      </button>
-                    ) : null}
-                  </Td>
-                  <Td className="tabular text-right">
-                    {r.direction === 'out' ? '−' : '+'}
-                    {formatIDR(priceToMinor(r.amount))}
-                  </Td>
-                  <Td>
-                    <ul className="text-caption">
-                      {allocationsOf(r.id).map((a) => (
-                        <li key={a.fund_source_id} className="tabular">
-                          {fundName(a.fund_source_id)}: {formatIDR(priceToMinor(a.amount))}
-                        </li>
-                      ))}
-                    </ul>
-                  </Td>
-                  <Td>{r.created_by_name ?? '—'}</Td>
-                  <Td>
-                    {r.is_reversed ? (
-                      <Badge tone="neutral" icon={Undo2}>
-                        Dibalik
-                      </Badge>
-                    ) : null}
-                  </Td>
-                  {canRecord ? (
+            <Table bare>
+              <thead>
+                <tr>
+                  <Th>Tanggal</Th>
+                  <Th>Kategori</Th>
+                  <Th>Keterangan</Th>
+                  <Th className="text-right">Nominal</Th>
+                  <Th>Sumber dana</Th>
+                  <Th>Penginput</Th>
+                  <Th>Status</Th>
+                  {canRecord ? <Th>Aksi</Th> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {state.rows.map((r) => (
+                  <tr key={r.id}>
+                    <Td className="whitespace-nowrap">{formatDateOnly(r.occurred_on)}</Td>
                     <Td>
-                      {r.kind === 'expense' && !r.is_reversed ? (
-                        <Button variant="destructive" onClick={() => setReversing(r)}>
-                          Balik
-                        </Button>
+                      {r.kind === 'expense'
+                        ? (r.expense_category_name ?? '—')
+                        : (LEDGER_KIND_LABELS[r.kind] ?? r.kind)}
+                    </Td>
+                    <Td className="max-w-xs">
+                      {r.description}
+                      {r.receipt_path ? (
+                        <button
+                          type="button"
+                          className="ml-2 inline-flex items-center gap-1 text-caption underline"
+                          onClick={() => void openReceipt(r.receipt_path!)}
+                        >
+                          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                          Lihat nota
+                        </button>
                       ) : null}
                     </Td>
-                  ) : null}
-                </tr>
-              ))}
-            </tbody>
-          </Table>
-</Card>
+                    <Td className="tabular text-right">
+                      {r.direction === 'out' ? '−' : '+'}
+                      {formatIDR(priceToMinor(r.amount))}
+                    </Td>
+                    <Td>
+                      <ul className="text-caption">
+                        {allocationsOf(r.id).map((a) => (
+                          <li key={a.fund_source_id} className="tabular">
+                            {fundName(a.fund_source_id)}: {formatIDR(priceToMinor(a.amount))}
+                          </li>
+                        ))}
+                      </ul>
+                    </Td>
+                    <Td>{r.created_by_name ?? '—'}</Td>
+                    <Td>
+                      {r.is_reversed ? (
+                        <Badge tone="neutral" icon={Undo2}>
+                          Dibalik
+                        </Badge>
+                      ) : null}
+                    </Td>
+                    {canRecord ? (
+                      <Td>
+                        {r.kind === 'expense' && !r.is_reversed ? (
+                          <Button variant="destructive" onClick={() => setReversing(r)}>
+                            Balik
+                          </Button>
+                        ) : null}
+                      </Td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </Table>
+          </Card>
           <div className="mt-4 flex gap-2">
             <Button variant="secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
               Sebelumnya

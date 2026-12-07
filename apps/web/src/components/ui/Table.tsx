@@ -6,9 +6,15 @@ export function Table({
   className,
   bare = false,
   ...rest
-}: HTMLAttributes<HTMLTableElement> & { /** Tanpa bingkai sendiri, untuk dibungkus Card. */ bare?: boolean }) {
+}: HTMLAttributes<HTMLTableElement> & {
+  /** Tanpa bingkai sendiri, untuk dibungkus Card. */ bare?: boolean;
+}) {
   return (
-    <div className={bare ? 'overflow-x-auto' : 'overflow-x-auto rounded-lg border border-border bg-surface'}>
+    <div
+      className={
+        bare ? 'overflow-x-auto' : 'overflow-x-auto rounded-lg border border-border bg-surface'
+      }
+    >
       <table className={cn('w-full border-collapse text-left text-body', className)} {...rest} />
     </div>
   );
