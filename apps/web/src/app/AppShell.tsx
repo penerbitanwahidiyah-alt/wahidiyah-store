@@ -20,7 +20,7 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen">
       {kasirMode ? null : (
-        <aside className="w-60 shrink-0 border-r border-border bg-surface/80 p-4 backdrop-blur">
+        <aside className="w-60 shrink-0 border-r border-border bg-surface sidebar-dark p-4 ">
           <p className="mb-6 px-2 text-h3">Wahidiyah Store</p>
           <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
             {menus.map((id) => {
