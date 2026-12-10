@@ -63,39 +63,39 @@ export function LoginPage() {
         <p className="text-caption text-ink-muted">Sistem Manajemen Penjualan</p>
       </section>
       <div className="flex items-center justify-center p-4 sm:p-8">
-      <div className="w-full max-w-sm">
-        <h1 className="mb-6 text-center text-h1 lg:hidden">Wahidiyah Store</h1>
-        <Card>
-          <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
-            <h2 className="text-h2">Masuk</h2>
-            <Input
-              label="Email"
-              type="email"
-              autoComplete="username"
-              autoFocus
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              error={errors.email}
-            />
-            <Input
-              label="Kata sandi"
-              type="password"
-              autoComplete="current-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              error={errors.password}
-            />
-            {errors.form ? (
-              <p role="alert" className="text-caption text-danger">
-                {errors.form}
-              </p>
-            ) : null}
-            <Button type="submit" size="lg" loading={submitting}>
-              Masuk
-            </Button>
-          </form>
-        </Card>
-      </div>
+        <div className="w-full max-w-sm">
+          <h1 className="mb-6 text-center text-h1 lg:hidden">Wahidiyah Store</h1>
+          <Card>
+            <form onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+              <h2 className="text-h2">Masuk</h2>
+              <Input
+                label="Email"
+                type="email"
+                autoComplete="username"
+                autoFocus
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                error={errors.email}
+              />
+              <Input
+                label="Kata sandi"
+                type="password"
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                error={errors.password}
+              />
+              {errors.form ? (
+                <p role="alert" className="text-caption text-danger">
+                  {errors.form}
+                </p>
+              ) : null}
+              <Button type="submit" size="lg" loading={submitting}>
+                Masuk
+              </Button>
+            </form>
+          </Card>
+        </div>
       </div>
     </main>
   );
