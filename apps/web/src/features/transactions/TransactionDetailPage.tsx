@@ -149,7 +149,6 @@ export function TransactionDetailPage() {
         <Dialog open title="Struk" onClose={() => setShowReceipt(false)}>
           <Receipt
             data={{
-              orgName: org?.name ?? '',
               receiptNo: tx.receipt_no,
               createdAt: formatDateTimeWIB(tx.created_at),
               cashier: tx.created_by_name,
