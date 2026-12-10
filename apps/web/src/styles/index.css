@@ -4,15 +4,15 @@
 
 /* Token warna: UI_UX_SPECIFICATION 4.2. Kontras teks >= 4.5:1. */
 :root {
-  --bg: #F5F5F3;
-  --surface: #FFFFFF;
-  --surface-2: #EDEDEB;
-  --border: #D9D9D7;
-  --border-strong: #B5B5B5;
-  --text: #0A0A0A;
+  --bg: #f5f5f3;
+  --surface: #ffffff;
+  --surface-2: #ededeb;
+  --border: #d9d9d7;
+  --border-strong: #b5b5b5;
+  --text: #0a0a0a;
   --text-muted: #555555;
-  --primary: #0A0A0A;
-  --primary-fg: #FFFFFF;
+  --primary: #0a0a0a;
+  --primary-fg: #ffffff;
 
   --success: #15803d;
   --success-soft: #ecfdf3;
@@ -141,13 +141,13 @@
 .sidebar-dark {
   --bg: #171717;
   --surface: #171717;
-  --surface-2: #2E2E2E;
-  --border: #2E2E2E;
+  --surface-2: #2e2e2e;
+  --border: #2e2e2e;
   --border-strong: #555555;
-  --text: #FFFFFF;
-  --text-muted: #B5B5B5;
-  --primary: #FFFFFF;
-  --primary-fg: #0A0A0A;
+  --text: #ffffff;
+  --text-muted: #b5b5b5;
+  --primary: #ffffff;
+  --primary-fg: #0a0a0a;
   background-color: #171717;
-  color: #FFFFFF;
+  color: #ffffff;
 }

@@ -20,9 +20,9 @@ export function AppShell() {
   return (
     <div className="flex min-h-screen">
       {kasirMode ? null : (
-        <aside className="w-60 shrink-0 border-r border-border bg-surface sidebar-dark p-4 ">
+        <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-surface sidebar-dark p-4">
           <p className="mb-6 px-2 text-h3">Wahidiyah Store</p>
-          <nav aria-label="Navigasi utama" className="flex flex-col gap-1">
+          <nav aria-label="Navigasi utama" className="flex flex-1 flex-col gap-1 overflow-y-auto">
             {menus.map((id) => {
               const item = MENU[id];
               const Icon = item.icon;
@@ -32,10 +32,10 @@ export function AppShell() {
                   to={item.path}
                   className={({ isActive }) =>
                     cn(
-                      'flex h-10 items-center gap-3 rounded-md px-3 text-body',
+                      'flex h-10 items-center gap-3 rounded-full px-4 text-body',
                       'transition-colors duration-fast ease-soft',
                       isActive
-                        ? 'bg-surface-2 font-medium text-ink'
+                        ? 'bg-primary font-medium text-primary-fg'
                         : 'text-ink-muted hover:bg-surface-2',
                     )
                   }
@@ -46,11 +46,20 @@ export function AppShell() {
               );
             })}
           </nav>
+          <div className="mt-4 flex items-center gap-3 rounded-full bg-surface-2 p-2 pr-4">
+            <span
+              aria-hidden="true"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-body font-medium text-primary-fg"
+            >
+              {context.profile.full_name.charAt(0).toUpperCase()}
+            </span>
+            <span className="truncate text-caption text-ink-muted">Akun aktif</span>
+          </div>
         </aside>
       )}
 
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-border bg-surface/80 px-6 backdrop-blur">
+        <header className="flex h-16 items-center justify-between border-b border-border bg-bg px-6">
           <div className="flex items-center gap-3">
             {context.memberships.length > 1 || combinedAllowed ? (
               <label className="flex items-center gap-2 text-caption text-ink-muted">

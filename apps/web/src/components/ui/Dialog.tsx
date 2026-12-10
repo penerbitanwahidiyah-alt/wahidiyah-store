@@ -42,8 +42,8 @@ export function Dialog({ open, title, onClose, children, dismissible = true, wid
         if (dismissible && e.target === ref.current) onClose();
       }}
       className={cn(
-        'rounded-lg border border-border bg-surface p-6 shadow-lg backdrop:bg-black/40',
-        wide ? 'w-[640px]' : 'w-[480px]',
+        'rounded-xl border border-border bg-surface p-6 shadow-lg backdrop:bg-black/40',
+        wide ? 'w-[760px]' : 'w-[480px]',
         'max-w-[calc(100vw-2rem)]',
       )}
     >

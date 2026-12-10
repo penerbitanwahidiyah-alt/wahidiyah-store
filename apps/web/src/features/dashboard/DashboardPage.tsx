@@ -1,7 +1,8 @@
-import { formatIDR } from '@wahidiyah/shared';
+import { formatIDR, visibleMenus } from '@wahidiyah/shared';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
+import { MENU } from '../../app/menu';
 import { Button, MetricCard, Skeleton } from '../../components/ui';
 import { Table, Td, Th } from '../../components/ui';
 import { formatDateOnly, formatDateTimeWIB } from '../../lib/format';
@@ -38,7 +39,7 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
               y={40 - h}
               width={width * 0.7}
               height={h}
-              fill="var(--primary)"
+              fill={d.total === max ? 'var(--primary)' : '#858585'}
               rx="0.5"
             />
           );
@@ -75,6 +76,11 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
 export function DashboardPage() {
   const { context, selectedOrgId: orgId } = useAuth();
   const org = context?.memberships.find((m) => m.organization_id === orgId);
+  const quickMenus = context
+    ? visibleMenus(context, orgId)
+        .map((id) => MENU[id])
+        .filter((m) => m.path !== '/dashboard')
+    : [];
   const [range, setRange] = useState<RangeKind>('today');
   const [state, setState] = useState<State>({ phase: 'loading' });
 
@@ -96,8 +102,9 @@ export function DashboardPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-6">
         <div>
+          <p className="mb-1 text-caption uppercase tracking-wide text-ink-muted">Ringkasan toko</p>
           <h1 className="text-h1">Dashboard</h1>
           <p className="text-ink-muted">
             Selamat datang, {context?.profile.full_name}.{' '}
@@ -140,6 +147,7 @@ export function DashboardPage() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <MetricCard
+              tone="dark"
               label="Penjualan"
               value={formatIDR(priceToMinor(d.sales.total))}
               note="Transaksi selesai"
@@ -166,10 +174,37 @@ export function DashboardPage() {
             ) : null}
           </div>
 
+          {quickMenus.length > 0 ? (
+            <section
+              aria-label="Akses cepat"
+              className="mt-6 rounded-xl border border-border bg-surface p-6"
+            >
+              <h2 className="text-h3">Akses cepat</h2>
+              <p className="mb-4 text-caption text-ink-muted">Pilih menu untuk mulai bekerja</p>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {quickMenus.map((m) => {
+                  const Icon = m.icon;
+                  return (
+                    <Link
+                      key={m.path}
+                      to={m.path}
+                      className="flex items-center gap-3 rounded-xl border border-border bg-bg p-4 transition-colors duration-fast ease-soft hover:border-border-strong hover:bg-surface-2"
+                    >
+                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </span>
+                      <span className="text-body font-medium">Buka {m.label}</span>
+                    </Link>
+                  );
+                })}
+              </div>
+            </section>
+          ) : null}
+
           <div className="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
             <section
               aria-label="Tren penjualan"
-              className="rounded-lg border border-border bg-surface p-5"
+              className="rounded-xl border border-border bg-surface p-6"
             >
               <h2 className="mb-3 text-h3">Tren penjualan</h2>
               {d.daily.length === 0 ? (
@@ -180,7 +215,7 @@ export function DashboardPage() {
             </section>
             <section
               aria-label="Produk terlaris"
-              className="rounded-lg border border-border bg-surface p-5"
+              className="rounded-xl border border-border bg-surface p-6"
             >
               <h2 className="mb-3 text-h3">Produk terlaris</h2>
               {d.best_sellers.length === 0 ? (
@@ -208,7 +243,10 @@ export function DashboardPage() {
             </section>
           </div>
 
-          <section aria-label="Transaksi terbaru" className="mt-6">
+          <section
+            aria-label="Transaksi terbaru"
+            className="mt-6 rounded-xl border border-border bg-surface p-6"
+          >
             <h2 className="mb-3 text-h3">Transaksi terbaru</h2>
             {d.recent.length === 0 ? (
               <p className="text-ink-muted">Belum ada transaksi.</p>

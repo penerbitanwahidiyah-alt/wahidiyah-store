@@ -193,7 +193,7 @@ export function ExpenseFormPage() {
               id="expense-category"
               aria-invalid={errors.category ? true : undefined}
               aria-describedby={errors.category ? 'expense-category-error' : undefined}
-              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+              className="h-10 w-full min-w-0 rounded-sm border border-border-strong bg-surface px-3 text-body"
               value={categoryId}
               onChange={(e) => setCategoryId(e.target.value)}
             >
@@ -237,14 +237,14 @@ export function ExpenseFormPage() {
           ) : null}
         </div>
 
-        <fieldset className="flex flex-col gap-3 rounded-md border border-border p-4">
+        <fieldset className="flex min-w-0 flex-col gap-3 rounded-md border border-border p-4">
           <legend className="px-1 text-h3">Sumber dana</legend>
           {rows.map((row, i) => (
-            <div key={i} className="grid items-start gap-2 sm:grid-cols-[1fr_200px_auto]">
+            <div key={i} className="grid items-start gap-2 sm:grid-cols-[minmax(0,1fr)_200px_auto]">
               <label className="flex flex-col gap-1 text-caption">
                 Sumber dana {i + 1}
                 <select
-                  className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+                  className="h-10 w-full min-w-0 rounded-sm border border-border-strong bg-surface px-3 text-body"
                   value={row.fundId}
                   onChange={(e) => updateRow(i, { fundId: e.target.value })}
                 >

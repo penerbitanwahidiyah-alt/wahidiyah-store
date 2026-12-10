@@ -15,11 +15,17 @@ export interface MetricCardProps {
   value: string;
   /** Teks pendamping; selalu bersama ikon/label, bukan hanya warna (UI/UX 4.2). */
   note?: string;
+  /** 'dark' = kartu sorotan (Graphite) seperti referensi desain. */
+  tone?: 'default' | 'dark';
 }
 
-export function MetricCard({ label, value, note }: MetricCardProps) {
+export function MetricCard({ label, value, note, tone = 'default' }: MetricCardProps) {
   return (
-    <Card className="motion-fade-in">
+    <Card
+      className={
+        tone === 'dark' ? 'motion-fade-in sidebar-dark border-transparent' : 'motion-fade-in'
+      }
+    >
       <p className="text-caption text-ink-muted">{label}</p>
       <p className="tabular mt-1 text-display text-ink">{value}</p>
       {note ? <p className="mt-1 text-caption text-ink-muted">{note}</p> : null}
