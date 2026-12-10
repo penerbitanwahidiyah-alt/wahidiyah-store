@@ -2,7 +2,7 @@ import { formatIDR } from '@wahidiyah/shared';
 import { Printer, Share2 } from 'lucide-react';
 import { useState } from 'react';
 import { Button } from '../../components/ui';
-import { receiptText } from './logic';
+import { receiptText, STORE_INFO } from './logic';
 import type { ReceiptData } from './logic';
 
 /** Struk digital (D-008): tampil di layar, dicetak lewat browser, atau disalin/dibagikan sebagai teks. */
@@ -26,7 +26,16 @@ export function Receipt({ data }: { data: ReceiptData }) {
   return (
     <div>
       <div className="print-area mx-auto w-full max-w-xs rounded-md border border-border bg-white p-4 font-mono text-caption text-black">
-        <p className="text-center text-body font-bold">{data.orgName}</p>
+        <p className="text-center text-body font-bold">{STORE_INFO.name}</p>
+
+        {STORE_INFO.address ? (
+          <p className="text-center">{STORE_INFO.address}</p>
+        ) : null}
+
+        {STORE_INFO.phone ? (
+          <p className="text-center">Telp: {STORE_INFO.phone}</p>
+        ) : null}
+
         <p className="text-center">No. {data.receiptNo}</p>
         <p className="text-center">{data.createdAt}</p>
         {data.cashier ? <p className="text-center">Kasir: {data.cashier}</p> : null}
@@ -35,7 +44,9 @@ export function Receipt({ data }: { data: ReceiptData }) {
         <ul>
           {data.items.map((i) => (
             <li key={i.name} className="mb-1">
-              <div>{i.name}</div>
+              <div>
+                {i.name}{i.source ? ` (${i.source})` : ''}
+              </div>
               <div className="flex justify-between">
                 <span>
                   {i.qty} x {formatIDR(i.unitPrice)}
@@ -58,6 +69,8 @@ export function Receipt({ data }: { data: ReceiptData }) {
           <span>Kembali</span>
           <span>{formatIDR(data.change)}</span>
         </div>
+        <hr className="my-2 border-dashed" />
+        <p className="text-center">{STORE_INFO.footer}</p>
       </div>
       <div className="mt-3 flex justify-center gap-2">
         <Button variant="secondary" onClick={() => window.print()}>

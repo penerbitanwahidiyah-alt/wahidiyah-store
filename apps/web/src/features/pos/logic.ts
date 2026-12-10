@@ -104,35 +104,58 @@ export function nextKey(
   return current && current.signature === signature ? current : { key: generate(), signature };
 }
 
+export const STORE_INFO = {
+  name: 'WAHIDIYAH STORE',
+  address: '',
+  phone: '',
+  footer: 'Terima kasih telah berbelanja',
+};
+
 export interface ReceiptData {
-  orgName: string;
   receiptNo: string;
-  createdAt: string; // sudah terformat
+  createdAt: string;
   cashier: string | null;
-  items: Array<{ name: string; qty: number; unitPrice: MinorUnits; subtotal: MinorUnits }>;
+  items: Array<{
+    name: string;
+    qty: number;
+    unitPrice: MinorUnits;
+    subtotal: MinorUnits;
+    source?: string;
+  }>;
   total: MinorUnits;
   received: MinorUnits;
   change: MinorUnits;
   voided?: boolean;
 }
 
-/** Teks struk polos untuk dibagikan atau disalin. */
 export function receiptText(r: ReceiptData): string {
   const lines = [
-    r.orgName,
+    STORE_INFO.name,
+    STORE_INFO.address,
+    STORE_INFO.phone ? `Telp: ${STORE_INFO.phone}` : '',
     `No. ${r.receiptNo}`,
     r.createdAt,
     r.cashier ? `Kasir: ${r.cashier}` : '',
     '----------------',
   ];
-  for (const i of r.items)
-    lines.push(`${i.name}  ${i.qty} x ${formatIDR(i.unitPrice)} = ${formatIDR(i.subtotal)}`);
+
+  for (const i of r.items) {
+    lines.push(
+      `${i.name}${i.source ? ` (${i.source})` : ''}  ${i.qty} x ${formatIDR(i.unitPrice)} = ${formatIDR(i.subtotal)}`,
+    );
+  }
+
   lines.push(
     '----------------',
     `Total: ${formatIDR(r.total)}`,
     `Tunai: ${formatIDR(r.received)}`,
     `Kembali: ${formatIDR(r.change)}`,
+    '----------------',
+    STORE_INFO.footer,
   );
+
   if (r.voided) lines.push('*** DIBATALKAN ***');
+
   return lines.filter((l) => l !== '').join('\n');
 }
+

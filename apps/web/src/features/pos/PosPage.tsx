@@ -36,7 +36,7 @@ type Load =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; products: SaleProduct[] };
 interface Done {
-  sales: Array<{ orgCode: string; orgName: string; sale: SaleResult }>;
+  sales: Array<{ orgCode: string; sale: SaleResult }>;
   receivedMinor: number;
   changeMinor: number;
 }
@@ -218,7 +218,6 @@ function PosScreen({ orgId }: { orgId: string | null }) {
       if (res.ok) {
         okSales.push({
           orgCode: g.orgCode,
-          orgName: orgById.get(g.orgId)?.name ?? g.orgCode,
           sale: res.sale,
         });
         delete keysRef.current[g.orgId];
@@ -276,26 +275,53 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           ) : null}
         </Card>
         <div className="flex flex-col gap-6">
-          {done.sales.map(({ orgName, sale }) => (
-            <Receipt
-              key={sale.transaction_id}
-              data={{
-                orgName,
-                receiptNo: sale.receipt_no,
-                createdAt: formatDateTimeWIB(sale.created_at),
-                cashier: sale.created_by_name,
-                items: sale.items.map((i) => ({
+          <Receipt
+            data={{
+              receiptNo: done.sales
+                .map(({ orgCode, sale }) => `${orgCode}: ${sale.receipt_no}`)
+                .join(' / '),
+
+              createdAt: formatDateTimeWIB(
+                done.sales.reduce(
+                  (latest, entry) =>
+                    entry.sale.created_at > latest
+                      ? entry.sale.created_at
+                      : latest,
+                  done.sales[0]!.sale.created_at,
+                ),
+              ),
+
+              cashier: done.sales[0]?.sale.created_by_name ?? null,
+
+              items: done.sales.flatMap(({ orgCode, sale }) =>
+                sale.items.map((i) => ({
                   name: i.product_name,
                   qty: i.quantity,
                   unitPrice: priceToMinor(i.unit_price),
                   subtotal: priceToMinor(i.subtotal),
+                  source: done.sales.length > 1 ? orgCode : undefined,
                 })),
-                total: priceToMinor(sale.total_amount),
-                received: priceToMinor(sale.amount_received),
-                change: priceToMinor(sale.change_amount),
-              }}
-            />
-          ))}
+              ),
+
+              total: done.sales.reduce(
+                (sum, entry) =>
+                  sum + priceToMinor(entry.sale.total_amount),
+                0,
+              ),
+
+              received: done.sales.reduce(
+                (sum, entry) =>
+                  sum + priceToMinor(entry.sale.amount_received),
+                0,
+              ),
+
+              change: done.sales.reduce(
+                (sum, entry) =>
+                  sum + priceToMinor(entry.sale.change_amount),
+                0,
+              ),
+            }}
+          />
         </div>
         <div className="mt-4 flex justify-center">
           <Button size="lg" onClick={() => setDone(null)}>

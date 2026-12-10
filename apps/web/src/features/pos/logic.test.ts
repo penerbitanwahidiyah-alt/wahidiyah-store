@@ -100,7 +100,6 @@ describe('kunci idempotency per isi keranjang', () => {
 describe('receiptText', () => {
   it('memuat nomor, item, total, tunai, kembali; penanda dibatalkan', () => {
     const text = receiptText({
-      orgName: 'BTWP',
       receiptNo: 'BTWP-00001',
       createdAt: '20 Nov 2026 15.30',
       cashier: 'Budi',
