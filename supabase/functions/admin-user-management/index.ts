@@ -19,7 +19,9 @@ const ANON_KEY = Deno.env.get('SUPABASE_ANON_KEY')!;
 const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 // ALLOWED_ORIGIN boleh berisi beberapa origin dipisah koma; http://localhost:5173 selalu diizinkan.
 const ALLOWED_ORIGINS = parseAllowedOrigins(Deno.env.get('ALLOWED_ORIGIN'));
-
+console.log('CORS DIAGNOSTIC', {
+  configured: ALLOWED_ORIGINS.has('https://wahidiyah-store.vercel.app'),
+});
 function cors(req: Request): Record<string, string> {
   return corsHeaders(req.headers.get('Origin'), ALLOWED_ORIGINS);
 }
@@ -157,11 +159,20 @@ Deno.serve(async (req) => {
     if (pwErr) throw new FunctionError('VALIDATION_ERROR', 400);
     await audit(request.user_id);
     return json(req, 200, { id: request.user_id, password_reset: true });
-  } catch (e) {
-    if (e instanceof FunctionError) {
-      return json(req, e.status, { error: { code: e.code, message: e.message } });
-    }
-    console.error('admin-user-management: kesalahan tak terduga');
-    return json(req, 500, { error: { code: 'INTERNAL' } });
+} catch (e) {
+  if (e instanceof FunctionError) {
+    console.error('FUNCTION ERROR', e.code, e.status);
+    return json(req, e.status, {
+      error: { code: e.code, message: e.message },
+    });
   }
+
+  console.error(
+    'UNEXPECTED ERROR',
+    e instanceof Error ? e.message : String(e),
+  );
+
+  return json(req, 500, { error: { code: 'INTERNAL' } });
+}
+
 });

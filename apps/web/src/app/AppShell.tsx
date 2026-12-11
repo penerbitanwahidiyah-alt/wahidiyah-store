@@ -1,106 +1,326 @@
+
+import { useState } from 'react';
 import { canUseCombined, visibleMenus } from '@wahidiyah/shared';
-import { LogOut } from 'lucide-react';
+import {
+  LogOut,
+  Menu as MenuIcon,
+  X,
+  ChevronRight,
+} from 'lucide-react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Button } from '../components/ui';
 import { cn } from '../lib/cn';
 import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
 import { SessionChip } from './SessionChip';
+import storeLogo from '../assets/logo-wahidiyah-store.png';
 
-/** Kerangka umum: sidebar sadar izin + top bar dengan pemilih organisasi (UI/UX 1.4). */
+/**
+ * Kerangka aplikasi:
+ * - Sidebar desktop
+ * - Sidebar geser untuk mobile
+ * - Topbar dengan breadcrumb
+ * - Pemilih organisasi
+ * - Profil dan logout
+ */
 export function AppShell() {
-  const { context, selectedOrgId, setSelectedOrgId, signOut } = useAuth();
-  const { pathname } = useLocation();
-  if (!context) return null;
-  const kasirMode = pathname.startsWith('/kasir');
+  const {
+    context,
+    selectedOrgId,
+    setSelectedOrgId,
+    signOut,
+  } = useAuth();
 
+  const { pathname } = useLocation();
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  if (!context) return null;
+
+  const kasirMode = pathname.startsWith('/kasir');
   const combinedAllowed = canUseCombined(context);
   const menus = visibleMenus(context, selectedOrgId);
 
-  return (
-    <div className="flex min-h-screen">
-      {kasirMode ? null : (
-        <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col bg-surface sidebar-dark p-4">
-          <p className="mb-6 px-2 text-h3">Wahidiyah Store</p>
-          <nav aria-label="Navigasi utama" className="flex flex-1 flex-col gap-1 overflow-y-auto">
-            {menus.map((id) => {
-              const item = MENU[id];
-              const Icon = item.icon;
-              return (
-                <NavLink
-                  key={id}
-                  to={item.path}
-                  className={({ isActive }) =>
-                    cn(
-                      'flex h-10 items-center gap-3 rounded-full px-4 text-body',
-                      'transition-colors duration-fast ease-soft',
-                      isActive
-                        ? 'bg-primary font-medium text-primary-fg'
-                        : 'text-ink-muted hover:bg-surface-2',
-                    )
-                  }
-                >
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                  {item.label}
-                </NavLink>
-              );
-            })}
-          </nav>
-          <div className="mt-4 flex items-center gap-3 rounded-full bg-surface-2 p-2 pr-4">
-            <span
-              aria-hidden="true"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary text-body font-medium text-primary-fg"
+  const activeItem = Object.values(MENU).find(
+    (item) =>
+      pathname === item.path ||
+      pathname.startsWith(`${item.path}/`),
+  );
+
+  const fullName = context.profile.full_name || 'Admin';
+  const initial = fullName.charAt(0).toUpperCase();
+
+  const renderSidebar = (mobile = false) => (
+    <aside
+      className={cn(
+        'flex h-full w-72 shrink-0 flex-col',
+        'bg-neutral-950 text-white',
+        mobile ? 'shadow-2xl' : 'sticky top-0 h-screen w-64',
+      )}
+    >
+      {/* Identitas toko */}
+      <div className="flex items-center gap-3 border-b border-white/10 px-5 py-6">
+      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white p-0">
+        <img
+          src={storeLogo}
+          alt="Logo Wahidiyah Store"
+          className="h-full w-full rounded-2xl object-cover"
+          />
+      </div>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-bold tracking-tight">
+            Wahidiyah Store
+          </h2>
+          <p className="mt-1 text-xs text-neutral-400">
+            Sistem Kasir Digital
+          </p>
+        </div>
+
+        {mobile && (
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(false)}
+            className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/10 hover:text-white"
+            aria-label="Tutup menu"
+          >
+            <X size={20} />
+          </button>
+        )}
+      </div>
+
+      {/* Navigasi */}
+      <nav
+        aria-label="Navigasi utama"
+        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5"
+      >
+        <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-neutral-500">
+          Menu utama
+        </p>
+
+        {menus.map((id) => {
+          const item = MENU[id];
+          const Icon = item.icon;
+
+          return (
+            <NavLink
+              key={id}
+              to={item.path}
+              onClick={() => setMobileMenuOpen(false)}
+              className={({ isActive }) =>
+                cn(
+                  'flex min-h-11 items-center gap-3 rounded-xl px-4 py-2.5',
+                  'text-sm font-medium transition-all duration-200',
+                  isActive
+                    ? 'bg-white text-neutral-950 shadow-sm'
+                    : 'text-neutral-300 hover:bg-white/10 hover:text-white',
+                )
+              }
             >
-              {context.profile.full_name.charAt(0).toUpperCase()}
-            </span>
-            <span className="truncate text-caption text-ink-muted">Akun aktif</span>
+              <Icon
+                className="h-5 w-5 shrink-0"
+                aria-hidden="true"
+              />
+              <span className="flex-1">{item.label}</span>
+            </NavLink>
+          );
+        })}
+      </nav>
+
+      {/* Profil dan informasi akun */}
+      <div className="border-t border-white/10 p-3">
+        <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-neutral-950">
+            {initial}
           </div>
-        </aside>
+
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-sm font-medium text-white">
+              {fullName}
+            </p>
+            <p className="text-xs text-neutral-400">
+              Akun aktif
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={() => void signOut()}
+          className="mt-3 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-neutral-300 transition hover:bg-red-500/10 hover:text-red-400"
+        >
+          <LogOut size={18} aria-hidden="true" />
+          Keluar dari akun
+        </button>
+      </div>
+    </aside>
+  );
+
+  return (
+    <div className="flex min-h-screen bg-bg">
+
+      {/* Sidebar desktop */}
+      {!kasirMode && (
+        <div className="hidden lg:block">
+          {renderSidebar()}
+        </div>
       )}
 
+      {/* Area utama */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-16 items-center justify-between border-b border-border bg-bg px-6">
-          <div className="flex items-center gap-3">
-            {context.memberships.length > 1 || combinedAllowed ? (
-              <label className="flex items-center gap-2 text-caption text-ink-muted">
-                Organisasi
-                <select
-                  className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body text-ink"
-                  value={selectedOrgId ?? '__all__'}
-                  onChange={(e) =>
-                    setSelectedOrgId(e.target.value === '__all__' ? null : e.target.value)
-                  }
-                >
-                  {combinedAllowed ? <option value="__all__">Gabungan</option> : null}
-                  {context.memberships.map((m) => (
-                    <option key={m.organization_id} value={m.organization_id}>
-                      {m.code}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            ) : (
-              <span className="text-body font-medium">
-                {context.memberships[0]?.code ?? 'Tanpa organisasi'}
-              </span>
+
+        {/* Topbar */}
+        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-bg/95 px-4 backdrop-blur sm:px-6">
+
+          <div className="flex min-w-0 items-center gap-3">
+
+            {!kasirMode && (
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen(true)}
+                className="rounded-xl border border-border p-2 text-ink transition hover:bg-surface-2 lg:hidden"
+                aria-label="Buka menu navigasi"
+                aria-expanded={mobileMenuOpen}
+              >
+                <MenuIcon size={20} />
+              </button>
             )}
-            <SessionChip />
+
+            {/* Breadcrumb */}
+            <div className="flex min-w-0 items-center gap-2 text-sm">
+              <span className="hidden text-ink-muted sm:inline">
+                Wahidiyah Store
+              </span>
+
+              <ChevronRight
+                size={15}
+                className="hidden shrink-0 text-ink-muted sm:block"
+              />
+
+              <span className="truncate font-semibold text-ink">
+                {activeItem?.label ?? 'Dashboard'}
+              </span>
+            </div>
           </div>
-          <div className="flex items-center gap-3">
-            <span className="text-body">{context.profile.full_name}</span>
-            <Button variant="ghost" onClick={() => void signOut()}>
+
+          {/* Informasi organisasi dan akun */}
+          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+
+            <div className="hidden sm:block">
+              {context.memberships.length > 1 || combinedAllowed ? (
+                <label className="flex items-center gap-2 text-xs text-ink-muted">
+                  Organisasi
+
+                  <select
+                    className="h-9 max-w-36 rounded-lg border border-border-strong bg-surface px-2 text-sm text-ink"
+                    value={selectedOrgId ?? '__all__'}
+                    onChange={(e) =>
+                      setSelectedOrgId(
+                        e.target.value === '__all__'
+                          ? null
+                          : e.target.value,
+                      )
+                    }
+                  >
+                    {combinedAllowed && (
+                      <option value="__all__">Gabungan</option>
+                    )}
+
+                    {context.memberships.map((m) => (
+                      <option
+                        key={m.organization_id}
+                        value={m.organization_id}
+                      >
+                        {m.code}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span className="text-sm font-medium text-ink">
+                  {context.memberships[0]?.code ?? 'Tanpa organisasi'}
+                </span>
+              )}
+            </div>
+
+            <SessionChip />
+
+            <span className="hidden max-w-36 truncate text-sm font-medium text-ink md:block">
+              {fullName}
+            </span>
+
+            <div className="sm:hidden flex h-9 w-9 items-center justify-center rounded-full bg-neutral-950 text-sm font-semibold text-white">
+              {initial}
+            </div>
+
+            <Button
+              variant="ghost"
+              onClick={() => void signOut()}
+            >
               <LogOut className="h-4 w-4" aria-hidden="true" />
-              Keluar
+              <span className="hidden sm:inline">Keluar</span>
             </Button>
           </div>
         </header>
-        <main className="flex-1 p-8">
-          {/* key = path: konten baru memudar-naik halus saat berpindah halaman (umpan balik navigasi). */}
-          <div key={pathname} className="motion-rise-in">
+
+        {/* Pemilih organisasi pada HP */}
+        {(context.memberships.length > 1 || combinedAllowed) && (
+          <div className="border-b border-border px-4 py-2 sm:hidden">
+            <label className="flex items-center justify-between gap-3 text-xs text-ink-muted">
+              Organisasi
+
+              <select
+                className="h-9 min-w-0 flex-1 rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink"
+                value={selectedOrgId ?? '__all__'}
+                onChange={(e) =>
+                  setSelectedOrgId(
+                    e.target.value === '__all__'
+                      ? null
+                      : e.target.value,
+                  )
+                }
+              >
+                {combinedAllowed && (
+                  <option value="__all__">Gabungan</option>
+                )}
+
+                {context.memberships.map((m) => (
+                  <option
+                    key={m.organization_id}
+                    value={m.organization_id}
+                  >
+                    {m.code}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+
+        {/* Isi halaman */}
+        <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+          <div
+            key={pathname}
+            className="motion-rise-in"
+          >
             <Outlet />
           </div>
         </main>
       </div>
+
+      {/* Sidebar mobile */}
+      {!kasirMode && mobileMenuOpen && (
+        <div className="fixed inset-0 z-50 flex lg:hidden">
+          <button
+            type="button"
+            aria-label="Tutup menu navigasi"
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+
+          <div className="relative z-10 h-full animate-in slide-in-from-left duration-200">
+            {renderSidebar(true)}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

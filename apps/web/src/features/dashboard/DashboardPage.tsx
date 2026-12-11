@@ -102,33 +102,54 @@ export function DashboardPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-surface p-6">
-        <div>
-          <p className="mb-1 text-caption uppercase tracking-wide text-ink-muted">Ringkasan toko</p>
-          <h1 className="text-h1">Dashboard</h1>
-          <p className="text-ink-muted">
-            Selamat datang, {context?.profile.full_name}.{' '}
-            {org ? `Organisasi: ${org.code}.` : 'Mode Gabungan.'}
-          </p>
+      <section
+        aria-label="Sambutan dashboard"
+        className="motion-rise-in relative isolate overflow-hidden rounded-3xl bg-neutral-950 px-6 py-7 text-white shadow-lg sm:px-8 sm:py-9"
+      >
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 opacity-30"
+          style={{
+            backgroundImage:
+              'linear-gradient(135deg, transparent 48%, rgba(255,255,255,.12) 49%, transparent 50%), radial-gradient(circle at 82% 18%, rgba(255,255,255,.22), transparent 28%)',
+            backgroundSize: '34px 34px, auto',
+          }}
+        />
+
+        <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
+          <div className="max-w-2xl">
+            <p className="mb-3 text-xs uppercase tracking-[.18em] text-neutral-200">
+              Sistem kasir digital
+            </p>
+
+            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+              Selamat datang, {context?.profile.full_name || 'Admin'}.
+            </h1>
+
+            <p className="mt-3 text-sm leading-6 text-neutral-300">
+              Pantau aktivitas toko, penjualan, dan persediaan dalam satu tampilan.
+            </p>
+          </div>
+
+          <label className="flex flex-col gap-2 text-sm text-neutral-200 sm:flex-row sm:items-center">
+            Periode
+            <select
+              className="h-10 rounded-lg border border-white/20 bg-neutral-900 px-3 text-white"
+              value={range}
+              onChange={(e) => setRange(e.target.value as RangeKind)}
+            >
+              {(Object.keys(RANGE_LABELS) as RangeKind[]).map((k) => (
+                <option key={k} value={k}>
+                  {RANGE_LABELS[k]}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
-        <label className="flex items-center gap-2 text-body">
-          Periode
-          <select
-            className="h-10 rounded-sm border border-border-strong bg-surface px-3"
-            value={range}
-            onChange={(e) => setRange(e.target.value as RangeKind)}
-          >
-            {(Object.keys(RANGE_LABELS) as RangeKind[]).map((k) => (
-              <option key={k} value={k}>
-                {RANGE_LABELS[k]}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
+      </section>
 
       {state.phase === 'loading' ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-28" />
           ))}
@@ -145,7 +166,7 @@ export function DashboardPage() {
         </div>
       ) : (
         <>
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
             <MetricCard
               tone="dark"
               label="Penjualan"
