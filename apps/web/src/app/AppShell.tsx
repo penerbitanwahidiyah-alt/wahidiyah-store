@@ -14,6 +14,7 @@ import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
 import { SessionChip } from './SessionChip';
 import storeLogo from '../assets/logo-wahidiyah-store.png';
+import { ToastContainer } from '../components/ui/ToastContainer';
 
 /**
  * Kerangka aplikasi:
@@ -321,6 +322,9 @@ export function AppShell() {
           </div>
         </div>
       )}
+
+<ToastContainer />
+
     </div>
   );
 }

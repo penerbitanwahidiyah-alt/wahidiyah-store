@@ -11,7 +11,7 @@ import { dashboardSummary } from '../../services/finance';
 import type { DashboardData } from '../../services/finance';
 import { RANGE_LABELS, rangeFor } from './range';
 import type { RangeKind } from './range';
-
+import { showToast } from '../../lib/toast';
 type State =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
