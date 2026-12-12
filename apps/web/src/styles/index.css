@@ -151,3 +151,96 @@
   background-color: #171717;
   color: #ffffff;
 }
+
+/* --- Ponsel --- */
+
+/* Target sentuh minimal 44 px di perangkat sentuh. */
+@media (pointer: coarse) {
+  button,
+  select,
+  input:not([type='checkbox'], [type='radio']) {
+    min-height: 44px;
+  }
+  button {
+    min-width: 44px;
+  }
+  input[type='checkbox'],
+  input[type='radio'] {
+    width: 20px;
+    height: 20px;
+  }
+}
+
+/* Teks isian 16 px agar iOS tidak memperbesar halaman saat fokus. */
+@media (max-width: 1023px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+@media screen and (max-width: 639px) {
+  /* Skala ponsel: semua ukuran berbasis rem (teks, jarak, tombol, ikon) mengecil ~12%. */
+  html {
+    font-size: 14px;
+  }
+
+  /* Tab satu baris yang bisa digeser. */
+  .tabs-scroll {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .tabs-scroll > * {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  /* Tabel menjadi daftar kartu. */
+  .table-cards,
+  .table-cards tbody,
+  .table-cards tfoot,
+  .table-cards tr {
+    display: block;
+  }
+  /* Disembunyikan secara visual saja, tetap terbaca pembaca layar. */
+  .table-cards thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .table-cards tbody tr,
+  .table-cards tfoot tr {
+    padding: 0.5rem 0;
+    border-top: 1px solid var(--border);
+  }
+  .table-cards tbody tr:first-child {
+    border-top: 0;
+  }
+  .table-cards :is(tbody, tfoot) :is(td, th) {
+    display: flow-root;
+    width: auto;
+    height: auto;
+    border: 0;
+    padding: 0.25rem 1rem;
+    background: transparent;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  .table-cards :is(td, th)[data-label]:not([data-label=''])::before {
+    content: attr(data-label);
+    float: left;
+    margin-right: 0.75rem;
+    color: var(--text-muted);
+    font-size: 0.75rem;
+    line-height: 1.25rem;
+    font-weight: 500;
+    text-align: left;
+  }
+  .table-cards td > .flex {
+    justify-content: flex-end;
+  }
+}

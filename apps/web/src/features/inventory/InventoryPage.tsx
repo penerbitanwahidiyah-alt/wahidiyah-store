@@ -11,6 +11,7 @@ import { listCategories } from '../../services/products';
 import type { CategoryRow } from '../../services/products';
 import { AdjustDialog } from './AdjustDialog';
 import { STATUS_LABELS } from './logic';
+import { showToast } from '../../lib/toast';
 
 type Filter = 'all' | 'low' | 'out' | 'deficit';
 const FILTERS: Array<{ id: Filter; label: string }> = [
@@ -36,7 +37,6 @@ export function InventoryPage() {
   const [categoryFilter, setCategoryFilter] = useState('');
   const [filter, setFilter] = useState<Filter>('all');
   const [adjusting, setAdjusting] = useState<StockRow | null>(null);
-  const [notice, setNotice] = useState<string>();
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -91,18 +91,12 @@ export function InventoryPage() {
         </Link>
       </div>
 
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
-
       <div className="mb-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-caption">
           Cari
           <input
             type="search"
-            className="h-10 w-56 rounded-sm border border-border-strong bg-surface px-3 text-body"
+            className="h-10 w-56 max-sm:w-full rounded-sm border border-border-strong bg-surface px-3 text-body"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Nama produk"
@@ -236,7 +230,7 @@ export function InventoryPage() {
           product={adjusting}
           onClose={() => setAdjusting(null)}
           onDone={(after) => {
-            setNotice(`Stok ${adjusting.name} diperbarui menjadi ${after}.`);
+            showToast('success', `Stok ${adjusting.name} diperbarui menjadi ${after}.`);
             setAdjusting(null);
             void load();
           }}

@@ -11,6 +11,7 @@ import {
 } from '../../services/products';
 import type { CategoryRow } from '../../services/products';
 import { useCatalogAccess } from './useOrgGuard';
+import { showToast } from '../../lib/toast';
 
 type State =
   | { phase: 'loading' }
@@ -24,7 +25,6 @@ export function CategoriesPage() {
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'rename'; category: CategoryRow } | null
   >(null);
-  const [notice, setNotice] = useState<string>();
   const [rowError, setRowError] = useState<string>();
 
   const load = useCallback(async () => {
@@ -57,7 +57,7 @@ export function CategoriesPage() {
     setRowError(undefined);
     const res = await updateCategory(c.id, { is_active: !c.is_active });
     if (res.ok) {
-      setNotice(c.is_active ? 'Kategori dinonaktifkan.' : 'Kategori diaktifkan.');
+      showToast('success', c.is_active ? 'Kategori dinonaktifkan.' : 'Kategori diaktifkan.');
       void load();
     } else setRowError(res.message);
   }
@@ -70,7 +70,7 @@ export function CategoriesPage() {
         </Link>{' '}
         / Kategori
       </nav>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1">
           Kategori {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
         </h1>
@@ -82,11 +82,6 @@ export function CategoriesPage() {
         ) : null}
       </div>
 
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
       {rowError ? (
         <p role="alert" className="mb-4 text-danger">
           {rowError}
@@ -168,7 +163,10 @@ export function CategoriesPage() {
               : updateCategory(dialog.category.id, { name })
           }
           onDone={() => {
-            setNotice(dialog.mode === 'create' ? 'Kategori dibuat.' : 'Nama kategori diperbarui.');
+            showToast(
+              'success',
+              dialog.mode === 'create' ? 'Kategori dibuat.' : 'Nama kategori diperbarui.',
+            );
             setDialog(null);
             void load();
           }}

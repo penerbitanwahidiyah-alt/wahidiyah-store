@@ -93,7 +93,7 @@ export function ProductsPage() {
           Cari
           <input
             type="search"
-            className="h-10 w-56 rounded-sm border border-border-strong bg-surface px-3 text-body"
+            className="h-10 w-56 max-sm:w-full rounded-sm border border-border-strong bg-surface px-3 text-body"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Nama produk"

@@ -7,6 +7,7 @@ import { Badge, Button, Card, Skeleton } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
+import { useIsMobile } from '../../lib/useIsMobile';
 import { currentSessionStatus } from '../../services/finance';
 import { createSale, listAllSaleProducts, listSaleProducts } from '../../services/pos';
 import type { SaleProduct, SaleResult } from '../../services/pos';
@@ -80,6 +81,8 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   const [saved, setSaved] = useState<SaleResult[]>([]);
   const keysRef = useRef<Record<string, KeyState>>({});
   const searchRef = useRef<HTMLInputElement>(null);
+  const cartRef = useRef<HTMLElement>(null);
+  const mobile = useIsMobile();
 
   const reload = useCallback(async () => {
     if (sellable.length === 0) return setLoad({ phase: 'ready', products: [] });
@@ -335,7 +338,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   const title = combined ? 'Gabungan' : sellable[0]!.code;
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-h1">
           Kasir <span className="text-ink-muted">· {title}</span>
         </h1>
@@ -375,25 +378,26 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
       <div
         className={cn(
-          'grid gap-4 lg:grid-cols-[2fr_1fr]',
+          'grid grid-cols-1 items-start gap-4 lg:grid-cols-[2fr_1fr]',
+          mobile && cart.length > 0 && 'pb-24',
           allLocked && 'pointer-events-none opacity-50',
         )}
       >
         <section aria-label="Produk">
           <div className="mb-3 flex flex-wrap items-center gap-2">
-            <label className="relative">
+            <label className="relative max-sm:w-full">
               <span className="sr-only">Cari produk</span>
               <Search className="absolute left-3 top-3 h-4 w-4 text-ink-muted" aria-hidden="true" />
               <input
                 ref={searchRef}
                 type="search"
                 placeholder="Cari produk ( / )"
-                className="h-12 w-64 rounded-md border border-border-strong bg-surface pl-9 pr-3 text-body-lg"
+                className="h-12 w-full sm:w-64 rounded-md border border-border-strong bg-surface pl-9 pr-3 text-body-lg"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
-            <div role="group" aria-label="Kategori" className="flex flex-wrap gap-1">
+            <div role="group" aria-label="Kategori" className="tabs-scroll flex flex-wrap gap-1 max-sm:w-full">
               {['', ...categoryChips].map((name) => (
                 <button
                   key={name}
@@ -414,7 +418,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           </div>
 
           {load.phase === 'loading' ? (
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-4">
               {Array.from({ length: 8 }, (_, i) => (
                 <Skeleton key={i} className="h-32" />
               ))}
@@ -436,7 +440,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
                 : 'Tidak ada produk yang cocok.'}
             </p>
           ) : (
-            <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-4">
               {visible.map((p) => {
                 const id = p.organization_id!;
                 const out = p.stock_qty <= 0;
@@ -450,7 +454,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
                       disabled={disabled}
                       onClick={() => add(p)}
                       aria-label={`Tambah ${p.name}`}
-                      className="flex min-h-32 w-full flex-col items-start gap-1 rounded-lg border border-border bg-surface p-3 text-left shadow-sm transition-[background-color,transform,opacity] duration-fast ease-soft hover:bg-surface-2 enabled:active:scale-[0.97] motion-reduce:enabled:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
+                      className="flex min-h-28 w-full flex-col items-start gap-1 rounded-lg border border-border bg-surface p-3 text-left shadow-sm transition-[background-color,transform,opacity] duration-fast ease-soft hover:bg-surface-2 enabled:active:scale-[0.97] motion-reduce:enabled:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       {combined ? (
                         <Badge tone="neutral">{orgById.get(id)?.code ?? ''}</Badge>
@@ -484,7 +488,11 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           )}
         </section>
 
-        <aside aria-label="Keranjang" className="rounded-lg border border-border bg-surface p-4">
+        <aside
+          ref={cartRef}
+          aria-label="Keranjang"
+          className="scroll-mt-24 rounded-lg border border-border bg-surface p-4"
+        >
           <h2 className="mb-3 text-h3">Keranjang</h2>
           {cart.length === 0 ? (
             <p className="text-ink-muted">Ketuk produk untuk menambah.</p>
@@ -587,6 +595,19 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           ) : null}
         </aside>
       </div>
+
+      {mobile && cart.length > 0 ? (
+        <div className="fixed inset-x-0 bottom-0 z-20 border-t border-border bg-surface p-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] shadow-lg">
+          <Button
+            size="lg"
+            className="w-full justify-between"
+            onClick={() => cartRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+          >
+            <span>Lihat keranjang ({cart.reduce((n, l) => n + l.qty, 0)})</span>
+            <span className="tabular">{formatIDR(total)}</span>
+          </Button>
+        </div>
+      ) : null}
 
       {paying ? (
         <PaymentDialog

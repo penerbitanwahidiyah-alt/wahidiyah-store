@@ -1,14 +1,6 @@
 import { useEffect, useState } from 'react';
-import {
-  CheckCircle2,
-  XCircle,
-  Info,
-  X,
-} from 'lucide-react';
-import {
-  subscribeToasts,
-  type ToastItem,
-} from '../../lib/toast';
+import { CheckCircle2, XCircle, Info, X } from 'lucide-react';
+import { subscribeToasts, type ToastItem } from '../../lib/toast';
 
 const toastStyles = {
   success: {
@@ -36,7 +28,7 @@ export function ToastContainer() {
     <div
       aria-live="polite"
       aria-atomic="false"
-      className="pointer-events-none fixed right-4 top-4 z-[100] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-3"
+      className="pointer-events-none fixed right-4 top-[calc(1rem+env(safe-area-inset-top))] z-[100] flex w-[calc(100%-2rem)] max-w-sm flex-col gap-3"
     >
       {toasts.map((toast) => {
         const style = toastStyles[toast.type];
@@ -50,17 +42,11 @@ export function ToastContainer() {
           >
             <Icon className="mt-0.5 h-5 w-5 shrink-0" />
 
-            <p className="flex-1 text-sm font-medium">
-              {toast.message}
-            </p>
+            <p className="flex-1 text-sm font-medium">{toast.message}</p>
 
             <button
               type="button"
-              onClick={() =>
-                setToasts((current) =>
-                  current.filter((item) => item.id !== toast.id),
-                )
-              }
+              onClick={() => setToasts((current) => current.filter((item) => item.id !== toast.id))}
               className="rounded-md p-1 opacity-60 transition hover:bg-black/5 hover:opacity-100"
               aria-label="Tutup notifikasi"
             >

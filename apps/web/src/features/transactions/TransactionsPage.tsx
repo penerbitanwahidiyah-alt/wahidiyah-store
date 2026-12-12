@@ -74,7 +74,7 @@ export function TransactionsPage() {
           Cari nomor
           <input
             type="search"
-            className="h-10 w-44 rounded-sm border border-border-strong bg-surface px-3 text-body"
+            className="h-10 w-44 max-sm:w-full rounded-sm border border-border-strong bg-surface px-3 text-body"
             value={query}
             onChange={(e) => reset(() => setQuery(e.target.value))()}
             placeholder="BTWP-00012"

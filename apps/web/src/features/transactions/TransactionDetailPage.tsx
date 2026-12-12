@@ -10,6 +10,7 @@ import { priceToMinor } from '../../lib/price';
 import { getTransaction, voidSale } from '../../services/pos';
 import type { TransactionItemRow, TransactionRow } from '../../services/pos';
 import { Receipt } from '../pos/Receipt';
+import { showToast } from '../../lib/toast';
 
 type State =
   | { phase: 'loading' }
@@ -25,7 +26,6 @@ export function TransactionDetailPage() {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [showReceipt, setShowReceipt] = useState(false);
   const [voiding, setVoiding] = useState(false);
-  const [notice, setNotice] = useState<string>();
 
   const load = useCallback(async () => {
     if (!id) return;
@@ -80,11 +80,6 @@ export function TransactionDetailPage() {
           </Badge>
         ) : null}
       </div>
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
 
       <Card className="mb-4">
         <p className="text-body">
@@ -177,7 +172,7 @@ export function TransactionDetailPage() {
           onClose={() => setVoiding(false)}
           onDone={() => {
             setVoiding(false);
-            setNotice('Transaksi dibatalkan. Stok dikembalikan dan kas dibalik.');
+            showToast('success', 'Transaksi dibatalkan. Stok dikembalikan dan kas dibalik.');
             void load();
           }}
         />

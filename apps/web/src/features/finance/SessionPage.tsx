@@ -28,6 +28,7 @@ import {
 import type { CashFlow, CashSessionRow } from '../../services/finance';
 import { differenceLabel } from './difference';
 import { FinanceTabs, NeedOrganization } from './FinanceTabs';
+import { showToast } from '../../lib/toast';
 
 type State =
   | { phase: 'loading' }
@@ -46,7 +47,6 @@ export function SessionPage() {
   const [note, setNote] = useState('');
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
 
   const load = useCallback(async () => {
@@ -82,7 +82,7 @@ export function SessionPage() {
     const res = await fn();
     setBusy(false);
     if (res.ok) {
-      setNotice(okMessage);
+      showToast('success', okMessage);
       void load();
       return true;
     }
@@ -96,11 +96,6 @@ export function SessionPage() {
         Keuangan {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
       </h1>
       <FinanceTabs />
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
       {error ? (
         <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-2 text-danger">
           {error}

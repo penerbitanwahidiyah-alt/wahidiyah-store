@@ -8,6 +8,7 @@ import type { FundBalance } from '../../services/finance';
 import { FinanceTabs, NeedOrganization } from './FinanceTabs';
 import { FUND_TYPE_LABELS, fundBalanceMinor } from './logic';
 import { useFinanceAccess } from './useFinanceAccess';
+import { showToast } from '../../lib/toast';
 
 type State =
   | { phase: 'loading' }
@@ -24,7 +25,6 @@ export function FinanceOverviewPage() {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -51,7 +51,7 @@ export function FinanceOverviewPage() {
     const res = await openCashSession(orgId);
     setOpening(false);
     if (res.ok) {
-      setNotice('Kas dibuka.');
+      showToast('success', 'Kas dibuka.');
       void load();
     } else setError(res.message);
   }
@@ -66,14 +66,8 @@ export function FinanceOverviewPage() {
       </h1>
       <FinanceTabs />
 
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
-
       {state.phase === 'loading' ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
           <Skeleton className="h-28" />
           <Skeleton className="h-28" />
           <Skeleton className="h-28" />
@@ -134,7 +128,7 @@ export function FinanceOverviewPage() {
             section.funds.length === 0 ? null : (
               <section key={section.title} className="mb-6">
                 <h2 className="mb-3 text-h3">{section.title}</h2>
-                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3">
                   {section.funds.map((f) => (
                     <Card key={f.fund_source_id}>
                       <p className="text-caption text-ink-muted">

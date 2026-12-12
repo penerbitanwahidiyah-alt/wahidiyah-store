@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Button, Card, Input } from '../../components/ui';
 import { loadAppSettings, setAppSetting } from '../../services/admin';
+import { showToast } from '../../lib/toast';
 
 const KEY = 'low_stock_threshold_default';
 
@@ -10,7 +11,6 @@ export function GeneralSettings() {
   const [value, setValue] = useState('');
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string>();
-  const [notice, setNotice] = useState<string>();
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -28,7 +28,6 @@ export function GeneralSettings() {
   async function submit(e: FormEvent) {
     e.preventDefault();
     if (busy) return;
-    setNotice(undefined);
     if (!/^\d+$/.test(value) || Number(value) > 1_000_000) {
       return setError('Masukkan bilangan bulat 0 sampai 1.000.000.');
     }
@@ -36,7 +35,7 @@ export function GeneralSettings() {
     setBusy(true);
     const res = await setAppSetting(KEY, Number(value));
     setBusy(false);
-    if (res.ok) setNotice('Pengaturan disimpan.');
+    if (res.ok) showToast('success', 'Pengaturan disimpan.');
     else setError(res.message);
   }
 
@@ -53,11 +52,6 @@ export function GeneralSettings() {
           onChange={(e) => setValue(e.target.value)}
           error={error}
         />
-        {notice ? (
-          <p role="status" className="text-caption text-success">
-            {notice}
-          </p>
-        ) : null}
         <div>
           <Button type="submit" loading={busy} disabled={!loaded}>
             Simpan

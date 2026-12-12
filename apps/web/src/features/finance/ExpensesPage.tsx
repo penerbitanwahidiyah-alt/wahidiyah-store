@@ -22,6 +22,7 @@ import { FinanceTabs, NeedOrganization } from './FinanceTabs';
 import { LEDGER_KIND_LABELS } from './logic';
 import { ReverseDialog } from './ReverseDialog';
 import { useFinanceAccess } from './useFinanceAccess';
+import { showToast } from '../../lib/toast';
 
 type State =
   | { phase: 'loading' }
@@ -44,7 +45,6 @@ export function ExpensesPage() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [reversing, setReversing] = useState<LedgerRow | null>(null);
-  const [notice, setNotice] = useState<string>();
   const [receiptError, setReceiptError] = useState<string>();
 
   useEffect(() => {
@@ -120,11 +120,6 @@ export function ExpensesPage() {
       </div>
       <FinanceTabs />
 
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
       {receiptError ? (
         <p role="alert" className="mb-4 text-danger">
           {receiptError}
@@ -272,7 +267,8 @@ export function ExpensesPage() {
           onClose={() => setReversing(null)}
           onDone={() => {
             setReversing(null);
-            setNotice(
+            showToast(
+              'success',
               'Pengeluaran dibalik. Saldo sumber dana dipulihkan dan catatan asli tetap tersimpan.',
             );
             void load();

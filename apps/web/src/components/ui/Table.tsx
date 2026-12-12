@@ -1,7 +1,11 @@
+import { useLayoutEffect, useRef } from 'react';
 import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
-/** Tabel dengan kontainer gulir horizontal agar halaman tidak melebar (UI/UX 5.6). */
+/**
+ * Di layar sempit setiap baris tampil sebagai kartu; label tiap sel diambil dari judul kolom.
+ * Di layar lebar tabel biasa dengan gulir horizontal agar halaman tidak melebar (UI/UX 5.6).
+ */
 export function Table({
   className,
   bare = false,
@@ -9,6 +13,25 @@ export function Table({
 }: HTMLAttributes<HTMLTableElement> & {
   /** Tanpa bingkai sendiri, untuk dibungkus Card. */ bare?: boolean;
 }) {
+  const ref = useRef<HTMLTableElement>(null);
+
+  // Tanpa dependensi: baris yang datang belakangan (data dimuat, filter) ikut diberi label.
+  useLayoutEffect(() => {
+    const table = ref.current;
+    if (!table) return;
+    const heads = Array.from(table.querySelectorAll('thead tr:last-child th'), (th) =>
+      (th.textContent ?? '').trim(),
+    );
+    for (const row of table.querySelectorAll<HTMLTableRowElement>('tbody tr, tfoot tr')) {
+      let column = 0;
+      for (const cell of row.cells) {
+        // Sel yang melebar (colSpan) tidak punya satu judul kolom.
+        cell.dataset.label = cell.colSpan > 1 ? '' : (heads[column] ?? '');
+        column += cell.colSpan;
+      }
+    }
+  });
+
   return (
     <div
       className={cn(
@@ -17,8 +40,9 @@ export function Table({
       )}
     >
       <table
+        ref={ref}
         className={cn(
-          'w-full border-collapse text-left text-body',
+          'table-cards w-full border-collapse text-left text-body',
           '[&_tbody_tr]:transition-colors [&_tbody_tr]:duration-fast [&_tbody_tr]:ease-soft [&_tbody_tr:hover]:bg-surface-2/50',
           className,
         )}

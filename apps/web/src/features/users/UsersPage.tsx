@@ -14,9 +14,12 @@ import {
   togglePermission,
 } from './access';
 import type { LevelChoice, OrgEdit } from './access';
+import { showToast } from '../../lib/toast';
 
 type Loaded =
-  { state: 'loading' } | { state: 'error'; message: string } | ({ state: 'ready' } & UsersData);
+  | { state: 'loading' }
+  | { state: 'error'; message: string }
+  | ({ state: 'ready' } & UsersData);
 
 /** W-17. Hanya Super Admin (diperiksa oleh rute dan, yang utama, oleh RLS/RPC/Edge Function). */
 export function UsersPage() {
@@ -25,7 +28,6 @@ export function UsersPage() {
   const [editing, setEditing] = useState<AdminRow | null>(null);
   const [resetting, setResetting] = useState<AdminRow | null>(null);
   const [toggling, setToggling] = useState<AdminRow | null>(null);
-  const [notice, setNotice] = useState<string>();
   const [error, setError] = useState<string>();
   const [combinedBusy, setCombinedBusy] = useState<string | null>(null);
 
@@ -36,7 +38,8 @@ export function UsersPage() {
     const res = await setCombinedAccess(admin.id, !admin.can_view_combined);
     setCombinedBusy(null);
     if (res.ok) {
-      setNotice(
+      showToast(
+        'success',
         admin.can_view_combined
           ? `Akses mode Gabungan ${admin.full_name} dicabut.`
           : `Akses mode Gabungan ${admin.full_name} diizinkan.`,
@@ -62,7 +65,7 @@ export function UsersPage() {
 
   return (
     <div>
-      <div className="mb-6 flex items-center justify-between">
+      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1">Pengguna</h1>
         <Button onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />
@@ -70,11 +73,6 @@ export function UsersPage() {
         </Button>
       </div>
 
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
       {error ? (
         <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-2 text-danger">
           {error}
@@ -182,7 +180,7 @@ export function UsersPage() {
           onClose={() => setCreating(false)}
           onDone={(msg) => {
             setCreating(false);
-            setNotice(msg);
+            showToast('success', msg);
             void reload();
           }}
         />
@@ -194,7 +192,7 @@ export function UsersPage() {
           onClose={() => setEditing(null)}
           onDone={() => {
             setEditing(null);
-            setNotice('Akses diperbarui.');
+            showToast('success', 'Akses diperbarui.');
             void reload();
           }}
         />
@@ -205,7 +203,10 @@ export function UsersPage() {
           onClose={() => setResetting(null)}
           onDone={() => {
             setResetting(null);
-            setNotice('Kata sandi diatur ulang. Pengguna wajib menggantinya saat masuk.');
+            showToast(
+              'success',
+              'Kata sandi diatur ulang. Pengguna wajib menggantinya saat masuk.',
+            );
           }}
         />
       ) : null}
@@ -215,7 +216,7 @@ export function UsersPage() {
           onClose={() => setToggling(null)}
           onDone={(msg) => {
             setToggling(null);
-            setNotice(msg);
+            showToast('success', msg);
             void reload();
           }}
         />

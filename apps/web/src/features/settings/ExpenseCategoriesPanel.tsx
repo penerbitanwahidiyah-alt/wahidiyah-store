@@ -8,6 +8,7 @@ import {
   updateExpenseCategory,
 } from '../../services/finance';
 import type { ExpenseCategory } from '../../services/finance';
+import { showToast } from '../../lib/toast';
 
 type State =
   | { phase: 'loading' }
@@ -20,7 +21,6 @@ export function ExpenseCategoriesPanel() {
   const [dialog, setDialog] = useState<
     { mode: 'create' } | { mode: 'rename'; category: ExpenseCategory } | null
   >(null);
-  const [notice, setNotice] = useState<string>();
   const [rowError, setRowError] = useState<string>();
 
   const load = useCallback(async () => {
@@ -40,25 +40,20 @@ export function ExpenseCategoriesPanel() {
     setRowError(undefined);
     const res = await updateExpenseCategory(c.id, { is_active: !c.is_active });
     if (res.ok) {
-      setNotice(c.is_active ? 'Kategori dinonaktifkan.' : 'Kategori diaktifkan.');
+      showToast('success', c.is_active ? 'Kategori dinonaktifkan.' : 'Kategori diaktifkan.');
       void load();
     } else setRowError(res.message);
   }
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-h3">Kategori pengeluaran</h2>
         <Button onClick={() => setDialog({ mode: 'create' })}>
           <Plus className="h-4 w-4" aria-hidden="true" />
           Kategori baru
         </Button>
       </div>
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
       {rowError ? (
         <p role="alert" className="mb-4 text-danger">
           {rowError}
@@ -141,7 +136,10 @@ export function ExpenseCategoriesPanel() {
               : updateExpenseCategory(dialog.category.id, { name })
           }
           onDone={() => {
-            setNotice(dialog.mode === 'create' ? 'Kategori dibuat.' : 'Nama kategori diperbarui.');
+            showToast(
+              'success',
+              dialog.mode === 'create' ? 'Kategori dibuat.' : 'Nama kategori diperbarui.',
+            );
             setDialog(null);
             void load();
           }}

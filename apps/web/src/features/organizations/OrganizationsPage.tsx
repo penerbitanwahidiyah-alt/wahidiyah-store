@@ -4,15 +4,17 @@ import { Badge, Button, Dialog, Input, Skeleton, Table, Td, Th } from '../../com
 import { renameOrganization } from '../../services/admin';
 import { loadUsers } from '../../services/users';
 import type { OrgRow, UsersData } from '../../services/users';
+import { showToast } from '../../lib/toast';
 
 type State =
-  { phase: 'loading' } | { phase: 'error'; message: string } | ({ phase: 'ready' } & UsersData);
+  | { phase: 'loading' }
+  | { phase: 'error'; message: string }
+  | ({ phase: 'ready' } & UsersData);
 
 /** W-18. Pembuatan organisasi baru di luar BTWP dan BUWP bukan bagian MVP (ORG-1). */
 export function OrganizationsPage() {
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [renaming, setRenaming] = useState<OrgRow | null>(null);
-  const [notice, setNotice] = useState<string>();
 
   const reload = useCallback(async () => {
     const res = await loadUsers();
@@ -30,11 +32,6 @@ export function OrganizationsPage() {
   return (
     <div>
       <h1 className="mb-6 text-h1">Organisasi</h1>
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
 
       {state.phase === 'loading' ? (
         <Skeleton className="h-24" />
@@ -101,7 +98,7 @@ export function OrganizationsPage() {
           onClose={() => setRenaming(null)}
           onDone={() => {
             setRenaming(null);
-            setNotice('Nama organisasi diperbarui dan tercatat di audit log.');
+            showToast('success', 'Nama organisasi diperbarui dan tercatat di audit log.');
             void reload();
           }}
         />

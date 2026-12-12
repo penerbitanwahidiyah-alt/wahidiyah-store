@@ -27,6 +27,7 @@ import { FinanceTabs, NeedOrganization } from './FinanceTabs';
 import { FUND_TYPE_LABELS, INCOME_FUND_TYPES, LEDGER_KIND_LABELS, fundScopeLabel } from './logic';
 import { ReverseDialog } from './ReverseDialog';
 import { useFinanceAccess } from './useFinanceAccess';
+import { showToast } from '../../lib/toast';
 
 type State =
   | { phase: 'loading' }
@@ -46,7 +47,6 @@ export function IncomePage() {
   const [page, setPage] = useState(0);
   const [creating, setCreating] = useState(false);
   const [reversing, setReversing] = useState<LedgerRow | null>(null);
-  const [notice, setNotice] = useState<string>();
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -97,11 +97,6 @@ export function IncomePage() {
       </div>
       <FinanceTabs />
 
-      {notice ? (
-        <p role="status" className="mb-4 rounded-md bg-success-soft px-4 py-2 text-success">
-          {notice}
-        </p>
-      ) : null}
       <p className="mb-4 text-caption text-ink-muted">
         Daftar ini memuat modal awal, dana tambahan, dan pemasukan lain. Pendapatan penjualan
         (otomatis dari kasir) tidak diinput di sini.
@@ -194,7 +189,7 @@ export function IncomePage() {
           onClose={() => setCreating(false)}
           onDone={() => {
             setCreating(false);
-            setNotice('Pemasukan dicatat.');
+            showToast('success', 'Pemasukan dicatat.');
             void load();
           }}
         />
@@ -206,7 +201,7 @@ export function IncomePage() {
           onClose={() => setReversing(null)}
           onDone={() => {
             setReversing(null);
-            setNotice('Pemasukan dibalik. Catatan asli tetap tersimpan.');
+            showToast('success', 'Pemasukan dibalik. Catatan asli tetap tersimpan.');
             void load();
           }}
         />

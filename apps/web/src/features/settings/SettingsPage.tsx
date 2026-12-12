@@ -44,7 +44,7 @@ export function SettingsPage() {
       <div
         role="tablist"
         aria-label="Pengaturan sistem"
-        className="mb-6 flex flex-wrap gap-1 border-b border-border"
+        className="tabs-scroll mb-6 flex flex-wrap gap-1 border-b border-border"
       >
         {TABS.map((t, i) => (
           <button

@@ -12,7 +12,7 @@ const TABS = [
 
 export function FinanceTabs() {
   return (
-    <nav aria-label="Bagian keuangan" className="mb-6 flex flex-wrap gap-1 border-b border-border">
+    <nav aria-label="Bagian keuangan" className="tabs-scroll mb-6 flex flex-wrap gap-1 border-b border-border">
       {TABS.map((t) => (
         <NavLink
           key={t.to}

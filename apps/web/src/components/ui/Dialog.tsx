@@ -44,7 +44,10 @@ export function Dialog({ open, title, onClose, children, dismissible = true, wid
       className={cn(
         'rounded-xl border border-border bg-surface p-6 shadow-lg backdrop:bg-black/40',
         wide ? 'w-[760px]' : 'w-[480px]',
-        'max-w-[calc(100vw-2rem)]',
+        'max-w-[calc(100vw-2rem)] max-h-[90dvh] overflow-y-auto',
+        // Ponsel: lembar dari bawah, mudah dijangkau ibu jari.
+        'max-sm:mx-0 max-sm:mb-0 max-sm:w-full max-sm:max-w-full max-sm:rounded-b-none max-sm:p-4',
+        'max-sm:pb-[calc(1rem+env(safe-area-inset-bottom))]',
       )}
     >
       <h2 id="dialog-title" className="mb-4 text-h2">

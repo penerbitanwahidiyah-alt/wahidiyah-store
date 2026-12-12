@@ -2,6 +2,7 @@ import { render } from '@testing-library/react';
 import type { MyContext } from '@wahidiyah/shared';
 import { MemoryRouter } from 'react-router-dom';
 import { vi } from 'vitest';
+import { ToastContainer } from '../components/ui/ToastContainer';
 import { AuthContext } from '../app/auth/AuthContext';
 import type { AuthContextValue } from '../app/auth/AuthContext';
 import type { ReactNode } from 'react';
@@ -146,7 +147,10 @@ export function renderWithAuth(ui: ReactNode, value: AuthContextValue, route = '
       initialEntries={[route]}
       future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
     >
-      <AuthContext.Provider value={value}>{ui}</AuthContext.Provider>
+      <AuthContext.Provider value={value}>
+        {ui}
+        <ToastContainer />
+      </AuthContext.Provider>
     </MemoryRouter>,
   );
 }

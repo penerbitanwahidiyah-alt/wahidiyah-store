@@ -176,7 +176,7 @@ export function ReportsPage() {
       <div
         role="tablist"
         aria-label="Jenis laporan"
-        className="mb-4 flex gap-1 border-b border-border"
+        className="tabs-scroll mb-4 flex gap-1 border-b border-border"
       >
         {tabs.map(([id, label]) => (
           <button

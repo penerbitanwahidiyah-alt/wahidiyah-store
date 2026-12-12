@@ -1,14 +1,12 @@
 import { formatIDR } from '@wahidiyah/shared';
 import { Printer, Share2 } from 'lucide-react';
-import { useState } from 'react';
 import { Button } from '../../components/ui';
 import { receiptText, STORE_INFO } from './logic';
 import type { ReceiptData } from './logic';
+import { showToast } from '../../lib/toast';
 
 /** Struk digital (D-008): tampil di layar, dicetak lewat browser, atau disalin/dibagikan sebagai teks. */
 export function Receipt({ data }: { data: ReceiptData }) {
-  const [notice, setNotice] = useState<string>();
-
   async function share() {
     const text = receiptText(data);
     try {
@@ -17,9 +15,9 @@ export function Receipt({ data }: { data: ReceiptData }) {
         return;
       }
       await navigator.clipboard.writeText(text);
-      setNotice('Teks struk disalin.');
+      showToast('success', 'Teks struk disalin.');
     } catch {
-      setNotice('Tidak dapat membagikan struk.');
+      showToast('error', 'Tidak dapat membagikan struk.');
     }
   }
 
@@ -28,13 +26,9 @@ export function Receipt({ data }: { data: ReceiptData }) {
       <div className="print-area mx-auto w-full max-w-xs rounded-md border border-border bg-white p-4 font-mono text-caption text-black">
         <p className="text-center text-body font-bold">{STORE_INFO.name}</p>
 
-        {STORE_INFO.address ? (
-          <p className="text-center">{STORE_INFO.address}</p>
-        ) : null}
+        {STORE_INFO.address ? <p className="text-center">{STORE_INFO.address}</p> : null}
 
-        {STORE_INFO.phone ? (
-          <p className="text-center">Telp: {STORE_INFO.phone}</p>
-        ) : null}
+        {STORE_INFO.phone ? <p className="text-center">Telp: {STORE_INFO.phone}</p> : null}
 
         <p className="text-center">No. {data.receiptNo}</p>
         <p className="text-center">{data.createdAt}</p>
@@ -45,7 +39,8 @@ export function Receipt({ data }: { data: ReceiptData }) {
           {data.items.map((i) => (
             <li key={i.name} className="mb-1">
               <div>
-                {i.name}{i.source ? ` (${i.source})` : ''}
+                {i.name}
+                {i.source ? ` (${i.source})` : ''}
               </div>
               <div className="flex justify-between">
                 <span>
@@ -82,11 +77,6 @@ export function Receipt({ data }: { data: ReceiptData }) {
           Bagikan
         </Button>
       </div>
-      {notice ? (
-        <p role="status" className="mt-2 text-center text-caption text-ink-muted">
-          {notice}
-        </p>
-      ) : null}
     </div>
   );
 }

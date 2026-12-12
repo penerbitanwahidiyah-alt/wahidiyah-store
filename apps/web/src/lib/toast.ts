@@ -1,4 +1,3 @@
-
 export type ToastType = 'success' | 'error' | 'info';
 
 export interface ToastItem {
@@ -15,9 +14,7 @@ function emit() {
   listeners.forEach((listener) => listener([...items]));
 }
 
-export function subscribeToasts(
-  listener: (items: ToastItem[]) => void,
-): () => void {
+export function subscribeToasts(listener: (items: ToastItem[]) => void): () => void {
   listeners.push(listener);
   listener([...items]);
 
@@ -39,5 +36,11 @@ export function showToast(type: ToastType, message: string) {
 
 export function dismissToast(id: number) {
   items = items.filter((item) => item.id !== id);
+  emit();
+}
+
+/** Mengosongkan semua toast (dipakai pengujian agar tidak bocor antar test). */
+export function clearToasts() {
+  items = [];
   emit();
 }

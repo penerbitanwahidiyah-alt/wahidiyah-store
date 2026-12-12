@@ -104,7 +104,7 @@ export function DashboardPage() {
     <div>
       <section
         aria-label="Sambutan dashboard"
-        className="motion-rise-in relative isolate overflow-hidden rounded-3xl bg-neutral-950 px-6 py-7 text-white shadow-lg sm:px-8 sm:py-9"
+        className="motion-rise-in relative isolate overflow-hidden rounded-3xl bg-neutral-950 px-4 py-5 text-white shadow-lg sm:px-8 sm:py-9"
       >
         <div
           aria-hidden="true"
@@ -122,7 +122,7 @@ export function DashboardPage() {
               Sistem kasir digital
             </p>
 
-            <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">
               Selamat datang, {context?.profile.full_name || 'Admin'}.
             </h1>
 
@@ -149,7 +149,7 @@ export function DashboardPage() {
       </section>
 
       {state.phase === 'loading' ? (
-        <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+        <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
           {Array.from({ length: 5 }, (_, i) => (
             <Skeleton key={i} className="h-28" />
           ))}
@@ -166,7 +166,7 @@ export function DashboardPage() {
         </div>
       ) : (
         <>
-          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
             <MetricCard
               tone="dark"
               label="Penjualan"
@@ -198,18 +198,18 @@ export function DashboardPage() {
           {quickMenus.length > 0 ? (
             <section
               aria-label="Akses cepat"
-              className="mt-6 rounded-xl border border-border bg-surface p-6"
+              className="mt-6 rounded-xl border border-border bg-surface p-4 sm:p-6"
             >
               <h2 className="text-h3">Akses cepat</h2>
               <p className="mb-4 text-caption text-ink-muted">Pilih menu untuk mulai bekerja</p>
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
                 {quickMenus.map((m) => {
                   const Icon = m.icon;
                   return (
                     <Link
                       key={m.path}
                       to={m.path}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-bg p-4 transition-colors duration-fast ease-soft hover:border-border-strong hover:bg-surface-2"
+                      className="flex items-center gap-3 rounded-xl border border-border bg-bg p-3 transition sm:p-4-colors duration-fast ease-soft hover:border-border-strong hover:bg-surface-2"
                     >
                       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg">
                         <Icon className="h-5 w-5" aria-hidden="true" />
@@ -266,7 +266,7 @@ export function DashboardPage() {
 
           <section
             aria-label="Transaksi terbaru"
-            className="mt-6 rounded-xl border border-border bg-surface p-6"
+            className="mt-6 rounded-xl border border-border bg-surface p-4 sm:p-6"
           >
             <h2 className="mb-3 text-h3">Transaksi terbaru</h2>
             {d.recent.length === 0 ? (
