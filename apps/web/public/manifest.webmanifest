@@ -1,0 +1,25 @@
+{
+    "id": "/",
+    "name": "Wahidiyah Store",
+    "short_name": "Wahidiyah",
+    "description": "Aplikasi kasir Wahidiyah Store",
+    "lang": "id",
+    "start_url": "/",
+    "scope": "/",
+    "display": "standalone",
+    "orientation": "any",
+    "theme_color": "#171717",
+    "background_color": "#ffffff",
+    "icons": [
+      {
+        "src": "/icon-192.png",
+        "sizes": "192x192",
+        "type": "image/png"
+      },
+      {
+        "src": "/icon-512.png",
+        "sizes": "512x512",
+        "type": "image/png"
+      }
+    ]
+  }
