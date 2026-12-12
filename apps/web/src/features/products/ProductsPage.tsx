@@ -1,8 +1,7 @@
 import { formatIDR } from '@wahidiyah/shared';
 import { CircleCheck, CircleOff, ImageOff, Plus, Tags } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Badge, Button, Skeleton, Table, Td, Th } from '../../components/ui';
+import { Badge, Button, ButtonLink, Skeleton, Table, Td, Th } from '../../components/ui';
 import { priceToMinor } from '../../lib/price';
 import { listCategories, listProducts, signedImageUrls } from '../../services/products';
 import type { CategoryRow, ProductRow } from '../../services/products';
@@ -64,31 +63,25 @@ export function ProductsPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1">
           Produk {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
         </h1>
-        <div className="flex gap-2">
-          <Link
-            to="/produk/kategori"
-            className="inline-flex h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 font-medium hover:bg-surface-2"
-          >
+        <div className="page-actions flex gap-2">
+          <ButtonLink to="/produk/kategori">
             <Tags className="h-4 w-4" aria-hidden="true" />
             Kategori
-          </Link>
+          </ButtonLink>
           {canManage ? (
-            <Link
-              to="/produk/baru"
-              className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-fg hover:bg-primary/90"
-            >
+            <ButtonLink to="/produk/baru" variant="primary">
               <Plus className="h-4 w-4" aria-hidden="true" />
               Produk baru
-            </Link>
+            </ButtonLink>
           ) : null}
         </div>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="filters mb-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-caption">
           Cari
           <input
@@ -206,9 +199,7 @@ export function ProductsPage() {
                   </Td>
                   {canManage ? (
                     <Td>
-                      <Link className="font-medium underline" to={`/produk/${p.id}`}>
-                        Ubah
-                      </Link>
+                      <ButtonLink to={`/produk/${p.id}`}>Ubah</ButtonLink>
                     </Td>
                   ) : null}
                 </tr>

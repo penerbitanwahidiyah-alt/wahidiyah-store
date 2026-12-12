@@ -95,7 +95,7 @@ export function MovementsPage() {
         Pergerakan Stok {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
       </h1>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="filters mb-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-caption">
           Produk
           <select

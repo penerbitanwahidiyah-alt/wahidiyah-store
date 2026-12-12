@@ -65,7 +65,7 @@ export function UsersPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1">Pengguna</h1>
         <Button onClick={() => setCreating(true)}>
           <Plus className="h-4 w-4" aria-hidden="true" />

@@ -25,6 +25,23 @@ const sizes: Record<ButtonSize, string> = {
   lg: 'h-12 px-6 text-body-lg',
 };
 
+/** Kelas tombol bersama: Button dan ButtonLink harus selalu tampil sama. */
+export function buttonClass(
+  variant: ButtonVariant = 'primary',
+  size: ButtonSize = 'md',
+  className?: string,
+): string {
+  return cn(
+    'inline-flex items-center justify-center gap-2 rounded-full font-medium',
+    'transition-[color,background-color,border-color,opacity,transform] duration-fast ease-soft',
+    'enabled:active:scale-[0.98] motion-reduce:enabled:active:scale-100',
+    'disabled:cursor-not-allowed disabled:opacity-40',
+    variants[variant],
+    sizes[size],
+    className,
+  );
+}
+
 export function Button({
   variant = 'primary',
   size = 'md',
@@ -43,15 +60,7 @@ export function Button({
       disabled={isDisabled}
       aria-busy={loading || undefined}
       onClick={isDisabled ? undefined : onClick}
-      className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-full font-medium',
-        'transition-[color,background-color,border-color,opacity,transform] duration-fast ease-soft',
-        'enabled:active:scale-[0.98] motion-reduce:enabled:active:scale-100',
-        'disabled:cursor-not-allowed disabled:opacity-40',
-        variants[variant],
-        sizes[size],
-        className,
-      )}
+      className={buttonClass(variant, size, className)}
       {...rest}
     >
       {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}

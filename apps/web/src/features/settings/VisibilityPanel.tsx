@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button, Card, Skeleton } from '../../components/ui';
+import { Card, Skeleton, Switch } from '../../components/ui';
 import { loadVisibility, setVisibility } from '../../services/admin';
 import type { VisibilityRow } from '../../services/admin';
 
@@ -66,19 +66,19 @@ export function VisibilityPanel() {
       ) : (
         <div className="flex flex-col gap-3">
           {rows.map((r) => (
-            <Card key={r.key} className="flex items-center justify-between gap-4">
-              <div>
+            <Card key={r.key} className="flex items-center justify-between gap-3">
+              <div className="min-w-0 flex-1">
                 <p className="font-medium">{LABELS[r.key]?.label ?? r.key}</p>
                 <p className="text-caption text-ink-muted">{LABELS[r.key]?.hint}</p>
               </div>
-              <Button
-                variant={r.is_public ? 'secondary' : 'primary'}
+              <Switch
+                label={LABELS[r.key]?.label ?? r.key}
+                checked={r.is_public}
+                onText="Tampil"
+                offText="Tersembunyi"
                 loading={busy === r.key}
-                aria-pressed={r.is_public}
-                onClick={() => void toggle(r)}
-              >
-                {r.is_public ? 'Tampil (matikan)' : 'Disembunyikan (tampilkan)'}
-              </Button>
+                onChange={() => void toggle(r)}
+              />
             </Card>
           ))}
         </div>

@@ -47,7 +47,7 @@ export function ExpenseCategoriesPanel() {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="page-head mb-4 flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-h3">Kategori pengeluaran</h2>
         <Button onClick={() => setDialog({ mode: 'create' })}>
           <Plus className="h-4 w-4" aria-hidden="true" />

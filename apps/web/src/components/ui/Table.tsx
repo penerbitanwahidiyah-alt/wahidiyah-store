@@ -22,11 +22,16 @@ export function Table({
     const heads = Array.from(table.querySelectorAll('thead tr:last-child th'), (th) =>
       (th.textContent ?? '').trim(),
     );
+    // Kolom aksi (judul "Aksi" atau kosong): tombol memenuhi lebar kartu, tanpa label.
+    const isAction = (i: number) => heads[i] === '' || heads[i] === 'Aksi';
     for (const row of table.querySelectorAll<HTMLTableRowElement>('tbody tr, tfoot tr')) {
       let column = 0;
       for (const cell of row.cells) {
         // Sel yang melebar (colSpan) tidak punya satu judul kolom.
-        cell.dataset.label = cell.colSpan > 1 ? '' : (heads[column] ?? '');
+        const action = cell.colSpan === 1 && isAction(column) && cell.querySelector('a,button');
+        if (action) cell.dataset.actions = '';
+        else delete cell.dataset.actions;
+        cell.dataset.label = cell.colSpan > 1 || action ? '' : (heads[column] ?? '');
         column += cell.colSpan;
       }
     }

@@ -1,8 +1,7 @@
 import { formatIDR } from '@wahidiyah/shared';
 import { FileText, Plus, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Badge, Button, Card, Skeleton, Table, Td, Th } from '../../components/ui';
+import { Badge, Button, ButtonLink, Card, Skeleton, Table, Td, Th } from '../../components/ui';
 import { formatDateOnly } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import {
@@ -104,18 +103,15 @@ export function ExpensesPage() {
 
   return (
     <div>
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="page-head mb-4 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1">
           Keuangan {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
         </h1>
         {canRecord ? (
-          <Link
-            to="/keuangan/pengeluaran/baru"
-            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 font-medium text-primary-fg hover:bg-primary/90"
-          >
+          <ButtonLink to="/keuangan/pengeluaran/baru" variant="primary">
             <Plus className="h-4 w-4" aria-hidden="true" />
             Pengeluaran baru
-          </Link>
+          </ButtonLink>
         ) : null}
       </div>
       <FinanceTabs />
@@ -126,7 +122,7 @@ export function ExpensesPage() {
         </p>
       ) : null}
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="filters mb-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-caption">
           Kategori
           <select

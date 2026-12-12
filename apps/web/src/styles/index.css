@@ -197,7 +197,7 @@
     white-space: nowrap;
   }
 
-  /* Tabel menjadi daftar kartu. */
+  /* Tabel menjadi daftar kartu: tiap sel satu baris, label di kiri dan nilai di kanan. */
   .table-cards,
   .table-cards tbody,
   .table-cards tfoot,
@@ -221,9 +221,13 @@
     border-top: 0;
   }
   .table-cards :is(tbody, tfoot) :is(td, th) {
-    display: flow-root;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
     width: auto;
     height: auto;
+    min-height: 2rem;
     border: 0;
     padding: 0.25rem 1rem;
     background: transparent;
@@ -232,15 +236,61 @@
   }
   .table-cards :is(td, th)[data-label]:not([data-label=''])::before {
     content: attr(data-label);
-    float: left;
-    margin-right: 0.75rem;
+    flex: none;
     color: var(--text-muted);
     font-size: 0.75rem;
     line-height: 1.25rem;
     font-weight: 500;
     text-align: left;
   }
-  .table-cards td > .flex {
-    justify-content: flex-end;
+  /* Kolom aksi: tombol sama lebar dan memenuhi kartu. */
+  .table-cards td[data-actions] {
+    padding-top: 0.5rem;
+  }
+  .table-cards td[data-actions] > :is(a, button),
+  .table-cards td[data-actions] > .flex {
+    flex: 1 1 0;
+  }
+  .table-cards td[data-actions] > .flex > * {
+    flex: 1 1 0;
+  }
+
+  /* Baris judul halaman: judul penuh, tombol aksi di bawahnya sama lebar. */
+  .page-head > :is(a, button),
+  .page-head > .page-actions {
+    width: 100%;
+  }
+  .page-head > .page-actions {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+  .page-head > .page-actions > * {
+    width: 100%;
+  }
+
+  /* Baris filter: pencarian penuh, pilihan lain dua kolom sama lebar. */
+  .filters {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    align-items: end;
+  }
+  .filters > * {
+    min-width: 0;
+  }
+  .filters :is(input, select) {
+    width: 100%;
+  }
+  .filters > :is(label:has(input[type='search']), [role='group']) {
+    grid-column: 1 / -1;
+  }
+  .filters > [role='group'] {
+    overflow-x: auto;
+    flex-wrap: nowrap;
+  }
+
+  /* Tombol dialog (Batal / Simpan) sama lebar. */
+  dialog .justify-end > button {
+    flex: 1 1 0;
   }
 }

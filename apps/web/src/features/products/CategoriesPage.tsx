@@ -70,7 +70,7 @@ export function CategoriesPage() {
         </Link>{' '}
         / Kategori
       </nav>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1">
           Kategori {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
         </h1>

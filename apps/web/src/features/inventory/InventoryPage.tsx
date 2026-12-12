@@ -1,9 +1,8 @@
 import { can } from '@wahidiyah/shared';
 import { CircleCheck, CircleOff, History, TriangleAlert } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
-import { Badge, Button, Card, Skeleton, Table, Td, Th } from '../../components/ui';
+import { Badge, Button, ButtonLink, Card, Skeleton, Table, Td, Th } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { listStock } from '../../services/inventory';
 import type { StockRow } from '../../services/inventory';
@@ -78,20 +77,17 @@ export function InventoryPage() {
 
   return (
     <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+      <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-h1">
           Inventori {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
         </h1>
-        <Link
-          to="/inventori/pergerakan"
-          className="inline-flex h-10 items-center gap-2 rounded-md border border-border-strong bg-surface px-4 font-medium hover:bg-surface-2"
-        >
+        <ButtonLink to="/inventori/pergerakan">
           <History className="h-4 w-4" aria-hidden="true" />
           Riwayat pergerakan
-        </Link>
+        </ButtonLink>
       </div>
 
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="filters mb-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-caption">
           Cari
           <input

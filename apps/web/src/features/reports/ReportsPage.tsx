@@ -195,7 +195,7 @@ export function ReportsPage() {
           </button>
         ))}
       </div>
-      <div className="mb-4 flex flex-wrap items-end gap-3">
+      <div className="filters mb-4 flex flex-wrap items-end gap-3">
         <label className="flex flex-col gap-1 text-caption">
           Dari tanggal
           <input
