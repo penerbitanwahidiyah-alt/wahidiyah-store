@@ -169,20 +169,21 @@ export function AppShell() {
       <div className="flex min-w-0 flex-1 flex-col">
 
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-3 border-b border-border bg-bg/95 px-4 backdrop-blur sm:px-6">
+        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border bg-bg px-4 pt-[env(safe-area-inset-top)] sm:gap-3 sm:px-6">
 
-          <div className="flex min-w-0 items-center gap-3">
+          <div className="flex min-w-0 flex-1 items-center gap-3">
 
             {!kasirMode && (
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="icon"
                 onClick={() => setMobileMenuOpen(true)}
-                className="rounded-xl border border-border p-2 text-ink transition hover:bg-surface-2 lg:hidden"
+                className="shrink-0 lg:hidden"
                 aria-label="Buka menu navigasi"
                 aria-expanded={mobileMenuOpen}
               >
-                <MenuIcon size={20} />
-              </button>
+                <MenuIcon size={20} aria-hidden="true" />
+              </Button>
             )}
 
             {/* Breadcrumb */}
@@ -248,13 +249,18 @@ export function AppShell() {
               {fullName}
             </span>
 
-            <div className="sm:hidden flex h-9 w-9 items-center justify-center rounded-full bg-neutral-950 text-sm font-semibold text-white">
+            <div
+              aria-hidden="true"
+              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-neutral-950 text-sm font-semibold text-white max-[380px]:hidden sm:hidden"
+            >
               {initial}
             </div>
 
             <Button
               variant="ghost"
+              aria-label="Keluar"
               onClick={() => void signOut()}
+              className="shrink-0 max-sm:h-[44px] max-sm:w-[44px] max-sm:p-0"
             >
               <LogOut className="h-4 w-4" aria-hidden="true" />
               <span className="hidden sm:inline">Keluar</span>
@@ -317,7 +323,12 @@ export function AppShell() {
             onClick={() => setMobileMenuOpen(false)}
           />
 
-          <div className="relative z-10 h-full animate-in slide-in-from-left duration-200">
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Menu navigasi"
+            className="relative z-10 h-full animate-in slide-in-from-left duration-200"
+          >
             {renderSidebar(true)}
           </div>
         </div>

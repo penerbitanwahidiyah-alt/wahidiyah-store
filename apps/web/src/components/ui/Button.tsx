@@ -3,7 +3,7 @@ import type { ButtonHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
-export type ButtonSize = 'md' | 'lg';
+export type ButtonSize = 'md' | 'lg' | 'icon';
 
 export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: ButtonVariant;
@@ -23,6 +23,8 @@ const variants: Record<ButtonVariant, string> = {
 const sizes: Record<ButtonSize, string> = {
   md: 'h-10 px-4',
   lg: 'h-12 px-6 text-body-lg',
+  /** Tombol ikon bulat 44 px (px tetap agar sama dengan target sentuh). */
+  icon: 'h-[44px] w-[44px] p-0',
 };
 
 /** Kelas tombol bersama: Button dan ButtonLink harus selalu tampil sama. */
