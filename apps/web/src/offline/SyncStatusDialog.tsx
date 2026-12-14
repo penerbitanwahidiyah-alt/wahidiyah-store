@@ -166,10 +166,10 @@ export function SyncStatusDialog({
             )}
           </div>
           <Button
-            size="sm"
+            size="md"
             variant="secondary"
-            loading={manualBusy || state.phase === 'syncing'}
-            disabled={!state.isOnline}
+            loading={manualBusy}
+            disabled={!state.isOnline || !userId}
             onClick={() => void handleManualSync()}
           >
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -284,7 +284,7 @@ export function SyncStatusDialog({
                               />
                             </div>
                             <Button
-                              size="sm"
+                              size="md"
                               loading={isBusy}
                               disabled={!state.isOnline}
                               onClick={() => void handleResolveOversell(tx.id)}
@@ -297,7 +297,7 @@ export function SyncStatusDialog({
                         <div className="flex flex-wrap gap-2">
                           {tx.conflict_type === 'price_changed' ? (
                             <Button
-                              size="sm"
+                              size="md"
                               loading={isBusy}
                               disabled={!state.isOnline}
                               onClick={() => void handleAcceptServerPrice(tx.id)}
@@ -306,7 +306,7 @@ export function SyncStatusDialog({
                             </Button>
                           ) : null}
                           <Button
-                            size="sm"
+                            size="md"
                             variant="secondary"
                             loading={isBusy}
                             disabled={!state.isOnline}
@@ -315,7 +315,7 @@ export function SyncStatusDialog({
                             Coba Sinkron Ulang
                           </Button>
                           <Button
-                            size="sm"
+                            size="md"
                             variant="destructive"
                             disabled={isBusy}
                             onClick={() => {
@@ -336,14 +336,14 @@ export function SyncStatusDialog({
                             />
                             <div className="flex justify-end gap-2">
                               <Button
-                                size="sm"
+                                size="md"
                                 variant="secondary"
                                 onClick={() => setCancelTargetId(null)}
                               >
                                 Tutup
                               </Button>
                               <Button
-                                size="sm"
+                                size="md"
                                 variant="destructive"
                                 loading={isBusy}
                                 onClick={() => void handleConfirmCancel(tx.id)}
