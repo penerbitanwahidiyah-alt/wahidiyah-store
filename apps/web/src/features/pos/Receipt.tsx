@@ -34,10 +34,13 @@ export function Receipt({ data }: { data: ReceiptData }) {
         <p className="text-center">{data.createdAt}</p>
         {data.cashier ? <p className="text-center">Kasir: {data.cashier}</p> : null}
         {data.voided ? <p className="my-1 text-center font-bold">*** DIBATALKAN ***</p> : null}
+        {data.pendingSync ? (
+          <p className="my-1 text-center font-bold">*** MENUNGGU SINKRONISASI ***</p>
+        ) : null}
         <hr className="my-2 border-dashed" />
         <ul>
-          {data.items.map((i) => (
-            <li key={i.name} className="mb-1">
+          {data.items.map((i, idx) => (
+            <li key={`${i.source ?? ''}-${i.name}-${idx}`} className="mb-1">
               <div>
                 {i.name}
                 {i.source ? ` (${i.source})` : ''}

@@ -9,6 +9,7 @@ export interface SaleProduct {
   category_id: string | null;
   image_path: string | null;
   stock_qty: number;
+  updated_at?: string;
 }
 
 export interface SaleResult {
@@ -20,6 +21,8 @@ export interface SaleResult {
   change_amount: number | string;
   has_oversell: boolean;
   created_at: string;
+  client_created_at?: string | null;
+  synced_at?: string | null;
   created_by_name: string | null;
   replayed: boolean;
   items: Array<{
@@ -68,7 +71,7 @@ export async function listSaleProducts(
   if (!sb) return { ok: false, message: NOT_CONFIGURED };
   const { data, error } = await sb
     .from('products')
-    .select('id,organization_id,name,price,category_id,image_path,stock_qty')
+    .select('id,organization_id,name,price,category_id,image_path,stock_qty,updated_at')
     .eq('organization_id', organizationId)
     .eq('is_active', true)
     .order('name')
@@ -89,7 +92,7 @@ export async function listAllSaleProducts(
   if (organizationIds.length === 0) return { ok: true, products: [] };
   const { data, error } = await sb
     .from('products')
-    .select('id,organization_id,name,price,category_id,image_path,stock_qty')
+    .select('id,organization_id,name,price,category_id,image_path,stock_qty,updated_at')
     .in('organization_id', organizationIds)
     .eq('is_active', true)
     .order('name')
@@ -101,33 +104,49 @@ export async function listAllSaleProducts(
 export type CreateSaleResult =
   | { ok: true; sale: SaleResult }
   // definitive=false: hasil tidak diketahui (jaringan); pakai kunci idempotency yang sama saat mencoba lagi.
-  | { ok: false; message: string; definitive: boolean };
+  | {
+      ok: false;
+      message: string;
+      definitive: boolean;
+      errorCode?: string;
+      errorDetail?: string | null;
+    };
 
 export async function createSale(input: {
   organizationId: string;
   idempotencyKey: string;
-  items: Array<{ product_id: string; quantity: number }>;
+  items: Array<{ product_id: string; quantity: number; expected_unit_price?: string }>;
   amountReceived: string;
   oversellReason: string | null;
+  clientCreatedAt?: string;
+  deviceId?: string;
+  validateExpectedPrices?: boolean;
 }): Promise<CreateSaleResult> {
   const sb = getSupabase();
   if (!sb) return { ok: false, message: NOT_CONFIGURED, definitive: true };
-  const { data, error } = await sb.rpc('create_sale', {
+  const params: Record<string, unknown> = {
     p_organization_id: input.organizationId,
     p_idempotency_key: input.idempotencyKey,
     p_items: input.items,
     p_amount_received: input.amountReceived,
     p_oversell_reason: input.oversellReason,
-  });
+  };
+  if (input.clientCreatedAt) params.p_client_created_at = input.clientCreatedAt;
+  if (input.deviceId) params.p_device_id = input.deviceId;
+  if (input.validateExpectedPrices) params.p_validate_prices = true;
+
+  const { data, error } = await sb.rpc('create_sale', params);
   if (error) {
-    const definitive =
-      extractAppCode(error.message) !== undefined || /^(P|PT)\d/.test(error.code ?? '');
+    const appCode = extractAppCode(error.message);
+    const definitive = appCode !== undefined || /^(P|PT)\d/.test(error.code ?? '');
     return {
       ok: false,
       definitive,
+      errorCode: appCode,
+      errorDetail: error.details ?? null,
       message: definitive
         ? messageForAppError({ message: error.message })
-        : 'Koneksi terputus. Transaksi belum pasti tersimpan; tekan Selesaikan lagi untuk mencoba ulang dengan aman.',
+        : 'Koneksi terputus. Transaksi belum pasti tersimpan; akan dicoba ulang secara otomatis dengan aman.',
     };
   }
   return { ok: true, sale: data as SaleResult };

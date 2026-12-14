@@ -1,5 +1,5 @@
 import { can, formatIDR } from '@wahidiyah/shared';
-import { Receipt as ReceiptIcon, TriangleAlert, Undo2 } from 'lucide-react';
+import { Clock, Receipt as ReceiptIcon, TriangleAlert, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -7,6 +7,8 @@ import { useAuth } from '../../app/auth/AuthContext';
 import { Badge, Button, Card, Dialog, Input, Skeleton, Table, Td, Th } from '../../components/ui';
 import { formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
+import { getLocalTransactionById } from '../../offline/posStore';
+import type { LocalSaleWithItems } from '../../offline/posStore';
 import { getTransaction, voidSale } from '../../services/pos';
 import type { TransactionItemRow, TransactionRow } from '../../services/pos';
 import { Receipt } from '../pos/Receipt';
@@ -15,9 +17,10 @@ import { showToast } from '../../lib/toast';
 type State =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
+  | { phase: 'local'; data: LocalSaleWithItems }
   | { phase: 'ready'; tx: TransactionRow; items: TransactionItemRow[] };
 
-/** W-10. Detail transaksi, struk digital, dan pembatalan (hanya pos.void). */
+/** W-10. Detail transaksi, struk digital, dan pembatalan (hanya pos.void), plus tampilan transaksi lokal. */
 export function TransactionDetailPage() {
   const { id } = useParams();
   const { context, selectedOrgId: orgId } = useAuth();
@@ -29,6 +32,23 @@ export function TransactionDetailPage() {
 
   const load = useCallback(async () => {
     if (!id) return;
+    // Periksa apakah id merujuk pada transaksi lokal yang belum/sedang disinkronkan.
+    const local = await getLocalTransactionById(id).catch(() => null);
+    if (local && local.transaction.organization_id === orgId) {
+      if (local.transaction.sync_status !== 'synced' || !local.transaction.server_transaction_id) {
+        setState({ phase: 'local', data: local });
+        return;
+      }
+      // Bila sudah tersinkron dan offline, tetap tampilkan data lokal bila server gagal.
+      const res = await getTransaction(local.transaction.server_transaction_id);
+      if (res.ok && res.transaction) {
+        setState({ phase: 'ready', tx: res.transaction, items: res.items });
+        return;
+      }
+      setState({ phase: 'local', data: local });
+      return;
+    }
+
     const res = await getTransaction(id);
     if (!res.ok) return setState({ phase: 'error', message: res.message });
     if (!res.transaction || res.transaction.organization_id !== orgId)
@@ -54,6 +74,109 @@ export function TransactionDetailPage() {
       </div>
     );
   }
+
+  if (state.phase === 'local') {
+    const { transaction: ltx, items: litems } = state.data;
+    const isPending = ltx.sync_status !== 'synced';
+    return (
+      <div className="max-w-3xl">
+        <nav aria-label="Breadcrumb" className="mb-2 text-caption text-ink-muted">
+          <Link className="underline" to="/transaksi">
+            Transaksi
+          </Link>{' '}
+          / {ltx.server_receipt_no ?? ltx.local_receipt_no}
+        </nav>
+        <div className="mb-4 flex flex-wrap items-center gap-3">
+          <h1 className="text-h1">{ltx.server_receipt_no ?? ltx.local_receipt_no}</h1>
+          {isPending ? (
+            <Badge tone="warning" icon={Clock}>
+              Menunggu sinkronisasi
+            </Badge>
+          ) : (
+            <Badge tone="success">Tersinkron</Badge>
+          )}
+          {ltx.has_oversell ? (
+            <Badge tone="warning" icon={TriangleAlert}>
+              Melebihi stok
+            </Badge>
+          ) : null}
+        </div>
+        <Card className="mb-4">
+          <p className="text-body">
+            Dibuat lokal: {formatDateTimeWIB(ltx.client_created_at)} · Kasir:{' '}
+            {ltx.cashier_name ?? '—'} · {ltx.org_code}
+          </p>
+          <p className="mt-1 text-caption text-ink-muted">
+            ID Idempotensi: <code>{ltx.idempotency_key}</code>
+          </p>
+          {ltx.last_error ? (
+            <p className="mt-2 text-caption text-danger">Catatan sinkron: {ltx.last_error}</p>
+          ) : null}
+        </Card>
+        <Table>
+          <thead>
+            <tr>
+              <Th>Produk</Th>
+              <Th className="text-right">Harga snapshot</Th>
+              <Th className="text-right">Jumlah</Th>
+              <Th className="text-right">Subtotal</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {litems.map((i) => (
+              <tr key={i.id}>
+                <Td className="font-medium">{i.product_name}</Td>
+                <Td className="tabular text-right">{formatIDR(i.unit_price_minor)}</Td>
+                <Td className="tabular text-right">{i.quantity}</Td>
+                <Td className="tabular text-right">{formatIDR(i.subtotal_minor)}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </Table>
+        <dl className="tabular mt-4 grid max-w-xs grid-cols-2 gap-1 text-body">
+          <dt>Total</dt>
+          <dd className="text-right font-bold">{formatIDR(ltx.total_minor)}</dd>
+          <dt>Uang diterima</dt>
+          <dd className="text-right">{formatIDR(ltx.received_minor)}</dd>
+          <dt>Kembalian</dt>
+          <dd className="text-right">{formatIDR(ltx.change_minor)}</dd>
+        </dl>
+        <div className="mt-6 flex flex-wrap gap-2">
+          <Button variant="secondary" onClick={() => setShowReceipt(true)}>
+            <ReceiptIcon className="h-4 w-4" aria-hidden="true" />
+            Lihat struk
+          </Button>
+        </div>
+        {showReceipt ? (
+          <Dialog open title="Struk" onClose={() => setShowReceipt(false)}>
+            <Receipt
+              data={{
+                receiptNo: ltx.server_receipt_no ?? ltx.local_receipt_no,
+                createdAt: formatDateTimeWIB(ltx.client_created_at),
+                cashier: ltx.cashier_name,
+                items: litems.map((i) => ({
+                  name: i.product_name,
+                  qty: i.quantity,
+                  unitPrice: i.unit_price_minor,
+                  subtotal: i.subtotal_minor,
+                })),
+                total: ltx.total_minor,
+                received: ltx.received_minor,
+                change: ltx.change_minor,
+                pendingSync: isPending,
+              }}
+            />
+            <div className="mt-3 flex justify-end">
+              <Button variant="secondary" onClick={() => setShowReceipt(false)}>
+                Tutup
+              </Button>
+            </div>
+          </Dialog>
+        ) : null}
+      </div>
+    );
+  }
+
   const { tx, items } = state;
   const voided = tx.status === 'voided';
 

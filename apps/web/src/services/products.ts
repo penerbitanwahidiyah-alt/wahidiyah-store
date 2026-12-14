@@ -8,6 +8,7 @@ export interface CategoryRow {
   organization_id: string;
   name: string;
   is_active: boolean;
+  updated_at?: string;
 }
 
 export interface ProductRow {

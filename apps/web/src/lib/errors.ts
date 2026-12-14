@@ -14,6 +14,7 @@ const CODE_MESSAGES: Record<string, string> = {
   NOT_FOUND: 'Data tidak ditemukan.',
   CONFLICT: 'Data sudah ada (misalnya email sudah terdaftar).',
   INSUFFICIENT_STOCK: 'Stok tidak mencukupi. Pengurangan tidak boleh membuat stok negatif.',
+  PRICE_CONFLICT: 'Harga produk di server telah berubah sejak transaksi dibuat offline.',
   SESSION_CLOSED: 'Kas belum dibuka. Hubungi Super Admin untuk membuka kas.',
   PRODUCT_INACTIVE: 'Ada produk yang nonaktif atau tidak tersedia. Muat ulang daftar produk.',
   OVERSELL_REASON_REQUIRED: 'Alasan penjualan melebihi stok wajib diisi (minimal 3 karakter).',
@@ -31,7 +32,7 @@ const CODE_MESSAGES: Record<string, string> = {
 export function extractAppCode(message: string | undefined): string | undefined {
   if (!message) return undefined;
   const match =
-    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|INSUFFICIENT_STOCK|SESSION_CLOSED|PRODUCT_INACTIVE|OVERSELL_REASON_REQUIRED|PAYMENT_INSUFFICIENT|SESSION_ALREADY_OPEN|ALLOCATION_MISMATCH|INSUFFICIENT_FUND|FUND_NOT_ALLOWED|ALREADY_REVERSED|COUNT_REQUIRED|RATE_LIMITED)/.exec(
+    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|INSUFFICIENT_STOCK|PRICE_CONFLICT|SESSION_CLOSED|PRODUCT_INACTIVE|OVERSELL_REASON_REQUIRED|PAYMENT_INSUFFICIENT|SESSION_ALREADY_OPEN|ALLOCATION_MISMATCH|INSUFFICIENT_FUND|FUND_NOT_ALLOWED|ALREADY_REVERSED|COUNT_REQUIRED|RATE_LIMITED)/.exec(
       message.trim(),
     );
   return match?.[1];

@@ -1,5 +1,5 @@
 import { can, formatIDR, toDecimalString } from '@wahidiyah/shared';
-import { ImageOff, Lock, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import { CloudOff, Clock, ImageOff, Lock, Minus, Plus, Search, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
@@ -8,6 +8,19 @@ import { cn } from '../../lib/cn';
 import { formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import { useIsMobile } from '../../lib/useIsMobile';
+import {
+  cacheCategoriesForOrg,
+  cacheProductsForOrgs,
+  cacheSessionStatus,
+  loadLocalPosCatalog,
+} from '../../offline/masterSync';
+import {
+  discardUnsyncedLocalSale,
+  getPendingQtyByProduct,
+  markSaleFailed,
+  markSaleSynced,
+  saveSaleAtomically,
+} from '../../offline/storage';
 import { currentSessionStatus } from '../../services/finance';
 import { createSale, listAllSaleProducts, listSaleProducts } from '../../services/pos';
 import type { SaleProduct, SaleResult } from '../../services/pos';
@@ -35,9 +48,14 @@ interface Sellable {
 type Load =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
-  | { phase: 'ready'; products: SaleProduct[] };
+  | { phase: 'ready'; products: SaleProduct[]; usingOfflineSnapshot?: boolean; snapshotAt?: string | null };
+interface DoneEntry {
+  orgCode: string;
+  sale: SaleResult;
+  pendingSync: boolean;
+}
 interface Done {
-  sales: Array<{ orgCode: string; sale: SaleResult }>;
+  sales: DoneEntry[];
   receivedMinor: number;
   changeMinor: number;
 }
@@ -87,32 +105,126 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   const reload = useCallback(async () => {
     if (sellable.length === 0) return setLoad({ phase: 'ready', products: [] });
     const ids = sellable.map((o) => o.orgId);
-    const [p, cats, statuses] = await Promise.all([
-      combined ? listAllSaleProducts(ids) : listSaleProducts(ids[0]!),
-      Promise.all(ids.map((id) => listCategories(id))),
-      Promise.all(ids.map((id) => currentSessionStatus(id))),
-    ]);
-    if (!p.ok) return setLoad({ phase: 'error', message: p.message });
-    const products = p.products.map((x) => ({
-      ...x,
-      organization_id: x.organization_id ?? ids[0]!,
-    }));
-    setLoad({ phase: 'ready', products });
-    const names: Record<string, string> = {};
-    for (const c of cats)
-      if (c.ok) for (const x of c.categories) if (x.is_active) names[x.id] = x.name;
-    setCategoryNames(names);
-    setSessionOpen(
-      Object.fromEntries(
-        ids.map((id, i) => [id, statuses[i]!.ok ? statuses[i]!.status === 'open' : null]),
-      ),
-    );
-    const paths = products.map((x) => x.image_path).filter((x): x is string => x !== null);
-    setImages(await signedImageUrls(paths));
+    const isBrowserOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+    if (!isBrowserOffline) {
+      try {
+        const [p, cats, statuses] = await Promise.all([
+          combined ? listAllSaleProducts(ids) : listSaleProducts(ids[0]!),
+          Promise.all(ids.map((id) => listCategories(id))),
+          Promise.all(ids.map((id) => currentSessionStatus(id))),
+        ]);
+        if (p.ok) {
+          const normalized = p.products.map((x) => ({
+            ...x,
+            organization_id: x.organization_id ?? ids[0]!,
+          }));
+
+          // Cache master snapshot ke IndexedDB tanpa menimpa antrean lokal yang belum sinkron.
+          await cacheProductsForOrgs(ids, normalized).catch(() => undefined);
+          for (let i = 0; i < ids.length; i++) {
+            const c = cats[i];
+            if (c?.ok) await cacheCategoriesForOrg(ids[i]!, c.categories).catch(() => undefined);
+            const st = statuses[i];
+            if (st?.ok) await cacheSessionStatus(ids[i]!, st.status, st.openedAt).catch(() => undefined);
+          }
+
+          const pendingByProduct = await getPendingQtyByProduct(ids).catch(() => ({} as Record<string, number>));
+          const effectiveProducts = normalized.map((x) => ({
+            ...x,
+            stock_qty: x.stock_qty - (pendingByProduct[x.id] ?? 0),
+          }));
+
+          setLoad({ phase: 'ready', products: effectiveProducts, usingOfflineSnapshot: false });
+          const names: Record<string, string> = {};
+          for (const c of cats)
+            if (c.ok) for (const x of c.categories) if (x.is_active) names[x.id] = x.name;
+          setCategoryNames(names);
+          setSessionOpen(
+            Object.fromEntries(
+              ids.map((id, i) => [id, statuses[i]!.ok ? statuses[i]!.status === 'open' : null]),
+            ),
+          );
+          const paths = normalized.map((x) => x.image_path).filter((x): x is string => x !== null);
+          setImages(await signedImageUrls(paths));
+          return;
+        }
+
+        // Gagal memuat dari server: cek apakah ada snapshot lokal di IndexedDB.
+        const local = await loadLocalPosCatalog(ids);
+        if (local.products.length > 0 || local.lastSyncedAt !== null) {
+          const names: Record<string, string> = {};
+          for (const c of local.categories) if (c.is_active) names[c.id] = c.name;
+          setCategoryNames(names);
+          setSessionOpen(
+            Object.fromEntries(
+              ids.map((id) => [
+                id,
+                local.sessionStatuses[id] === 'open'
+                  ? true
+                  : local.sessionStatuses[id] === 'closed'
+                    ? false
+                    : null,
+              ]),
+            ),
+          );
+          setLoad({
+            phase: 'ready',
+            products: local.products,
+            usingOfflineSnapshot: true,
+            snapshotAt: local.lastSyncedAt,
+          });
+          return;
+        }
+
+        return setLoad({ phase: 'error', message: p.message });
+      } catch {
+        // Fallback ke snapshot lokal di bawah.
+      }
+    }
+
+    const local = await loadLocalPosCatalog(ids);
+    if (local.products.length > 0 || local.lastSyncedAt !== null) {
+      const names: Record<string, string> = {};
+      for (const c of local.categories) if (c.is_active) names[c.id] = c.name;
+      setCategoryNames(names);
+      setSessionOpen(
+        Object.fromEntries(
+          ids.map((id) => [
+            id,
+            local.sessionStatuses[id] === 'open'
+              ? true
+              : local.sessionStatuses[id] === 'closed'
+                ? false
+                : null,
+          ]),
+        ),
+      );
+      setLoad({
+        phase: 'ready',
+        products: local.products,
+        usingOfflineSnapshot: true,
+        snapshotAt: local.lastSyncedAt,
+      });
+      return;
+    }
+
+    setLoad({
+      phase: 'error',
+      message: 'Aplikasi sedang offline dan belum ada snapshot produk lokal. Hubungkan internet sekali untuk memuat katalog.',
+    });
   }, [sellable, combined]);
 
   useEffect(() => {
     void reload();
+    const onOnline = () => void reload();
+    const onSyncDone = () => void reload();
+    window.addEventListener('online', onOnline);
+    window.addEventListener('wahidiyah:sync-complete', onSyncDone);
+    return () => {
+      window.removeEventListener('online', onOnline);
+      window.removeEventListener('wahidiyah:sync-complete', onSyncDone);
+    };
   }, [reload]);
 
   const canOversellOrg = useCallback(
@@ -120,14 +232,21 @@ function PosScreen({ orgId }: { orgId: string | null }) {
     [context],
   );
   const isLocked = useCallback((id: string) => sessionOpen[id] === false, [sessionOpen]);
+  const isSessionUnknownOffline = useCallback(
+    (id: string) =>
+      load.phase === 'ready' && load.usingOfflineSnapshot === true && sessionOpen[id] === null,
+    [load, sessionOpen],
+  );
 
   const total = cartTotal(cart);
   const short = shortfallLines(cart);
-  const lockedInCart = cart.filter((l) => isLocked(l.orgId));
+  const lockedInCart = cart.filter((l) => isLocked(l.orgId) || isSessionUnknownOffline(l.orgId));
   const blockedByStock = short.some((l) => !canOversellOrg(l.orgId));
   const canPay = cart.length > 0 && lockedInCart.length === 0 && !blockedByStock;
-  const allLocked = sellable.length > 0 && sellable.every((o) => isLocked(o.orgId));
-  const someLocked = sellable.some((o) => isLocked(o.orgId));
+  const allLocked =
+    sellable.length > 0 &&
+    sellable.every((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
+  const someLocked = sellable.some((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
 
   // Pintasan: "/" fokus pencarian, F2 bayar.
   useEffect(() => {
@@ -176,7 +295,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   function add(p: SaleProduct) {
     const id = p.organization_id!;
     const org = orgById.get(id);
-    if (!org || isLocked(id)) return;
+    if (!org || isLocked(id) || isSessionUnknownOffline(id)) return;
     setCart((c) =>
       addToCart(c, {
         productId: p.id,
@@ -190,7 +309,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   }
 
   async function confirm(receivedMinor: number, reason: string | null) {
-    if (busy) return;
+    if (busy || !context) return;
     const groups = groupByOrg(cart);
     const allocation = allocateReceived(
       groups.map((g) => g.total),
@@ -200,17 +319,89 @@ function PosScreen({ orgId }: { orgId: string | null }) {
     setBusy(true);
     setPayError(undefined);
 
-    const okSales: Done['sales'] = [];
-    const failed: Array<{ orgCode: string; message: string }> = [];
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
+    const okSales: DoneEntry[] = [];
+    const failed: Array<{ orgCode: string; message: string; canQueueOffline?: boolean }> = [];
+
     // Satu penjualan per organisasi (organization_id tidak pernah dicampur); berurutan agar pesan jelas.
     for (const [i, g] of groups.entries()) {
-      const groupReason = g.lines.some((l) => l.qty > l.stock) ? reason : null;
+      const hasGroupOversell = g.lines.some((l) => l.qty > l.stock);
+      const groupReason = hasGroupOversell ? reason : null;
       const key = nextKey(
         keysRef.current[g.orgId] ?? null,
         cartSignature(g.lines, groupReason ?? ''),
         () => crypto.randomUUID(),
       );
       keysRef.current[g.orgId] = key;
+
+      // Langkah 1 (Wajib Offline-First): Simpan atomik ke IndexedDB + antrean sinkronisasi terlebih dahulu.
+      let localTxId = key.localTxId;
+      let queueId = key.queueId;
+      let localReceiptNo = '';
+      let clientCreatedAt = new Date().toISOString();
+
+      if (!localTxId || !queueId) {
+        const savedLocal = await saveSaleAtomically({
+          transactionId: key.key,
+          idempotencyKey: key.key,
+          organizationId: g.orgId,
+          orgCode: g.orgCode,
+          userId: context.profile.id,
+          cashierName: context.profile.full_name,
+          items: g.lines.map((l) => ({
+            productId: l.productId,
+            productName: l.name,
+            unitPriceMinor: l.price,
+            quantity: l.qty,
+          })),
+          receivedMinor: allocation[i]!,
+          hasOversell: hasGroupOversell,
+          oversellReason: groupReason,
+        });
+        if (!savedLocal.ok) {
+          failed.push({ orgCode: g.orgCode, message: savedLocal.message });
+          continue;
+        }
+        localTxId = savedLocal.transaction.id;
+        queueId = savedLocal.queueEntry.id;
+        localReceiptNo = savedLocal.transaction.local_receipt_no;
+        clientCreatedAt = savedLocal.transaction.client_created_at;
+        keysRef.current[g.orgId] = { ...key, localTxId, queueId };
+      }
+
+      if (!isOnline) {
+        // Mode Offline: transaksi aman tersimpan di IndexedDB dan ditandai menunggu sinkronisasi.
+        const totalDecimal = toDecimalString(g.total);
+        const receivedDecimal = toDecimalString(allocation[i]!);
+        const changeDecimal = toDecimalString(allocation[i]! - g.total);
+        okSales.push({
+          orgCode: g.orgCode,
+          pendingSync: true,
+          sale: {
+            transaction_id: localTxId,
+            receipt_no: localReceiptNo || `LOKAL-${g.orgCode}`,
+            status: 'pending_sync',
+            total_amount: totalDecimal,
+            amount_received: receivedDecimal,
+            change_amount: changeDecimal,
+            has_oversell: hasGroupOversell,
+            created_at: clientCreatedAt,
+            created_by_name: context.profile.full_name,
+            replayed: false,
+            items: g.lines.map((l) => ({
+              product_id: l.productId,
+              product_name: l.name,
+              unit_price: toDecimalString(l.price),
+              quantity: l.qty,
+              subtotal: toDecimalString(lineSubtotal(l)),
+            })),
+          },
+        });
+        delete keysRef.current[g.orgId];
+        continue;
+      }
+
+      // Mode Online: kirim ke Supabase setelah tersimpan lokal, tandai tersinkron hanya bila dikonfirmasi server.
       const res = await createSale({
         organizationId: g.orgId,
         idempotencyKey: key.key,
@@ -218,18 +409,34 @@ function PosScreen({ orgId }: { orgId: string | null }) {
         amountReceived: toDecimalString(allocation[i]!),
         oversellReason: groupReason,
       });
+
       if (res.ok) {
+        await markSaleSynced(queueId, localTxId, {
+          serverTransactionId: res.sale.transaction_id,
+          serverReceiptNo: res.sale.receipt_no,
+          syncedAt: res.sale.synced_at ?? undefined,
+        });
         okSales.push({
           orgCode: g.orgCode,
+          pendingSync: false,
           sale: res.sale,
         });
         delete keysRef.current[g.orgId];
       } else {
-        failed.push({ orgCode: g.orgCode, message: res.message });
-        if (res.definitive) delete keysRef.current[g.orgId]; // penolakan pasti: kunci baru; jaringan putus: kunci dipertahankan
+        if (res.definitive) {
+          // Penolakan pasti sebelum konfirmasi: hapus draf antrean agar kasir bisa memperbaiki keranjang dengan kunci baru.
+          await discardUnsyncedLocalSale(localTxId, res.message);
+          delete keysRef.current[g.orgId];
+          failed.push({ orgCode: g.orgCode, message: res.message });
+        } else {
+          // Jaringan putus di tengah pengiriman: pertahankan antrean lokal + kunci idempotency yang sama.
+          await markSaleFailed(queueId, localTxId, res.message, Date.now() + 2000, 1);
+          failed.push({ orgCode: g.orgCode, message: res.message, canQueueOffline: true });
+        }
       }
     }
     setBusy(false);
+    window.dispatchEvent(new CustomEvent('wahidiyah:queue-changed'));
 
     const okOrgIds = new Set(
       groups.filter((g) => okSales.some((s) => s.orgCode === g.orgCode)).map((g) => g.orgId),
@@ -263,14 +470,24 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   }
 
   if (done) {
+    const anyPending = done.sales.some((s) => s.pendingSync);
     return (
       <div className="motion-pop-in mx-auto max-w-md">
         <Card className="mb-4 text-center">
-          <p className="text-h2 text-success">Transaksi berhasil</p>
+          <p className={cn('text-h2', anyPending ? 'text-warning' : 'text-success')}>
+            {anyPending ? 'Transaksi tersimpan lokal' : 'Transaksi berhasil'}
+          </p>
           <p className="tabular mt-2 text-pos-total">Kembalian {formatIDR(done.changeMinor)}</p>
           <p className="mt-1 text-caption text-ink-muted">
             {done.sales.map((s) => `No. ${s.sale.receipt_no}`).join(' · ')}
           </p>
+          {anyPending ? (
+            <div className="mt-2 flex justify-center">
+              <Badge tone="warning" icon={Clock}>
+                Menunggu sinkronisasi ke server
+              </Badge>
+            </div>
+          ) : null}
           {done.sales.some((s) => s.sale.has_oversell) ? (
             <div className="mt-2">
               <Badge tone="warning">Melebihi stok tercatat</Badge>
@@ -323,6 +540,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
                   sum + priceToMinor(entry.sale.change_amount),
                 0,
               ),
+              pendingSync: anyPending,
             }}
           />
         </div>
@@ -336,6 +554,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   }
 
   const title = combined ? 'Gabungan' : sellable[0]!.code;
+  const usingOfflineSnapshot = load.phase === 'ready' && load.usingOfflineSnapshot === true;
   return (
     <div>
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
@@ -347,13 +566,29 @@ function PosScreen({ orgId }: { orgId: string | null }) {
         </Link>
       </div>
 
+      {usingOfflineSnapshot ? (
+        <div
+          role="status"
+          className="mb-4 flex flex-wrap items-center gap-2 rounded-md border border-border bg-surface-2 px-4 py-2.5 text-caption text-ink"
+        >
+          <CloudOff className="h-4 w-4 text-warning" aria-hidden="true" />
+          <span>
+            Mode offline aktif — menggunakan snapshot katalog lokal
+            {load.snapshotAt ? ` (${formatDateTimeWIB(load.snapshotAt)})` : ''}. Transaksi akan
+            disimpan di perangkat dan disinkronkan otomatis saat internet kembali.
+          </span>
+        </div>
+      ) : null}
+
       {allLocked ? (
         <div
           role="alert"
           className="mb-4 flex items-center gap-2 rounded-md bg-warning-soft px-4 py-3 text-warning"
         >
           <Lock className="h-4 w-4" aria-hidden="true" />
-          Kas belum dibuka. Hubungi Super Admin untuk membuka kas.
+          {sellable.every((o) => isSessionUnknownOffline(o.orgId))
+            ? 'Status sesi kas belum pernah dimuat. Hubungkan internet sekali untuk memverifikasi sesi kas terbuka.'
+            : 'Kas belum dibuka. Hubungi Super Admin untuk membuka kas.'}
         </div>
       ) : someLocked ? (
         <div
@@ -361,9 +596,11 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           className="mb-4 flex items-center gap-2 rounded-md bg-warning-soft px-4 py-3 text-warning"
         >
           <Lock className="h-4 w-4" aria-hidden="true" />
-          Kas belum dibuka untuk:{' '}
+          {sellable.some((o) => isSessionUnknownOffline(o.orgId))
+            ? 'Kas belum dibuka atau belum terverifikasi untuk: '
+            : 'Kas belum dibuka untuk: '}
           {sellable
-            .filter((o) => isLocked(o.orgId))
+            .filter((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId))
             .map((o) => o.code)
             .join(', ')}
           . Produk organisasi itu tidak dapat dijual.
@@ -444,7 +681,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
               {visible.map((p) => {
                 const id = p.organization_id!;
                 const out = p.stock_qty <= 0;
-                const locked = isLocked(id);
+                const locked = isLocked(id) || isSessionUnknownOffline(id);
                 const disabled = locked || (out && !canOversellOrg(id));
                 const url = p.image_path ? images[p.image_path] : undefined;
                 return (

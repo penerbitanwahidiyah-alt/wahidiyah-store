@@ -23,6 +23,7 @@ import {
 
 import { useAuth } from '../../app/auth/AuthContext';
 import storeLogo from '../../assets/logo-wahidiyah-store.png';
+import { getSyncQueueSummary } from '../../offline/posStore';
 
 const entrance = {
   hidden: { opacity: 0, y: 16 },
@@ -211,7 +212,7 @@ function LiveClock() {
 }
 
 export function LoginPage() {
-  const { status, signIn } = useAuth();
+  const { status, sessionExpired, signIn } = useAuth();
   const reduceMotion = Boolean(useReducedMotion());
 
   const [email, setEmail] = useState('');
@@ -222,6 +223,13 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [success, setSuccess] = useState(false);
+  const [pendingLocalCount, setPendingLocalCount] = useState(0);
+
+  useEffect(() => {
+    void getSyncQueueSummary()
+      .then((s) => setPendingLocalCount(s.totalUnsynced))
+      .catch(() => setPendingLocalCount(0));
+  }, []);
 
   if (status === 'ready') {
     return <Navigate to="/dashboard" replace />;
@@ -438,6 +446,20 @@ export function LoginPage() {
                   Masuk menggunakan akun yang telah terdaftar.
                 </p>
               </div>
+
+              {(sessionExpired || pendingLocalCount > 0) && (
+                <div
+                  role="status"
+                  className="mb-5 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900"
+                >
+                  {sessionExpired
+                    ? 'Sesi Anda telah berakhir. Masuk kembali saat online.'
+                    : 'Terdapat transaksi lokal di perangkat ini.'}
+                  {pendingLocalCount > 0
+                    ? ` ${pendingLocalCount} transaksi tertunda tetap tersimpan aman dan akan disinkronkan setelah masuk.`
+                    : ''}
+                </div>
+              )}
 
               {/* FORM DENGAN EFEK GETAR */}
               <motion.div

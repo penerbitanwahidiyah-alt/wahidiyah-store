@@ -1,5 +1,5 @@
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { canUseCombined, visibleMenus } from '@wahidiyah/shared';
 import {
   LogOut,
@@ -10,6 +10,8 @@ import {
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { Button } from '../components/ui';
 import { cn } from '../lib/cn';
+import { SyncStatusChip } from '../offline/SyncStatusChip';
+import { startSyncEngine } from '../offline/syncEngine';
 import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
 import { SessionChip } from './SessionChip';
@@ -34,6 +36,15 @@ export function AppShell() {
 
   const { pathname } = useLocation();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  const orgIdsKey = context?.memberships.map((m) => m.organization_id).join(',') ?? '';
+  const orgIds = useMemo(() => (orgIdsKey ? orgIdsKey.split(',') : []), [orgIdsKey]);
+  const userId = context?.profile.id ?? '';
+
+  useEffect(() => {
+    if (!userId) return;
+    return startSyncEngine({ userId, organizationIds: orgIds });
+  }, [userId, orgIds]);
 
   if (!context) return null;
 
@@ -242,6 +253,8 @@ export function AppShell() {
                 </span>
               )}
             </div>
+
+            <SyncStatusChip />
 
             <SessionChip />
 

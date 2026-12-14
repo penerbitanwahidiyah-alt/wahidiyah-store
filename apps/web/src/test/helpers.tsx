@@ -132,6 +132,8 @@ export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContex
     status: 'ready',
     context: kasirCtx,
     mustChangePassword: false,
+    offlineAuthMode: false,
+    sessionExpired: false,
     selectedOrgId: ORG_A,
     setSelectedOrgId: vi.fn(),
     signIn: vi.fn(async () => ({ ok: true as const })),

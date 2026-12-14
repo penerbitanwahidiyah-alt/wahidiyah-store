@@ -95,6 +95,8 @@ export function cartSignature(lines: CartLine[], reason: string): string {
 export interface KeyState {
   key: string;
   signature: string;
+  localTxId?: string;
+  queueId?: string;
 }
 export function nextKey(
   current: KeyState | null,
@@ -126,6 +128,7 @@ export interface ReceiptData {
   received: MinorUnits;
   change: MinorUnits;
   voided?: boolean;
+  pendingSync?: boolean;
 }
 
 export function receiptText(r: ReceiptData): string {
@@ -155,6 +158,7 @@ export function receiptText(r: ReceiptData): string {
   );
 
   if (r.voided) lines.push('*** DIBATALKAN ***');
+  if (r.pendingSync) lines.push('*** TERSIMPAN LOKAL - MENUNGGU SINKRONISASI ***');
 
   return lines.filter((l) => l !== '').join('\n');
 }

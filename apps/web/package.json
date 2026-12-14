@@ -13,6 +13,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.119.2",
     "@wahidiyah/shared": "workspace:^",
+    "dexie": "^4.4.7",
     "lucide-react": "^1.77.0",
     "motion": "^15.0.2",
     "react": "18",
@@ -28,6 +29,7 @@
     "@types/react-dom": "18",
     "@vitejs/plugin-react": "^6.3.0",
     "autoprefixer": "^10.7.0",
+    "fake-indexeddb": "^6.2.9",
     "jsdom": "^31.0.1",
     "postcss": "^8.5.33",
     "tailwindcss": "3",

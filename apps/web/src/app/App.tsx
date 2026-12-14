@@ -1,7 +1,7 @@
 import { visibleMenus } from '@wahidiyah/shared';
 import type { MenuId } from '@wahidiyah/shared';
 import type { ReactNode } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { ChangePasswordPage } from '../features/auth/ChangePasswordPage';
 import { LoginPage } from '../features/auth/LoginPage';
 import { DashboardPage } from '../features/dashboard/DashboardPage';
@@ -28,6 +28,7 @@ import { AppShell } from './AppShell';
 import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
 import { ForbiddenPage, NotFoundRedirect } from './pages';
+import { isRouteBlockedOffline } from '../offline/policy';
 
 function FullPageMessage({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -38,11 +39,28 @@ function FullPageMessage({ title, children }: { title: string; children?: ReactN
   );
 }
 
-/** Guard tampilan; penegakan izin sebenarnya ada di backend (AUTH-4). */
+/** Guard tampilan; penegakan izin sebenarnya ada di backend (AUTH-4) dan batas mode offline. */
 function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) {
   const { context, selectedOrgId } = useAuth();
+  const { pathname } = useLocation();
   if (!context) return null;
-  return visibleMenus(context, selectedOrgId).includes(menu) ? <>{children}</> : <ForbiddenPage />;
+  if (!visibleMenus(context, selectedOrgId).includes(menu)) return <ForbiddenPage />;
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+  if (offline) {
+    const check = isRouteBlockedOffline(pathname);
+    if (check.blocked) {
+      return (
+        <div role="alert" className="mx-auto max-w-lg rounded-xl border border-border bg-surface p-6">
+          <h1 className="text-h2">Memerlukan Koneksi Internet</h1>
+          <p className="mt-2 text-body text-ink-muted">{check.reason}</p>
+          <p className="mt-2 text-caption text-ink-muted">
+            Menu Kasir dan Transaksi Lokal tetap dapat digunakan selama offline.
+          </p>
+        </div>
+      );
+    }
+  }
+  return <>{children}</>;
 }
 
 export function App() {
