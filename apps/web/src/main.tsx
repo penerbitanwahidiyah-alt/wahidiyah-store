@@ -10,10 +10,18 @@ if (!root) throw new Error('Elemen #root tidak ditemukan');
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
-      <AuthProvider>
+    <BrowserRouter>
+        <AuthProvider>
         <App />
       </AuthProvider>
     </BrowserRouter>
   </StrictMode>,
 );
+
+if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch((error) => {
+      console.error('Gagal mendaftarkan Service Worker:', error);
+    });
+  });
+}

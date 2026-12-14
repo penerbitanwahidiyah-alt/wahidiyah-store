@@ -21,13 +21,9 @@ create trigger categories_set_updated_at
 -- ---------------------------------------------------------------------------
 alter table public.transactions
   add column if not exists client_created_at timestamptz,
-  add column if not exists synced_at timestamptz not null default now(),
+  add column if not exists synced_at timestamptz,
   add column if not exists device_id text;
 
-update public.transactions
-   set client_created_at = created_at,
-       synced_at = created_at
- where client_created_at is null;
 
 alter table public.transactions
   add constraint transactions_device_id_len
@@ -35,44 +31,69 @@ alter table public.transactions
 
 -- View v_transactions: tambahkan kolom baru di akhir agar kompatibel dengan kueri lama.
 create or replace view public.v_transactions with (security_invoker = true) as
-select t.id, t.organization_id, t.cash_session_id, t.receipt_no, t.status, t.total_amount,
-       t.amount_received, t.change_amount, t.has_oversell, t.oversell_reason,
-       t.created_by, public.display_name(t.created_by) as created_by_name, t.created_at,
-       t.voided_by, public.display_name(t.voided_by) as voided_by_name, t.voided_at, t.void_reason,
-       coalesce((select sum(i.quantity) from public.transaction_items i where i.transaction_id = t.id), 0)::integer as item_count,
-       t.client_created_at, t.synced_at, t.device_id
+select
+    t.id, t.organization_id, t.cash_session_id, t.receipt_no, t.status, t.total_amount,
+    t.amount_received, t.change_amount, t.has_oversell, t.oversell_reason,
+    t.created_by, public.display_name(t.created_by) as created_by_name, t.created_at,
+    t.voided_by, public.display_name(t.voided_by) as voided_by_name,
+    t.voided_at, t.void_reason,
+    coalesce((
+        select sum(i.quantity)
+        from public.transaction_items i
+        where i.transaction_id = t.id
+    ), 0)::integer as item_count,
+    coalesce(t.client_created_at, t.created_at) as client_created_at,
+    coalesce(t.synced_at, t.created_at) as synced_at,
+    t.device_id
 from public.transactions t;
 
 -- ---------------------------------------------------------------------------
 -- 3. Payload struk menyertakan client_created_at dan synced_at
 -- ---------------------------------------------------------------------------
-create or replace function public._sale_payload(p_transaction_id uuid, p_replayed boolean)
+create or replace function public._sale_payload(
+    p_transaction_id uuid,
+    p_replayed boolean
+)
 returns jsonb
 language sql
 stable
 security definer
 set search_path = ''
 as $$
-  select jsonb_build_object(
-    'transaction_id', t.id,
-    'receipt_no', t.receipt_no,
-    'status', t.status,
-    'total_amount', t.total_amount,
-    'amount_received', t.amount_received,
-    'change_amount', t.change_amount,
-    'has_oversell', t.has_oversell,
-    'created_at', t.created_at,
-    'client_created_at', t.client_created_at,
-    'synced_at', t.synced_at,
-    'created_by_name', (select p.full_name from public.profiles p where p.id = t.created_by),
-    'replayed', p_replayed,
-    'items', coalesce((
-      select jsonb_agg(jsonb_build_object('product_id', i.product_id, 'product_name', i.product_name,
-                                          'unit_price', i.unit_price, 'quantity', i.quantity,
-                                          'subtotal', i.subtotal) order by i.product_name)
-      from public.transaction_items i where i.transaction_id = t.id), '[]'::jsonb)
-  )
-  from public.transactions t where t.id = p_transaction_id;
+    select jsonb_build_object(
+        'transaction_id', t.id,
+        'receipt_no', t.receipt_no,
+        'status', t.status,
+        'total_amount', t.total_amount,
+        'amount_received', t.amount_received,
+        'change_amount', t.change_amount,
+        'has_oversell', t.has_oversell,
+        'created_at', t.created_at,
+        'client_created_at', coalesce(t.client_created_at, t.created_at),
+        'synced_at', coalesce(t.synced_at, t.created_at),
+        'created_by_name', (
+            select p.full_name
+            from public.profiles p
+            where p.id = t.created_by
+        ),
+        'replayed', p_replayed,
+        'items', coalesce((
+            select jsonb_agg(
+                jsonb_build_object(
+                    'product_id', i.product_id,
+                    'product_name', i.product_name,
+                    'unit_price', i.unit_price,
+                    'quantity', i.quantity,
+                    'subtotal', i.subtotal
+                )
+                order by i.product_name
+            )
+            from public.transaction_items i
+            where i.transaction_id = t.id
+        ), '[]'::jsonb)
+    )
+    from public.transactions t
+    where t.id = p_transaction_id;
 $$;
 
 -- ---------------------------------------------------------------------------
