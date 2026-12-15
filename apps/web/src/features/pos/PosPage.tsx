@@ -97,6 +97,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   const [payError, setPayError] = useState<string>();
   const [done, setDone] = useState<Done | null>(null);
   const [saved, setSaved] = useState<SaleResult[]>([]);
+  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false,);
   const keysRef = useRef<Record<string, KeyState>>({});
   const searchRef = useRef<HTMLInputElement>(null);
   const cartRef = useRef<HTMLElement>(null);
@@ -217,12 +218,19 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
   useEffect(() => {
     void reload();
-    const onOnline = () => void reload();
+  
+    const onOnline = () => {
+      setIsOnline(true);
+      void reload();
+    };
+    const onOffline = () => setIsOnline(false);
     const onSyncDone = () => void reload();
     window.addEventListener('online', onOnline);
+    window.addEventListener('offline', onOffline);
     window.addEventListener('wahidiyah:sync-complete', onSyncDone);
     return () => {
       window.removeEventListener('online', onOnline);
+      window.removeEventListener('offline', onOffline);
       window.removeEventListener('wahidiyah:sync-complete', onSyncDone);
     };
   }, [reload]);
@@ -241,12 +249,18 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   const total = cartTotal(cart);
   const short = shortfallLines(cart);
   const lockedInCart = cart.filter((l) => isLocked(l.orgId) || isSessionUnknownOffline(l.orgId));
-  const blockedByStock = short.some((l) => !canOversellOrg(l.orgId));
-  const canPay = cart.length > 0 && lockedInCart.length === 0 && !blockedByStock;
-  const allLocked =
-    sellable.length > 0 &&
-    sellable.every((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
-  const someLocked = sellable.some((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
+  const blockedByStock =
+  isOnline && short.some((l) => !canOversellOrg(l.orgId));
+
+const canPay = cart.length > 0 && lockedInCart.length === 0 && !blockedByStock;
+
+const allLocked =
+  sellable.length > 0 &&
+  sellable.every((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
+
+const someLocked = sellable.some(
+  (o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId),
+);
 
   // Pintasan: "/" fokus pencarian, F2 bayar.
   useEffect(() => {
@@ -319,14 +333,15 @@ function PosScreen({ orgId }: { orgId: string | null }) {
     setBusy(true);
     setPayError(undefined);
 
-    const isOnline = typeof navigator === 'undefined' || navigator.onLine !== false;
     const okSales: DoneEntry[] = [];
     const failed: Array<{ orgCode: string; message: string; canQueueOffline?: boolean }> = [];
 
     // Satu penjualan per organisasi (organization_id tidak pernah dicampur); berurutan agar pesan jelas.
     for (const [i, g] of groups.entries()) {
       const hasGroupOversell = g.lines.some((l) => l.qty > l.stock);
-      const groupReason = hasGroupOversell ? reason : null;
+      const groupReason = hasGroupOversell
+        ? reason ?? (isOnline ? null : 'Penjualan offline; alasan otomatis saat transaksi dibuat.')
+        : null;
       const key = nextKey(
         keysRef.current[g.orgId] ?? null,
         cartSignature(g.lines, groupReason ?? ''),
@@ -849,8 +864,9 @@ function PosScreen({ orgId }: { orgId: string | null }) {
       {paying ? (
         <PaymentDialog
           total={total}
-          needsReason={short.length > 0}
-          busy={busy}
+          needsReason={short.length > 0 &&
+            (typeof navigator === 'undefined' || navigator.onLine !== false)
+          }          busy={busy}
           error={payError}
           onClose={() => {
             setPaying(false);

@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { LinkProps } from 'react-router-dom';
-import { buttonClass } from './Button';
-import type { ButtonSize, ButtonVariant } from './Button';
+import { buttonClass } from './buttonStyles';
+import type { ButtonSize, ButtonVariant } from './buttonStyles';
 
 export interface ButtonLinkProps extends LinkProps {
   variant?: ButtonVariant;

@@ -75,7 +75,6 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
 /** W-02. Penjualan terpisah dari saldo kas; modal tidak tampil sebagai pendapatan. */
 export function DashboardPage() {
   const { context, selectedOrgId: orgId } = useAuth();
-  const org = context?.memberships.find((m) => m.organization_id === orgId);
   const quickMenus = context
     ? visibleMenus(context, orgId)
         .map((id) => MENU[id])
@@ -84,13 +83,24 @@ export function DashboardPage() {
   const [range, setRange] = useState<RangeKind>('today');
   const [state, setState] = useState<State>({ phase: 'loading' });
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (showNotification = false) => {
     setState({ phase: 'loading' });
     const { fromIso, toIso } = rangeFor(range);
     const res = await dashboardSummary(orgId, fromIso, toIso);
-    setState(
-      res.ok ? { phase: 'ready', data: res.data } : { phase: 'error', message: res.message },
-    );
+  
+    if (res.ok) {
+      setState({ phase: 'ready', data: res.data });
+  
+      if (showNotification) {
+        showToast('success', 'Dashboard berhasil diperbarui.');
+      }
+    } else {
+      setState({ phase: 'error', message: res.message });
+  
+      if (showNotification) {
+        showToast('error', res.message);
+      }
+    }
   }, [orgId, range]);
 
   useEffect(() => {
@@ -160,7 +170,7 @@ export function DashboardPage() {
           className="rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger"
         >
           {state.phase === 'error' ? state.message : ''}{' '}
-          <Button variant="secondary" onClick={() => void load()}>
+          <Button variant="secondary" onClick={() => void load(true)}>
             Coba lagi
           </Button>
         </div>
