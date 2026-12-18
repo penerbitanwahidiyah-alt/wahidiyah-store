@@ -116,6 +116,12 @@
   }
 }
 
+/* Ukuran kertas printer thermal: 80 × 3276 mm. */
+@page {
+  size: 80mm 3276mm;
+  margin: 0;
+}
+
 /* Struk digital: hanya area struk yang dicetak (D-008). */
 @media print {
   body * {
@@ -129,7 +135,9 @@
     position: absolute;
     left: 0;
     top: 0;
+    box-sizing: border-box;
     width: 80mm;
+    margin: 0;
     padding: 4mm;
     background: #fff;
     color: #000;
