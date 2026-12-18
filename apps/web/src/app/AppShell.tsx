@@ -1,5 +1,5 @@
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { canUseCombined, visibleMenus } from '@wahidiyah/shared';
 import {
   LogOut,
@@ -7,7 +7,8 @@ import {
   X,
   ChevronRight,
 } from 'lucide-react';
-import { NavLink, Outlet, useLocation } from 'react-router-dom';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { Button } from '../components/ui';
 import { cn } from '../lib/cn';
 import { SyncStatusChip } from '../offline/SyncStatusChip';
@@ -17,6 +18,13 @@ import { MENU } from './menu';
 import { SessionChip } from './SessionChip';
 import storeLogo from '../assets/logo-wahidiyah-store.png';
 import { ToastContainer } from '../components/ui/ToastContainer';
+
+/** Padanan `--ease-soft` di index.css: cubic-bezier(0.2, 0, 0, 1). */
+const EASE_SOFT: [number, number, number, number] = [0.2, 0, 0, 1];
+
+/** Elemen yang boleh menerima fokus di dalam drawer (untuk perangkap Tab). */
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
  * Kerangka aplikasi:
@@ -35,7 +43,12 @@ export function AppShell() {
   } = useAuth();
 
   const { pathname } = useLocation();
+  // Elemen halaman aktif. Disimpan sebagai elemen (bukan <Outlet />) supaya halaman lama yang
+  // sedang animasi keluar tetap menampilkan kontennya sendiri, bukan konten halaman baru.
+  const outlet = useOutlet();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const reduceMotion = useReducedMotion();
 
   const orgIdsKey = context?.memberships.map((m) => m.organization_id).join(',') ?? '';
   const orgIds = useMemo(() => (orgIdsKey ? orgIdsKey.split(',') : []), [orgIdsKey]);
@@ -45,6 +58,79 @@ export function AppShell() {
     if (!userId) return;
     return startSyncEngine({ userId, organizationIds: orgIds });
   }, [userId, orgIds]);
+
+  // Drawer tertutup otomatis saat rute berubah (termasuk tombol Back/Forward browser).
+  useEffect(() => {
+    setMobileMenuOpen(false);
+  }, [pathname]);
+
+  // Selama drawer mobile terbuka: kunci scroll latar, Escape menutup, Tab terjebak di dalam drawer,
+  // fokus dipindah ke drawer lalu dikembalikan ke pemicu saat ditutup, dan drawer menutup bila
+  // layar melebar ke desktop. Semua dibersihkan di cleanup (aman untuk StrictMode).
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const panel = drawerRef.current;
+    const previouslyFocused =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    panel?.focus();
+
+    const { body } = document;
+    const previousOverflow = body.style.overflow;
+    const previousPaddingRight = body.style.paddingRight;
+    const scrollbarWidth = window.innerWidth - document.documentElement.clientWidth;
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setMobileMenuOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !panel) return;
+
+      const focusable = Array.from(panel.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
+        event.preventDefault();
+        panel.focus();
+        return;
+      }
+      const active = document.activeElement;
+      if (!panel.contains(active)) {
+        event.preventDefault();
+        first.focus();
+      } else if (event.shiftKey && (active === first || active === panel)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && active === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+
+    const desktopQuery =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(min-width: 1024px)') : null;
+    const onDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+    desktopQuery?.addEventListener('change', onDesktop);
+
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      desktopQuery?.removeEventListener('change', onDesktop);
+      body.style.overflow = previousOverflow;
+      body.style.paddingRight = previousPaddingRight;
+      previouslyFocused?.focus();
+    };
+  }, [mobileMenuOpen]);
+
+  const drawerEnter = { duration: reduceMotion ? 0 : 0.2, ease: EASE_SOFT };
+  const drawerExit = { duration: reduceMotion ? 0 : 0.16, ease: EASE_SOFT };
+  const pageEnter = { duration: reduceMotion ? 0 : 0.16, ease: EASE_SOFT };
+  const pageExit = { duration: reduceMotion ? 0 : 0.12, ease: EASE_SOFT };
 
   if (!context) return null;
 
@@ -317,35 +403,56 @@ export function AppShell() {
 
         {/* Isi halaman */}
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          <div
-            key={pathname}
-            className="motion-rise-in"
-          >
-            <Outlet />
-          </div>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={pathname}
+              data-page-transition=""
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1, transition: pageEnter }}
+              exit={{ opacity: 0, transition: pageExit }}
+            >
+              {outlet}
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 
       {/* Sidebar mobile */}
-      {!kasirMode && mobileMenuOpen && (
-        <div className="fixed inset-0 z-50 flex lg:hidden">
-          <button
-            type="button"
-            aria-label="Tutup menu navigasi"
-            className="absolute inset-0 bg-black/60 backdrop-blur-sm"
-            onClick={() => setMobileMenuOpen(false)}
-          />
-
+      <AnimatePresence>
+        {!kasirMode && mobileMenuOpen && (
           <div
-            role="dialog"
-            aria-modal="true"
-            aria-label="Menu navigasi"
-            className="relative z-10 h-full animate-in slide-in-from-left duration-200"
+            key="mobile-drawer"
+            className="fixed inset-0 z-50 flex overflow-hidden lg:hidden"
           >
-            {renderSidebar(true)}
+            <motion.button
+              type="button"
+              aria-label="Tutup menu navigasi"
+              tabIndex={-1}
+              className="absolute inset-0 bg-black/60"
+              onClick={() => setMobileMenuOpen(false)}
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0, transition: drawerExit }}
+              transition={drawerEnter}
+            />
+
+            <motion.div
+              ref={drawerRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="Menu navigasi"
+              tabIndex={-1}
+              className="relative z-10 h-full outline-none"
+              initial={{ x: '-100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '-100%', transition: drawerExit }}
+              transition={drawerEnter}
+            >
+              {renderSidebar(true)}
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
 <ToastContainer />
 

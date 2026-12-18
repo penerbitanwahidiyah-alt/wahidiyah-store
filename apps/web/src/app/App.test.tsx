@@ -1,5 +1,5 @@
 import userEvent from '@testing-library/user-event';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
   authValue,
@@ -120,12 +120,15 @@ describe('App (routing dan guard)', () => {
       authValue({ context: superAdminCtx, selectedOrgId: ORG_A }),
       '/dashboard',
     );
-    const before = container.querySelector('main > div.motion-rise-in');
+    const before = container.querySelector('main > div[data-page-transition]');
     expect(before).not.toBeNull();
     await userEvent.click(screen.getByRole('link', { name: 'Produk' }));
-    const after = container.querySelector('main > div.motion-rise-in');
-    expect(after).not.toBeNull();
-    expect(after).not.toBe(before); // elemen baru: animasi masuk diputar ulang
+    // Mode "wait": halaman lama keluar dulu (±120 ms), baru halaman baru dipasang.
+    await waitFor(() => {
+      const after = container.querySelector('main > div[data-page-transition]');
+      expect(after).not.toBeNull();
+      expect(after).not.toBe(before); // elemen baru: animasi masuk diputar ulang
+    });
   });
 
   it('/laporan membuka halaman Laporan untuk Super Admin', () => {
