@@ -23,53 +23,85 @@ export function Receipt({ data }: { data: ReceiptData }) {
 
   return (
     <div>
-      <div className="print-area mx-auto w-full max-w-xs rounded-md border border-border bg-white p-4 font-mono text-caption text-black">
-        <p className="text-center text-body font-bold">{STORE_INFO.name}</p>
+<div className="print-area mx-auto w-full max-w-xs bg-white p-4 font-mono text-caption text-black">
+  {/* IDENTITAS TOKO */}
+  <div className="mb-3 text-center">
+    <p className="text-body font-bold tracking-wide">
+      {STORE_INFO.name}
+    </p>
+    {STORE_INFO.address ? (
+      <p className="mt-1">{STORE_INFO.address}</p>
+    ) : null}
+    {STORE_INFO.phone ? (
+      <p>Telp: {STORE_INFO.phone}</p>
+    ) : null}
+  </div>
 
-        {STORE_INFO.address ? <p className="text-center">{STORE_INFO.address}</p> : null}
+  <hr className="my-2 border-dashed border-black" />
 
-        {STORE_INFO.phone ? <p className="text-center">Telp: {STORE_INFO.phone}</p> : null}
-
-        <p className="text-center">No. {data.receiptNo}</p>
-        <p className="text-center">{data.createdAt}</p>
-        {data.cashier ? <p className="text-center">Kasir: {data.cashier}</p> : null}
-        {data.voided ? <p className="my-1 text-center font-bold">*** DIBATALKAN ***</p> : null}
-        {data.pendingSync ? (
-          <p className="my-1 text-center font-bold">*** MENUNGGU SINKRONISASI ***</p>
-        ) : null}
-        <hr className="my-2 border-dashed" />
-        <ul>
-          {data.items.map((i, idx) => (
-            <li key={`${i.source ?? ''}-${i.name}-${idx}`} className="mb-1">
-              <div>
-                {i.name}
-                {i.source ? ` (${i.source})` : ''}
-              </div>
-              <div className="flex justify-between">
-                <span>
-                  {i.qty} x {formatIDR(i.unitPrice)}
-                </span>
-                <span>{formatIDR(i.subtotal)}</span>
-              </div>
-            </li>
-          ))}
-        </ul>
-        <hr className="my-2 border-dashed" />
-        <div className="flex justify-between font-bold">
-          <span>Total</span>
-          <span>{formatIDR(data.total)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>Tunai</span>
-          <span>{formatIDR(data.received)}</span>
-        </div>
-        <div className="flex justify-between">
-          <span>Kembali</span>
-          <span>{formatIDR(data.change)}</span>
-        </div>
-        <hr className="my-2 border-dashed" />
-        <p className="text-center">{STORE_INFO.footer}</p>
+  {/* INFORMASI TRANSAKSI */}
+  <div className="my-2 space-y-1">
+    <div className="flex justify-between gap-2">
+      <span>No. Struk</span>
+      <span className="font-bold">{data.receiptNo}</span>
+    </div>
+    <div className="flex justify-between gap-2">
+      <span>Tanggal</span>
+      <span>{data.createdAt}</span>
+    </div>
+    {data.cashier ? (
+      <div className="flex justify-between gap-2">
+        <span>Kasir</span>
+        <span>{data.cashier}</span>
       </div>
+    ) : null}
+  </div>
+
+  <hr className="my-2 border-dashed border-black" />
+
+  {/* DAFTAR BARANG */}
+  <div className="my-3 space-y-3">
+    {data.items.map((i, idx) => (
+      <div key={`${i.source ?? ''}-${i.name}-${idx}`}>
+        <p className="font-bold">{i.name}</p>
+        {i.source ? (
+          <p className="text-[10px]">ID: {i.source}</p>
+        ) : null}
+        <div className="mt-1 flex justify-between gap-2">
+          <span>
+            {i.qty} x {formatIDR(i.unitPrice)}
+          </span>
+          <span className="font-bold">{formatIDR(i.subtotal)}</span>
+        </div>
+      </div>
+    ))}
+  </div>
+
+  <hr className="my-2 border-dashed border-black" />
+
+  {/* PEMBAYARAN */}
+  <div className="my-3 space-y-2">
+    <div className="flex items-center justify-between font-bold">
+      <span>TOTAL</span>
+      <span className="text-body">{formatIDR(data.total)}</span>
+    </div>
+    <div className="flex justify-between">
+      <span>Tunai</span>
+      <span>{formatIDR(data.received)}</span>
+    </div>
+    <div className="flex justify-between">
+      <span>Kembali</span>
+      <span>{formatIDR(data.change)}</span>
+    </div>
+  </div>
+
+  <hr className="my-2 border-dashed border-black" />
+
+  {/* PENUTUP */}
+  <div className="mt-3 text-center">
+    <p className="font-bold">{STORE_INFO.footer}</p>
+  </div>
+</div>
       <div className="mt-3 flex justify-center gap-2">
         <Button variant="secondary" onClick={() => window.print()}>
           <Printer className="h-4 w-4" aria-hidden="true" />
