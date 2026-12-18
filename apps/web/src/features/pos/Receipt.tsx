@@ -41,10 +41,15 @@ export function Receipt({ data }: { data: ReceiptData }) {
 
   {/* INFORMASI TRANSAKSI */}
   <div className="my-2 space-y-1">
-    <div className="flex justify-between gap-2">
-      <span>No. Struk</span>
-      <span className="font-bold">{data.receiptNo}</span>
-    </div>
+  <div className="flex justify-between gap-2">
+    <span>No. Struk</span>
+    <span className="font-bold">{data.receiptNo}</span>
+  </div>
+  {data.voided ? (
+    <p className="py-2 text-center font-bold tracking-wider">
+      *** DIBATALKAN ***
+    </p>
+  ) : null}
     <div className="flex justify-between gap-2">
       <span>Tanggal</span>
       <span>{data.createdAt}</span>

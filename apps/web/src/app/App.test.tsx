@@ -1,6 +1,7 @@
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import type * as FinanceServices from '../services/finance';
 import {
   authValue,
   kasirCtx,
@@ -11,12 +12,41 @@ import {
   financeCtx,
   viewerCtx,
 } from '../test/helpers';
+vi.mock('../services/finance', async (importOriginal) => {
+  const actual = await importOriginal<typeof FinanceServices>();
+
+  return {
+    ...actual,
+
+    listFundBalances: async () => ({
+      ok: false as const,
+      message: 'Aplikasi belum dikonfigurasi.',
+    }),
+
+    listExpenseCategories: async () => ({
+      ok: false as const,
+      message: 'Aplikasi belum dikonfigurasi.',
+    }),
+
+    currentSessionStatus: async () => ({
+      ok: false as const,
+      message: 'Aplikasi belum dikonfigurasi.',
+    }),
+  };
+});
 import { App } from './App';
 
 describe('App (routing dan guard)', () => {
   it('belum login: diarahkan ke halaman Masuk', () => {
     renderWithAuth(<App />, authValue({ status: 'signed_out', context: null }), '/produk');
-    expect(screen.getByRole('heading', { name: 'Masuk' })).toBeInTheDocument();
+  
+    expect(
+      screen.getByRole('heading', { name: 'Selamat datang' }),
+    ).toBeInTheDocument();
+  
+    expect(
+      screen.getByRole('button', { name: 'Masuk' }),
+    ).toBeInTheDocument();
   });
 
   it('config belum diisi: pesan konfigurasi', () => {
@@ -58,7 +88,9 @@ describe('App (routing dan guard)', () => {
     expect(screen.getByRole('navigation', { name: 'Navigasi utama' })).toHaveTextContent(
       'Pengguna',
     );
-    expect(screen.getByRole('option', { name: 'Gabungan' })).toBeInTheDocument();
+    expect(
+      screen.getAllByRole('option', { name: 'Gabungan' }),
+    ).toHaveLength(2);
   });
 
   it('Super Admin membuka Pengaturan dan Organisasi; Admin ditolak', () => {

@@ -6,6 +6,8 @@ import {
   Menu as MenuIcon,
   X,
   ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NavLink, useLocation, useOutlet } from 'react-router-dom';
@@ -47,9 +49,9 @@ export function AppShell() {
   // sedang animasi keluar tetap menampilkan kontennya sendiri, bukan konten halaman baru.
   const outlet = useOutlet();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   const reduceMotion = useReducedMotion();
-
   const orgIdsKey = context?.memberships.map((m) => m.organization_id).join(',') ?? '';
   const orgIds = useMemo(() => (orgIdsKey ? orgIdsKey.split(',') : []), [orgIdsKey]);
   const userId = context?.profile.id ?? '';
@@ -147,16 +149,25 @@ export function AppShell() {
   const fullName = context.profile.full_name || 'Admin';
   const initial = fullName.charAt(0).toUpperCase();
 
-  const renderSidebar = (mobile = false) => (
-    <aside
-      className={cn(
-        'flex h-full w-72 shrink-0 flex-col',
-        'bg-neutral-950 text-white',
-        mobile ? 'shadow-2xl' : 'sticky top-0 h-screen w-64',
-      )}
-    >
+  const renderSidebar = (mobile = false, collapsed = false) => (
+<aside
+  className={cn(
+    'flex h-full shrink-0 flex-col bg-neutral-950 text-white',
+    mobile
+      ? 'w-72 shadow-2xl'
+      : cn(
+          'sticky top-0 h-screen transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+          collapsed ? 'w-20' : 'w-64',
+        ),
+  )}
+>
       {/* Identitas toko */}
-      <div className="flex items-center gap-3 border-b border-white/10 px-5 py-6">
+      <div
+  className={cn(
+'flex h-20 shrink-0 items-center border-b border-white/10 px-5 py-3 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+    collapsed && !mobile ? 'justify-center px-2' : 'gap-3',
+  )}
+>
       <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white p-0">
         <img
           src={storeLogo}
@@ -164,14 +175,16 @@ export function AppShell() {
           className="h-full w-full rounded-2xl object-cover"
           />
       </div>
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-base font-bold tracking-tight">
-            Wahidiyah Store
-          </h2>
-          <p className="mt-1 text-xs text-neutral-400">
-            Sistem Kasir Digital
-          </p>
-        </div>
+      {(!collapsed || mobile) && (
+  <div className="min-w-0 flex-1">
+    <h2 className="truncate text-base font-bold tracking-tight">
+      Wahidiyah Store
+    </h2>
+    <p className="mt-1 text-xs text-neutral-400">
+      Sistem Kasir Digital
+    </p>
+  </div>
+)}
 
         {mobile && (
           <button
@@ -190,46 +203,63 @@ export function AppShell() {
         aria-label="Navigasi utama"
         className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5"
       >
-        <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-neutral-500">
-          Menu utama
-        </p>
+{(!collapsed || mobile) && (
+  <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-neutral-500">
+    Menu utama
+  </p>
+)}
 
         {menus.map((id) => {
           const item = MENU[id];
           const Icon = item.icon;
 
           return (
-            <NavLink
-              key={id}
-              to={item.path}
-              onClick={() => setMobileMenuOpen(false)}
-              className={({ isActive }) =>
-                cn(
-                  'flex min-h-11 items-center gap-3 rounded-xl px-4 py-2.5',
-                  'text-sm font-medium transition-all duration-200',
-                  isActive
-                    ? 'bg-white text-neutral-950 shadow-sm'
-                    : 'text-neutral-300 hover:bg-white/10 hover:text-white',
-                )
-              }
-            >
-              <Icon
-                className="h-5 w-5 shrink-0"
-                aria-hidden="true"
-              />
-              <span className="flex-1">{item.label}</span>
-            </NavLink>
+<NavLink
+  key={id}
+  to={item.path}
+  onClick={() => setMobileMenuOpen(false)}
+  title={collapsed && !mobile ? item.label : undefined}
+  className={({ isActive }) =>
+    cn(
+      'flex min-h-11 items-center rounded-xl py-2.5',
+      collapsed && !mobile
+        ? 'justify-center px-2'
+        : 'gap-3 px-4',
+      'text-sm font-medium transition-all duration-200',
+      isActive
+        ? 'bg-white text-neutral-950 shadow-sm'
+        : 'text-neutral-300 hover:bg-white/10 hover:text-white',
+    )
+  }
+>
+  <Icon
+    className="h-5 w-5 shrink-0"
+    aria-hidden="true"
+  />
+  {(!collapsed || mobile) && (
+    <span className="flex-1">{item.label}</span>
+  )}
+</NavLink>
           );
         })}
       </nav>
 
       {/* Profil dan informasi akun */}
       <div className="border-t border-white/10 p-3">
-        <div className="flex items-center gap-3 rounded-xl bg-white/5 p-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-neutral-950">
-            {initial}
-          </div>
+      <div
+        className={cn(
+          'flex items-center rounded-xl bg-white/5 p-3',
+          collapsed && !mobile ? 'justify-center' : 'gap-3',
+        )}
+      >
+        <div
+          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-neutral-950"
+          title={collapsed && !mobile ? fullName : undefined}
+        >
+          {initial}
+        </div>
 
+        {(!collapsed || mobile) && (
           <div className="min-w-0 flex-1">
             <p className="truncate text-sm font-medium text-white">
               {fullName}
@@ -238,16 +268,23 @@ export function AppShell() {
               Akun aktif
             </p>
           </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="mt-3 flex w-full items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-neutral-300 transition hover:bg-red-500/10 hover:text-red-400"
-        >
-          <LogOut size={18} aria-hidden="true" />
-          Keluar dari akun
-        </button>
+        )}
+      </div>
+      <button
+        type="button"
+        onClick={() => void signOut()}
+        aria-label="Keluar dari akun"
+        title={collapsed && !mobile ? 'Keluar dari akun' : undefined}
+        className={cn(
+          'mt-3 flex w-full items-center rounded-xl py-3 text-sm font-medium text-neutral-300 transition hover:bg-red-500/10 hover:text-red-400',
+          collapsed && !mobile
+            ? 'justify-center px-2'
+            : 'gap-3 px-4',
+        )}
+      >
+        <LogOut size={18} aria-hidden="true" />
+        {(!collapsed || mobile) && 'Keluar dari akun'}
+      </button>
       </div>
     </aside>
   );
@@ -257,18 +294,43 @@ export function AppShell() {
 
       {/* Sidebar desktop */}
       {!kasirMode && (
-        <div className="hidden lg:block">
-          {renderSidebar()}
+        <div
+          className={cn(
+            'hidden shrink-0 lg:block',
+            'transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            desktopSidebarCollapsed ? 'w-20' : 'w-64',
+          )}
+        >
+          {renderSidebar(false, desktopSidebarCollapsed)}
         </div>
       )}
-
       {/* Area utama */}
       <div className="flex min-w-0 flex-1 flex-col">
 
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex min-h-16 items-center justify-between gap-2 border-b border-border bg-bg px-4 pt-[env(safe-area-inset-top)] sm:gap-3 sm:px-6">
-
+        <header className="sticky top-0 z-30 flex h-20 min-h-20 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg px-4 pt-0 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
+            {/* Toggle sidebar desktop */}
+              <Button
+                variant="secondary"
+                size="icon"
+                className="hidden shrink-0 lg:inline-flex"
+                onClick={() =>
+                  setDesktopSidebarCollapsed((current) => !current)
+                }
+                aria-label={
+                  desktopSidebarCollapsed
+                    ? 'Perlebar sidebar'
+                    : 'Ciutkan sidebar'
+                }
+                aria-expanded={!desktopSidebarCollapsed}
+              >
+                {desktopSidebarCollapsed ? (
+                  <PanelLeftOpen size={20} aria-hidden="true" />
+                ) : (
+                  <PanelLeftClose size={20} aria-hidden="true" />
+                )}
+              </Button>
 
             {!kasirMode && (
               <Button
@@ -419,11 +481,14 @@ export function AppShell() {
 
       {/* Sidebar mobile */}
       <AnimatePresence>
-        {!kasirMode && mobileMenuOpen && (
-          <div
-            key="mobile-drawer"
-            className="fixed inset-0 z-50 flex overflow-hidden lg:hidden"
-          >
+  {!kasirMode && mobileMenuOpen && (
+    <motion.div
+      key="mobile-drawer"
+      className="fixed inset-0 z-50 flex overflow-hidden lg:hidden"
+      initial={{ opacity: 1 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0, transition: drawerExit }}
+    >
             <motion.button
               type="button"
               aria-label="Tutup menu navigasi"
@@ -449,10 +514,10 @@ export function AppShell() {
               transition={drawerEnter}
             >
               {renderSidebar(true)}
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
+              </motion.div>
+        </motion.div>
+      )}
+    </AnimatePresence>
 
 <ToastContainer />
 

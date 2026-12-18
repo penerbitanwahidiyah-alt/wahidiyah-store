@@ -137,7 +137,8 @@ describe('TransactionDetailPage (W-10)', () => {
     render();
     await userEvent.click(await screen.findByRole('button', { name: /Lihat struk/ }));
     const dialog = screen.getByRole('dialog');
-    expect(within(dialog).getByText('No. BTWP-00001')).toBeInTheDocument();
+    expect(within(dialog).getByText('No. Struk')).toBeInTheDocument();
+    expect(within(dialog).getByText('BTWP-00001'),).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: /Cetak/ })).toBeInTheDocument();
     expect(within(dialog).getByRole('button', { name: /Bagikan/ })).toBeInTheDocument();
   });

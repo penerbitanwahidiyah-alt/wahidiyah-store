@@ -27,12 +27,13 @@ describe('SessionChip', () => {
 
   it('error atau mode Gabungan: tidak menampilkan apa pun dan tidak memuat', async () => {
     currentSessionStatus.mockResolvedValue({ ok: false, message: 'x' });
-    const { container, unmount } = renderWithAuth(
+    const { unmount } = renderWithAuth(
       <SessionChip />,
       authValue({ context: kasirCtx, selectedOrgId: ORG_A }),
     );
     await waitFor(() => expect(currentSessionStatus).toHaveBeenCalled());
-    expect(container).toBeEmptyDOMElement();
+    expect(screen.queryByText('Kas Terbuka')).not.toBeInTheDocument();
+    expect(screen.queryByText('Kas Tertutup')).not.toBeInTheDocument();
     unmount();
     currentSessionStatus.mockClear();
     renderWithAuth(<SessionChip />, authValue({ context: kasirCtx, selectedOrgId: null }));

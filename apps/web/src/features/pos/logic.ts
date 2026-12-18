@@ -137,6 +137,7 @@ export function receiptText(r: ReceiptData): string {
     STORE_INFO.address,
     STORE_INFO.phone ? `Telp: ${STORE_INFO.phone}` : '',
     `No. ${r.receiptNo}`,
+    r.voided ? '*** DIBATALKAN ***' : '',
     r.createdAt,
     r.cashier ? `Kasir: ${r.cashier}` : '',
     '----------------',

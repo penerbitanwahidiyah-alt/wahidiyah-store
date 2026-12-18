@@ -280,8 +280,8 @@ export function TransactionDetailPage() {
               received: priceToMinor(tx.amount_received),
               change: priceToMinor(tx.change_amount),
               voided,
-            }}
-          />
+              }}
+              />
           <div className="mt-3 flex justify-end">
             <Button variant="secondary" onClick={() => setShowReceipt(false)}>
               Tutup
