@@ -472,40 +472,39 @@ export function LoginPage() {
               >
                 <form onSubmit={onSubmit} noValidate className="space-y-5">
 
-                  {/* EMAIL */}
-                  <div className="space-y-2">
-                    <label
-                      htmlFor="login-email"
-                      className="block pl-1 text-xs font-bold tracking-wide text-neutral-700"
-                    >
-                      ALAMAT EMAIL
-                    </label>
+                 {/* EMAIL */}
+<label
+  htmlFor="login-email"
+  className="block pl-1 text-xs font-bold tracking-wide text-neutral-700"
+>
+  ALAMAT EMAIL
+</label>
 
-                    <div className="group relative">
-                      <span className="pointer-events-none absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-200 text-neutral-500 transition-colors group-focus-within:bg-neutral-900 group-focus-within:text-white">
-                        <Mail className="h-4 w-4" />
-                      </span>
+<div className="group relative">
+  <span className="pointer-events-none absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-200 text-neutral-500 transition-colors group-focus-within:bg-neutral-900 group-focus-within:text-white">
+    <Mail className="h-4 w-4" />
+  </span>
 
-                      <input
-                        id="login-email"
-                        type="email"
-                        autoComplete="username"
-                        autoCapitalize="none"
-                        spellCheck={false}
-                        autoFocus
-                        value={email}
-                        disabled={submitting || success}
-                        onChange={(event) => setEmail(event.target.value)}
-                        placeholder="Masukkan email"
-                        className={`${INPUT_CLASS} pr-4`}
-                      />
-                    </div>
-                  </div>
+  <input
+    id="login-email"
+    type="email"
+    autoComplete="username"
+    autoCapitalize="none"
+    spellCheck={false}
+    autoFocus
+    value={email}
+    disabled={submitting || success}
+    onChange={(event) => setEmail(event.target.value)}
+    placeholder="Masukkan email"
+    className={`${INPUT_CLASS} pr-4`}
+  />
+</div>
 
                   {/* PASSWORD */}
                   <div className="space-y-2">
                     <label
                       htmlFor="login-password"
+                      aria-label="Kata sandi"
                       className="block pl-1 text-xs font-bold tracking-wide text-neutral-700"
                     >
                       KATA SANDI
@@ -623,7 +622,7 @@ export function LoginPage() {
                   {/* TOMBOL LOGIN */}
                   <motion.button
                     type="submit"
-                    disabled={submitting || success || !email.trim() || !password}
+                    disabled={submitting || success}
                     whileHover={
                       reduceMotion || submitting || success
                         ? undefined
@@ -658,15 +657,19 @@ export function LoginPage() {
                           Memverifikasi akun...
                         </motion.span>
                       ) : (
-                        <motion.span
-                          key="idle"
-                          initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-                          animate={{ opacity: 1, y: 0 }}
-                          className="flex items-center gap-2"
-                        >
-                          Masuk ke Dashboard
-                          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
-                        </motion.span>
+                    <motion.span
+                      key="idle"
+                      initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      className="flex items-center gap-2"
+                    >
+                <span className="sr-only">Masuk</span>
+                <span aria-hidden="true">Masuk ke Dashboard</span>
+                      <ArrowRight
+                        aria-hidden="true"
+                        className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                      />
+                    </motion.span>
                       )}
                     </AnimatePresence>
                   </motion.button>

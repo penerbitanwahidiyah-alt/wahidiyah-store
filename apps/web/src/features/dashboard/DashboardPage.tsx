@@ -1,4 +1,5 @@
 import { formatIDR, visibleMenus } from '@wahidiyah/shared';
+import {Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis,YAxis,} from 'recharts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
@@ -17,38 +18,81 @@ type State =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; data: DashboardData };
 
-/** Grafik batang SVG dengan tabel alternatif untuk keterbacaan (UI/UX 4.6). */
+/** Grafik penjualan Recharts dengan alternatif tabel untuk aksesibilitas. */
 function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
-  const max = Math.max(1, ...daily.map((d) => d.total));
-  const width = 100 / Math.max(1, daily.length);
+  const chartData = daily.map((d) => ({
+    ...d,
+    dateLabel: formatDateOnly(d.day),
+    sales: d.total,
+  }));
+
   return (
     <div>
-      <svg
+      <div
         role="img"
         aria-label="Grafik penjualan harian"
-        viewBox="0 0 100 40"
-        preserveAspectRatio="none"
-        className="h-40 w-full"
+        className="h-64 w-full"
       >
-        {daily.map((d, i) => {
-          const h = (d.total / max) * 36;
-          return (
-            <rect
-              key={d.day}
-              x={i * width + width * 0.15}
-              y={40 - h}
-              width={width * 0.7}
-              height={h}
-              fill={d.total === max ? 'var(--primary)' : '#858585'}
-              rx="0.5"
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart
+            data={chartData}
+            margin={{ top: 12, right: 12, left: 12, bottom: 8 }}
+          >
+            <CartesianGrid
+              strokeDasharray="3 3"
+              vertical={false}
+              stroke="var(--border)"
             />
-          );
-        })}
-      </svg>
+
+            <XAxis
+              dataKey="dateLabel"
+              tick={{ fontSize: 11 }}
+              tickLine={false}
+              axisLine={false}
+            />
+
+            <YAxis
+              tickFormatter={(value: number) =>
+                new Intl.NumberFormat('id-ID', {
+                  notation: 'compact',
+                  maximumFractionDigits: 1,
+                }).format(value)
+              }
+              tick={{ fontSize: 11 }}
+              tickLine={false}
+              axisLine={false}
+              width={55}
+            />
+
+            <Tooltip
+              formatter={(value) => [
+                formatIDR(priceToMinor(Number(value))),
+                'Penjualan',
+              ]}
+              labelFormatter={(label) => String(label)}
+              contentStyle={{
+                borderRadius: 12,
+                border: '1px solid var(--border)',
+                backgroundColor: 'var(--surface)',
+              }}
+            />
+
+            <Bar
+              dataKey="sales"
+              name="Penjualan"
+              fill="var(--primary)"
+              radius={[5, 5, 0, 0]}
+              maxBarSize={42}
+            />
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+
       <details className="mt-2">
         <summary className="cursor-pointer text-caption text-ink-muted">
           Lihat sebagai tabel
         </summary>
+
         <Table>
           <thead>
             <tr>
@@ -57,11 +101,14 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
               <Th className="text-right">Transaksi</Th>
             </tr>
           </thead>
+
           <tbody>
             {daily.map((d) => (
               <tr key={d.day}>
                 <Td>{formatDateOnly(d.day)}</Td>
-                <Td className="tabular text-right">{formatIDR(priceToMinor(d.total))}</Td>
+                <Td className="tabular text-right">
+                  {formatIDR(priceToMinor(d.total))}
+                </Td>
                 <Td className="tabular text-right">{d.count}</Td>
               </tr>
             ))}

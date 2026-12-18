@@ -18,7 +18,9 @@
     "motion": "^15.0.2",
     "react": "18",
     "react-dom": "18",
-    "react-router-dom": "7.18.3"  },
+    "react-router-dom": "7.18.3",
+    "recharts": "^3.11.3"
+  },
   "devDependencies": {
     "@testing-library/dom": "^10.4.2",
     "@testing-library/jest-dom": "^8.0.0",

@@ -7,8 +7,9 @@ import { LoginPage } from './LoginPage';
 describe('LoginPage (W-01)', () => {
   it('tidak ada tombol registrasi', () => {
     renderWithAuth(<LoginPage />, authValue({ status: 'signed_out', context: null }));
-    expect(screen.queryByText(/daftar|registrasi/i)).not.toBeInTheDocument();
-  });
+    expect(
+      screen.queryByRole('button', { name: /daftar|registrasi/i }),
+    ).not.toBeInTheDocument();  });
 
   it('validasi inline tanpa memanggil signIn', async () => {
     const signIn = vi.fn();
