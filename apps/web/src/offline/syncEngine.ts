@@ -27,6 +27,7 @@ import type {
 const PERIODIC_SYNC_MS = 30_000;
 const MASTER_REFRESH_INTERVAL_MS = 5 * 60_000;
 const LOCK_TTL_MS = 45_000;
+const STALE_SYNCING_MS = LOCK_TTL_MS * 2;
 const BASE_BACKOFF_MS = 2_000;
 const MAX_BACKOFF_MS = 300_000;
 
@@ -238,6 +239,30 @@ async function acquireIndexedDbLease(): Promise<boolean> {
     return true;
   });
 }
+async function renewIndexedDbLease(): Promise<boolean> {
+  if (!isIndexedDbSupported()) return false;
+
+  const db = getOfflineDb();
+  const now = Date.now();
+
+  return db.transaction('rw', [db.sync_metadata], async () => {
+    const row = await db.sync_metadata.get('sync_lock');
+    const lock = row?.value as { ownerId: string; expiresAt: number } | undefined;
+
+    if (lock?.ownerId !== tabOwnerId) return false;
+
+    await db.sync_metadata.put({
+      key: 'sync_lock',
+      value: {
+        ownerId: tabOwnerId,
+        expiresAt: now + LOCK_TTL_MS,
+      },
+      updated_at: new Date(now).toISOString(),
+    });
+
+    return true;
+  });
+}
 
 async function releaseIndexedDbLease(): Promise<void> {
   if (!isIndexedDbSupported()) return;
@@ -251,38 +276,86 @@ async function releaseIndexedDbLease(): Promise<void> {
   }).catch(() => undefined);
 }
 
-async function withCrossTabLock(fn: () => Promise<SyncRunResult>): Promise<SyncRunResult> {
+async function withCrossTabLock(
+  fn: () => Promise<SyncRunResult>,
+): Promise<SyncRunResult> {
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
     let lockedResult: SyncRunResult | null = null;
+
     await navigator.locks.request(
       'wahidiyah_pos_sync_lock',
       { ifAvailable: true },
       async (lock) => {
         if (!lock) {
-          lockedResult = { processed: 0, synced: 0, failed: 0, conflicts: 0, skippedLocked: true };
+          lockedResult = {
+            processed: 0,
+            synced: 0,
+            failed: 0,
+            conflicts: 0,
+            skippedLocked: true,
+          };
           return;
         }
+
         lockedResult = await fn();
       },
     );
+
     return (
-      lockedResult ?? { processed: 0, synced: 0, failed: 0, conflicts: 0, skippedLocked: true }
+      lockedResult ?? {
+        processed: 0,
+        synced: 0,
+        failed: 0,
+        conflicts: 0,
+        skippedLocked: true,
+      }
     );
   }
 
   const acquired = await acquireIndexedDbLease();
+
   if (!acquired) {
-    return { processed: 0, synced: 0, failed: 0, conflicts: 0, skippedLocked: true };
+    return {
+      processed: 0,
+      synced: 0,
+      failed: 0,
+      conflicts: 0,
+      skippedLocked: true,
+    };
   }
+
+  const heartbeat = setInterval(() => {
+    void renewIndexedDbLease();
+  }, Math.floor(LOCK_TTL_MS / 3));
+
   try {
     return await fn();
   } finally {
+    clearInterval(heartbeat);
     await releaseIndexedDbLease();
   }
 }
 
-export async function refreshSyncSnapshot(userId?: string | null): Promise<SyncEngineState> {
+async function registerBackgroundSyncIfSupported(): Promise<void> {
+  try {
+    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.ready;
+      const syncMgr = (reg as ServiceWorkerRegistration & {
+        sync?: { register: (tag: string) => Promise<void> };
+      }).sync;
+      if (syncMgr) {
+        await syncMgr.register('wahidiyah-pos-sync');
+      }
+    }
+  } catch {
+    // Background Sync adalah peningkatan opsional; IndexedDB queue tetap mekanisme utama.
+  }
+}
+export async function refreshSyncSnapshot(
+  userId?: string | null,
+): Promise<SyncEngineState> {
   const uid = userId ?? activeUserId ?? undefined;
+
   const [summary, lastSync, lastMaster, storageHealth, logs] = await Promise.all([
     getSyncQueueSummary(uid),
     getSyncMeta<string>('last_successful_sync_at'),
@@ -301,6 +374,7 @@ export async function refreshSyncSnapshot(userId?: string | null): Promise<SyncE
           : 'idle';
 
   const isOnline = typeof navigator === 'undefined' ? true : navigator.onLine !== false;
+
   updateState({
     isOnline,
     phase,
@@ -315,23 +389,8 @@ export async function refreshSyncSnapshot(userId?: string | null): Promise<SyncE
     storageHealth,
     logs,
   });
-  return currentState;
-}
 
-async function registerBackgroundSyncIfSupported(): Promise<void> {
-  try {
-    if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.ready;
-      const syncMgr = (reg as ServiceWorkerRegistration & {
-        sync?: { register: (tag: string) => Promise<void> };
-      }).sync;
-      if (syncMgr) {
-        await syncMgr.register('wahidiyah-pos-sync');
-      }
-    }
-  } catch {
-    // Background Sync adalah peningkatan opsional; IndexedDB queue tetap mekanisme utama.
-  }
+  return currentState;
 }
 
 /**
