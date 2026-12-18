@@ -118,7 +118,7 @@
 
 /* Ukuran kertas printer thermal: 80 × 3276 mm. */
 @page {
-  size: 80mm 210mm;
+  size: 80mm auto;
   margin: 0;
 }
 
