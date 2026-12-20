@@ -80,3 +80,39 @@ describe('AppShell: drawer navigasi mobile', () => {
     }
   });
 });
+
+describe('AppShell: transisi halaman', () => {
+  const pageWrappers = () => document.querySelectorAll('[data-page-transition]');
+  // Sidebar desktop dan drawer sama-sama berisi tautan menu; jsdom tidak menerapkan CSS Tailwind,
+  // jadi ambil tautan pertama (sidebar desktop).
+  const menuLink = (name: string) => screen.getAllByRole('link', { name })[0] as HTMLElement;
+
+  it('berpindah rute tanpa meninggalkan halaman lama', async () => {
+    renderShell();
+    await userEvent.click(menuLink('Produk'));
+
+    await waitFor(
+      () => {
+        expect(pageWrappers()).toHaveLength(1);
+        expect(menuLink('Produk')).toHaveAttribute('aria-current', 'page');
+      },
+      { timeout: 2000 },
+    );
+  });
+
+  it('navigasi cepat berulang berakhir di rute terakhir dan tidak menumpuk', async () => {
+    renderShell();
+    await userEvent.click(menuLink('Produk'));
+    await userEvent.click(menuLink('Dashboard'));
+    await userEvent.click(menuLink('Produk'));
+
+    await waitFor(
+      () => {
+        expect(pageWrappers()).toHaveLength(1);
+        expect(menuLink('Produk')).toHaveAttribute('aria-current', 'page');
+      },
+      { timeout: 2000 },
+    );
+    expect(menuLink('Dashboard')).not.toHaveAttribute('aria-current', 'page');
+  });
+});

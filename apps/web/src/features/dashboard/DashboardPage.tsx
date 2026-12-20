@@ -1,11 +1,13 @@
 import { formatIDR, visibleMenus } from '@wahidiyah/shared';
-import {Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis,YAxis,} from 'recharts';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
 import { MENU } from '../../app/menu';
-import { Button, MetricCard, Skeleton } from '../../components/ui';
-import { Table, Td, Th } from '../../components/ui';
+import { Button, MetricCard, Skeleton, Table, Td, Th } from '../../components/ui';
+import MagicBento from '../../components/ui/MagicBento';
+import type { MagicBentoItem } from '../../components/ui/MagicBento';
 import { formatDateOnly, formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import { dashboardSummary } from '../../services/finance';
@@ -18,6 +20,25 @@ type State =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; data: DashboardData };
 
+/** Konfigurasi awal MagicBento untuk Akses cepat (kolom turun 4 → 2 → 1 mengikuti lebar kontainer). */
+const BENTO_ROW_HEIGHT = 140;
+const BENTO_GAP = 10;
+const BENTO_RADIUS = 16;
+
+/** Warna MagicBento mengikuti design token aplikasi; efek cahaya dan border glow tetap bawaan. */
+const BENTO_TOKENS = {
+  '--mb-surface': 'var(--surface)',
+  '--mb-edge': 'var(--border)',
+  '--mb-highlight': 'transparent',
+  '--mb-ink': 'var(--text)',
+  '--mb-muted': 'var(--text-muted)',
+  '--mb-focus': 'var(--primary)',
+} as CSSProperties;
+
+/** Efek sorot mengikuti kursor hanya relevan pada perangkat yang mendukung hover. */
+const canHover = () =>
+  typeof window === 'undefined' || window.matchMedia?.('(hover: hover)').matches !== false;
+
 /** Grafik penjualan Recharts dengan alternatif tabel untuk aksesibilitas. */
 function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
   const chartData = daily.map((d) => ({
@@ -28,25 +49,14 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
 
   return (
     <div>
-      <div
-        role="img"
-        aria-label="Grafik penjualan harian"
-        className="h-64 w-full"
-      >
+      <div role="img" aria-label="Grafik penjualan harian" className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart
-            data={chartData}
-            margin={{ top: 12, right: 12, left: 12, bottom: 8 }}
-          >
-            <CartesianGrid
-              strokeDasharray="3 3"
-              vertical={false}
-              stroke="var(--border)"
-            />
+          <BarChart data={chartData} margin={{ top: 12, right: 12, left: 12, bottom: 8 }}>
+            <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
 
             <XAxis
               dataKey="dateLabel"
-              tick={{ fontSize: 11 }}
+              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
               tickLine={false}
               axisLine={false}
             />
@@ -58,23 +68,23 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
                   maximumFractionDigits: 1,
                 }).format(value)
               }
-              tick={{ fontSize: 11 }}
+              tick={{ fontSize: 11, fill: 'var(--text-muted)' }}
               tickLine={false}
               axisLine={false}
               width={55}
             />
 
             <Tooltip
-              formatter={(value) => [
-                formatIDR(priceToMinor(Number(value))),
-                'Penjualan',
-              ]}
+              formatter={(value) => [formatIDR(priceToMinor(Number(value))), 'Penjualan']}
               labelFormatter={(label) => String(label)}
+              cursor={{ fill: 'var(--surface-2)' }}
               contentStyle={{
                 borderRadius: 12,
                 border: '1px solid var(--border)',
                 backgroundColor: 'var(--surface)',
+                color: 'var(--text)',
               }}
+              labelStyle={{ color: 'var(--text)' }}
             />
 
             <Bar
@@ -106,9 +116,7 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
             {daily.map((d) => (
               <tr key={d.day}>
                 <Td>{formatDateOnly(d.day)}</Td>
-                <Td className="tabular text-right">
-                  {formatIDR(priceToMinor(d.total))}
-                </Td>
+                <Td className="tabular text-right">{formatIDR(priceToMinor(d.total))}</Td>
                 <Td className="tabular text-right">{d.count}</Td>
               </tr>
             ))}
@@ -122,33 +130,63 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
 /** W-02. Penjualan terpisah dari saldo kas; modal tidak tampil sebagai pendapatan. */
 export function DashboardPage() {
   const { context, selectedOrgId: orgId } = useAuth();
-  const quickMenus = context
-    ? visibleMenus(context, orgId)
-        .map((id) => MENU[id])
-        .filter((m) => m.path !== '/dashboard')
-    : [];
+  const quickMenus = useMemo(
+    () =>
+      context
+        ? visibleMenus(context, orgId)
+            .map((id) => MENU[id])
+            .filter((m) => m.path !== '/dashboard')
+        : [],
+    [context, orgId],
+  );
+  const [hoverCapable] = useState(canHover);
+  // Kartu Akses cepat memakai MagicBento; seluruh kartu adalah Link (navigasi SPA, fokus keyboard).
+  const quickItems = useMemo<MagicBentoItem[]>(
+    () =>
+      quickMenus.map((m) => {
+        const Icon = m.icon;
+        return {
+          id: m.path,
+          content: (
+            <Link
+              to={m.path}
+              className="flex h-full cursor-pointer flex-col justify-between rounded-[var(--mb-inner-radius)] focus-visible:outline-none after:absolute after:inset-0 after:rounded-[var(--mb-radius)] focus-visible:after:outline focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-primary"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg">
+                <Icon className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span className="text-body-lg font-medium text-ink">Buka {m.label}</span>
+            </Link>
+          ),
+        };
+      }),
+    [quickMenus],
+  );
   const [range, setRange] = useState<RangeKind>('today');
   const [state, setState] = useState<State>({ phase: 'loading' });
 
-  const load = useCallback(async (showNotification = false) => {
-    setState({ phase: 'loading' });
-    const { fromIso, toIso } = rangeFor(range);
-    const res = await dashboardSummary(orgId, fromIso, toIso);
-  
-    if (res.ok) {
-      setState({ phase: 'ready', data: res.data });
-  
-      if (showNotification) {
-        showToast('success', 'Dashboard berhasil diperbarui.');
+  const load = useCallback(
+    async (showNotification = false) => {
+      setState({ phase: 'loading' });
+      const { fromIso, toIso } = rangeFor(range);
+      const res = await dashboardSummary(orgId, fromIso, toIso);
+
+      if (res.ok) {
+        setState({ phase: 'ready', data: res.data });
+
+        if (showNotification) {
+          showToast('success', 'Dashboard berhasil diperbarui.');
+        }
+      } else {
+        setState({ phase: 'error', message: res.message });
+
+        if (showNotification) {
+          showToast('error', res.message);
+        }
       }
-    } else {
-      setState({ phase: 'error', message: res.message });
-  
-      if (showNotification) {
-        showToast('error', res.message);
-      }
-    }
-  }, [orgId, range]);
+    },
+    [orgId, range],
+  );
 
   useEffect(() => {
     void load();
@@ -161,7 +199,7 @@ export function DashboardPage() {
     <div>
       <section
         aria-label="Sambutan dashboard"
-        className="motion-rise-in relative isolate overflow-hidden rounded-3xl bg-neutral-950 px-4 py-5 text-white shadow-lg sm:px-8 sm:py-9"
+        className="motion-rise-in sidebar-dark relative isolate overflow-hidden rounded-xl px-4 py-5 shadow-lg sm:px-8 sm:py-9"
       >
         <div
           aria-hidden="true"
@@ -175,23 +213,23 @@ export function DashboardPage() {
 
         <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
           <div className="max-w-2xl">
-            <p className="mb-3 text-xs uppercase tracking-[.18em] text-neutral-200">
+            <p className="mb-3 text-caption uppercase tracking-[.18em] text-ink-muted">
               Sistem kasir digital
             </p>
 
-            <h1 className="text-2xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="text-h1 tracking-tight text-ink sm:text-display">
               Selamat datang, {context?.profile.full_name || 'Admin'}.
             </h1>
 
-            <p className="mt-3 text-sm leading-6 text-neutral-300">
+            <p className="mt-3 text-body text-ink-muted">
               Pantau aktivitas toko, penjualan, dan persediaan dalam satu tampilan.
             </p>
           </div>
 
-          <label className="flex flex-col gap-2 text-sm text-neutral-200 sm:flex-row sm:items-center">
+          <label className="flex flex-col gap-2 text-body text-ink-muted sm:flex-row sm:items-center">
             Periode
             <select
-              className="h-10 rounded-lg border border-white/20 bg-neutral-900 px-3 text-white"
+              className="h-10 rounded-sm border border-border-strong bg-surface-2 px-3 text-ink"
               value={range}
               onChange={(e) => setRange(e.target.value as RangeKind)}
             >
@@ -214,7 +252,7 @@ export function DashboardPage() {
       ) : state.phase === 'error' || !d ? (
         <div
           role="alert"
-          className="rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger"
+          className="rounded-lg border border-danger bg-danger-soft p-4 text-danger"
         >
           {state.phase === 'error' ? state.message : ''}{' '}
           <Button variant="secondary" onClick={() => void load(true)}>
@@ -253,29 +291,23 @@ export function DashboardPage() {
           </div>
 
           {quickMenus.length > 0 ? (
-            <section
-              aria-label="Akses cepat"
-              className="mt-6 rounded-xl border border-border bg-surface p-4 sm:p-6"
-            >
-              <h2 className="text-h3">Akses cepat</h2>
-              <p className="mb-4 text-caption text-ink-muted">Pilih menu untuk mulai bekerja</p>
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-4">
-                {quickMenus.map((m) => {
-                  const Icon = m.icon;
-                  return (
-                    <Link
-                      key={m.path}
-                      to={m.path}
-                      className="flex items-center gap-3 rounded-xl border border-border bg-bg p-3 transition sm:p-4-colors duration-fast ease-soft hover:border-border-strong hover:bg-surface-2"
-                    >
-                      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary text-primary-fg">
-                        <Icon className="h-5 w-5" aria-hidden="true" />
-                      </span>
-                      <span className="text-body font-medium">Buka {m.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
+            <section aria-label="Akses cepat" className="mt-4">
+              <h2 className="text-body-lg font-semibold">Akses cepat</h2>
+              <p className="mb-3 text-xs text-ink-muted">
+                Pilih menu untuk mulai bekerja
+              </p>
+              <MagicBento
+                items={quickItems}
+                columns={4}
+                rowHeight={BENTO_ROW_HEIGHT}
+                gap={BENTO_GAP}
+                radius={BENTO_RADIUS}
+                theme="light"
+                enableBorderGlow={hoverCapable}
+                enableSpotlight={hoverCapable}
+                clickEffect
+                style={BENTO_TOKENS}
+              />
             </section>
           ) : null}
 

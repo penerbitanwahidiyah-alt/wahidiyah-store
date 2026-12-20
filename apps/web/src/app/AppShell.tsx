@@ -13,6 +13,7 @@ import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { NavLink, useLocation, useOutlet } from 'react-router-dom';
 import { Button } from '../components/ui';
 import { cn } from '../lib/cn';
+import { useLenis } from '../lib/useLenis';
 import { SyncStatusChip } from '../offline/SyncStatusChip';
 import { startSyncEngine } from '../offline/syncEngine';
 import { useAuth } from './auth/AuthContext';
@@ -23,6 +24,14 @@ import { ToastContainer } from '../components/ui/ToastContainer';
 
 /** Padanan `--ease-soft` di index.css: cubic-bezier(0.2, 0, 0, 1). */
 const EASE_SOFT: [number, number, number, number] = [0.2, 0, 0, 1];
+
+/** Transisi ciut/lebar sidebar desktop: satu durasi dan easing untuk semua bagian. */
+const SIDEBAR_TRANSITION =
+  'duration-[240ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
+
+/** Label yang memudar dan menyempit (bukan dicabut dari DOM) saat sidebar diciutkan. */
+const SIDEBAR_LABEL =
+  'overflow-hidden whitespace-nowrap transition-[opacity,max-width] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
 
 /** Elemen yang boleh menerima fokus di dalam drawer (untuk perangkap Tab). */
 const FOCUSABLE_SELECTOR =
@@ -129,6 +138,10 @@ export function AppShell() {
     };
   }, [mobileMenuOpen]);
 
+  // Smooth scroll hanya untuk mouse/trackpad, di luar POS (/kasir), dan bila reduced motion mati.
+  // Dipanggil setelah efek drawer supaya lebar scrollbar terbaca sebelum Lenis dihentikan.
+  useLenis(!reduceMotion && !pathname.startsWith('/kasir'), mobileMenuOpen);
+
   const drawerEnter = { duration: reduceMotion ? 0 : 0.2, ease: EASE_SOFT };
   const drawerExit = { duration: reduceMotion ? 0 : 0.16, ease: EASE_SOFT };
   const pageEnter = { duration: reduceMotion ? 0 : 0.16, ease: EASE_SOFT };
@@ -149,145 +162,149 @@ export function AppShell() {
   const fullName = context.profile.full_name || 'Admin';
   const initial = fullName.charAt(0).toUpperCase();
 
-  const renderSidebar = (mobile = false, collapsed = false) => (
-<aside
-  className={cn(
-    'flex h-full shrink-0 flex-col bg-neutral-950 text-white',
-    mobile
-      ? 'w-72 shadow-2xl'
-      : cn(
-          'sticky top-0 h-screen transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-          collapsed ? 'w-20' : 'w-64',
-        ),
-  )}
->
-      {/* Identitas toko */}
-      <div
-  className={cn(
-'flex h-20 shrink-0 items-center border-b border-white/10 px-5 py-3 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
-    collapsed && !mobile ? 'justify-center px-2' : 'gap-3',
-  )}
->
-      <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white p-0">
-        <img
-          src={storeLogo}
-          alt="Logo Wahidiyah Store"
-          className="h-full w-full rounded-2xl object-cover"
-          />
-      </div>
-      {(!collapsed || mobile) && (
-  <div className="min-w-0 flex-1">
-    <h2 className="truncate text-base font-bold tracking-tight">
-      Wahidiyah Store
-    </h2>
-    <p className="mt-1 text-xs text-neutral-400">
-      Sistem Kasir Digital
-    </p>
-  </div>
-)}
+  const renderSidebar = (mobile = false, collapsed = false) => {
+    // Hanya sidebar desktop yang bisa diciutkan; drawer mobile selalu penuh.
+    const compact = collapsed && !mobile;
+    const labelState = compact ? 'max-w-0 opacity-0' : 'max-w-48 opacity-100';
 
-        {mobile && (
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/10 hover:text-white"
-            aria-label="Tutup menu"
-          >
-            <X size={20} />
-          </button>
-        )}
-      </div>
-
-      {/* Navigasi */}
-      <nav
-        aria-label="Navigasi utama"
-        className="flex flex-1 flex-col gap-1 overflow-y-auto px-3 py-5"
-      >
-{(!collapsed || mobile) && (
-  <p className="mb-3 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-neutral-500">
-    Menu utama
-  </p>
-)}
-
-        {menus.map((id) => {
-          const item = MENU[id];
-          const Icon = item.icon;
-
-          return (
-<NavLink
-  key={id}
-  to={item.path}
-  onClick={() => setMobileMenuOpen(false)}
-  title={collapsed && !mobile ? item.label : undefined}
-  className={({ isActive }) =>
-    cn(
-      'flex min-h-11 items-center rounded-xl py-2.5',
-      collapsed && !mobile
-        ? 'justify-center px-2'
-        : 'gap-3 px-4',
-      'text-sm font-medium transition-all duration-200',
-      isActive
-        ? 'bg-white text-neutral-950 shadow-sm'
-        : 'text-neutral-300 hover:bg-white/10 hover:text-white',
-    )
-  }
->
-  <Icon
-    className="h-5 w-5 shrink-0"
-    aria-hidden="true"
-  />
-  {(!collapsed || mobile) && (
-    <span className="flex-1">{item.label}</span>
-  )}
-</NavLink>
-          );
-        })}
-      </nav>
-
-      {/* Profil dan informasi akun */}
-      <div className="border-t border-white/10 p-3">
-      <div
+    return (
+      <aside
         className={cn(
-          'flex items-center rounded-xl bg-white/5 p-3',
-          collapsed && !mobile ? 'justify-center' : 'gap-3',
+          'flex h-full shrink-0 flex-col overflow-hidden bg-neutral-950 text-white',
+          mobile ? 'w-72 shadow-2xl' : 'sticky top-0 h-screen w-full',
         )}
       >
+        {/* Identitas toko */}
         <div
-          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-neutral-950"
-          title={collapsed && !mobile ? fullName : undefined}
+          className={cn(
+            'flex h-20 shrink-0 items-center gap-3 overflow-hidden border-b border-white/10 py-3 transition-[padding]',
+            SIDEBAR_TRANSITION,
+            compact ? 'px-3' : 'px-5',
+          )}
         >
-          {initial}
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white p-0">
+            <img
+              src={storeLogo}
+              alt="Logo Wahidiyah Store"
+              className="h-full w-full rounded-2xl object-cover"
+            />
+          </div>
+          <div className={cn('min-w-0 flex-1', SIDEBAR_LABEL, labelState)}>
+            <h2 className="truncate text-base font-bold tracking-tight">Wahidiyah Store</h2>
+            <p className="mt-1 text-xs text-neutral-400">Sistem Kasir Digital</p>
+          </div>
+
+          {mobile && (
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen(false)}
+              className="rounded-lg p-2 text-neutral-400 transition hover:bg-white/10 hover:text-white"
+              aria-label="Tutup menu"
+            >
+              <X size={20} />
+            </button>
+          )}
         </div>
 
-        {(!collapsed || mobile) && (
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-medium text-white">
-              {fullName}
-            </p>
-            <p className="text-xs text-neutral-400">
-              Akun aktif
-            </p>
+        {/* Navigasi */}
+        <nav
+          aria-label="Navigasi utama"
+          className="flex flex-1 flex-col gap-1 overflow-y-auto overflow-x-hidden px-3 py-5"
+        >
+          {/* Ciutkan / lebarkan sidebar (hanya desktop) */}
+          {!mobile && (
+            <button
+              type="button"
+              onClick={() => setDesktopSidebarCollapsed((current) => !current)}
+              aria-label={collapsed ? 'Perlebar sidebar' : 'Ciutkan sidebar'}
+              aria-expanded={!collapsed}
+              title={collapsed ? 'Perlebar sidebar' : undefined}
+              className="mb-2 flex min-h-11 w-full items-center gap-3 overflow-hidden rounded-xl px-[18px] py-2.5 text-sm font-medium text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              {collapsed ? (
+                <PanelLeftOpen className="h-5 w-5 shrink-0" aria-hidden="true" />
+              ) : (
+                <PanelLeftClose className="h-5 w-5 shrink-0" aria-hidden="true" />
+              )}
+              <span className={cn('flex-1 text-left', SIDEBAR_LABEL, labelState)}>
+                Ciutkan sidebar
+              </span>
+            </button>
+          )}
+
+          <p
+            className={cn(
+              'px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-neutral-500',
+              'overflow-hidden whitespace-nowrap transition-[opacity,max-height,margin]',
+              SIDEBAR_TRANSITION,
+              compact ? 'mb-0 max-h-0 opacity-0' : 'mb-3 max-h-6 opacity-100',
+            )}
+          >
+            Menu utama
+          </p>
+
+          {menus.map((id) => {
+            const item = MENU[id];
+            const Icon = item.icon;
+
+            return (
+              <NavLink
+                key={id}
+                to={item.path}
+                onClick={() => setMobileMenuOpen(false)}
+                title={compact ? item.label : undefined}
+                className={({ isActive }) =>
+                  cn(
+                    'flex min-h-11 items-center gap-3 overflow-hidden rounded-xl px-[18px] py-2.5',
+                    'text-sm font-medium transition-colors duration-200',
+                    isActive
+                      ? 'bg-white text-neutral-950 shadow-sm'
+                      : 'text-neutral-300 hover:bg-white/10 hover:text-white',
+                  )
+                }
+              >
+                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+                <span className={cn('flex-1', SIDEBAR_LABEL, labelState)}>{item.label}</span>
+              </NavLink>
+            );
+          })}
+        </nav>
+
+        {/* Profil dan informasi akun */}
+        <div className="border-t border-white/10 p-3">
+          <div
+            className={cn(
+              'flex items-center gap-3 overflow-hidden rounded-xl bg-white/5 transition-[padding]',
+              SIDEBAR_TRANSITION,
+              compact ? 'p-2' : 'p-3',
+            )}
+          >
+            <div
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-sm font-bold text-neutral-950"
+              title={compact ? fullName : undefined}
+            >
+              {initial}
+            </div>
+
+            <div className={cn('min-w-0 flex-1', SIDEBAR_LABEL, labelState)}>
+              <p className="truncate text-sm font-medium text-white">{fullName}</p>
+              <p className="text-xs text-neutral-400">Akun aktif</p>
+            </div>
           </div>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={() => void signOut()}
-        aria-label="Keluar dari akun"
-        title={collapsed && !mobile ? 'Keluar dari akun' : undefined}
-        className={cn(
-          'mt-3 flex w-full items-center rounded-xl py-3 text-sm font-medium text-neutral-300 transition hover:bg-red-500/10 hover:text-red-400',
-          collapsed && !mobile
-            ? 'justify-center px-2'
-            : 'gap-3 px-4',
-        )}
-      >
-        <LogOut size={18} aria-hidden="true" />
-        {(!collapsed || mobile) && 'Keluar dari akun'}
-      </button>
-      </div>
-    </aside>
-  );
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            aria-label="Keluar dari akun"
+            title={compact ? 'Keluar dari akun' : undefined}
+            className="mt-3 flex w-full items-center gap-3 overflow-hidden rounded-xl px-[19px] py-3 text-sm font-medium text-neutral-300 transition-colors hover:bg-red-500/10 hover:text-red-400"
+          >
+            <LogOut size={18} className="shrink-0" aria-hidden="true" />
+            <span className={cn(SIDEBAR_LABEL, labelState)}>Keluar dari akun</span>
+          </button>
+        </div>
+      </aside>
+    );
+  };
 
   return (
     <div className="flex min-h-screen bg-bg">
@@ -297,7 +314,8 @@ export function AppShell() {
         <div
           className={cn(
             'hidden shrink-0 lg:block',
-            'transition-[width] duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            'transition-[width]',
+            SIDEBAR_TRANSITION,
             desktopSidebarCollapsed ? 'w-20' : 'w-64',
           )}
         >
@@ -310,28 +328,6 @@ export function AppShell() {
         {/* Topbar */}
         <header className="sticky top-0 z-30 flex h-20 min-h-20 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg px-4 pt-0 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
-            {/* Toggle sidebar desktop */}
-              <Button
-                variant="secondary"
-                size="icon"
-                className="hidden shrink-0 lg:inline-flex"
-                onClick={() =>
-                  setDesktopSidebarCollapsed((current) => !current)
-                }
-                aria-label={
-                  desktopSidebarCollapsed
-                    ? 'Perlebar sidebar'
-                    : 'Ciutkan sidebar'
-                }
-                aria-expanded={!desktopSidebarCollapsed}
-              >
-                {desktopSidebarCollapsed ? (
-                  <PanelLeftOpen size={20} aria-hidden="true" />
-                ) : (
-                  <PanelLeftClose size={20} aria-hidden="true" />
-                )}
-              </Button>
-
             {!kasirMode && (
               <Button
                 variant="secondary"

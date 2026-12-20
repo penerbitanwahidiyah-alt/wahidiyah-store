@@ -114,4 +114,37 @@ describe('DashboardPage (W-02)', () => {
     renderWithAuth(<DashboardPage />, authValue({ context: superAdminCtx, selectedOrgId: ORG_A }));
     expect(await screen.findByRole('alert')).toHaveTextContent('tidak memiliki izin');
   });
+
+  it('akses cepat: kartu MagicBento berupa tautan SPA sesuai hak akses; menu Dashboard tidak ditampilkan', async () => {
+    const { unmount } = renderWithAuth(
+      <DashboardPage />,
+      authValue({ context: superAdminCtx, selectedOrgId: ORG_A }),
+    );
+    await screen.findByText('Rp150.000,50');
+    const quick = screen.getByRole('region', { name: 'Akses cepat' });
+    expect(within(quick).getByRole('link', { name: /Buka Kasir/ })).toHaveAttribute(
+      'href',
+      '/kasir',
+    );
+    expect(within(quick).getByRole('link', { name: /Buka Keuangan/ })).toHaveAttribute(
+      'href',
+      '/keuangan',
+    );
+    expect(within(quick).queryByRole('link', { name: /Buka Dashboard/ })).not.toBeInTheDocument();
+    unmount();
+
+    renderWithAuth(<DashboardPage />, authValue({ context: posCtx, selectedOrgId: ORG_A }));
+    await screen.findByText('Rp150.000,50');
+    const limited = screen.getByRole('region', { name: 'Akses cepat' });
+    expect(within(limited).getByRole('link', { name: /Buka Kasir/ })).toBeInTheDocument();
+    expect(within(limited).queryByRole('link', { name: /Buka Keuangan/ })).not.toBeInTheDocument();
+  });
+
+  it('keadaan galat memakai token danger tanpa warna hardcoded', async () => {
+    dashboardSummary.mockResolvedValueOnce({ ok: false, message: 'Gagal memuat.' });
+    renderWithAuth(<DashboardPage />, authValue({ context: superAdminCtx, selectedOrgId: ORG_A }));
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveClass('bg-danger-soft', 'text-danger');
+    expect(alert.className).not.toMatch(/neutral|white/);
+  });
 });

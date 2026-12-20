@@ -302,3 +302,19 @@
     flex: 1 1 0;
   }
 }
+
+/* Lenis: gaya yang direkomendasikan. Aturan `.lenis-stopped { overflow: hidden }` sengaja tidak
+   dipakai karena kunci scroll drawer sudah ditangani AppShell (body.overflow). */
+html.lenis,
+html.lenis body {
+  height: auto;
+}
+.lenis.lenis-smooth {
+  scroll-behavior: auto !important;
+}
+.lenis.lenis-smooth [data-lenis-prevent] {
+  overscroll-behavior: contain;
+}
+.lenis.lenis-scrolling iframe {
+  pointer-events: none;
+}

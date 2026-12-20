@@ -16,6 +16,40 @@ type State =
 
 const rp = (n: number) => formatIDR(priceToMinor(n));
 
+/** Satu baris tabel "Rincian sesi": setiap komponen hanya mengisi kolom yang sesuai arahnya. */
+interface FlowRow {
+  key: string;
+  label: string;
+  inn: number;
+  out: number;
+}
+
+/**
+ * Setiap nilai arus kas muncul tepat satu kali (tidak ada yang dihitung ganda), sehingga
+ * jumlah kolom Masuk = inflow.total dan jumlah kolom Keluar = outflow.total.
+ */
+function buildFlowRows({ inflow, outflow }: CashFlow): FlowRow[] {
+  return [
+    { key: 'sales', label: 'Penjualan', inn: inflow.sales, out: 0 },
+    { key: 'sale_void', label: 'Pembatalan penjualan', inn: 0, out: outflow.sale_void },
+    { key: 'income', label: 'Modal, dana tambahan, pemasukan lain', inn: inflow.income, out: 0 },
+    { key: 'income_reversal', label: 'Pembalikan pemasukan', inn: 0, out: outflow.income_reversal },
+    { key: 'expense', label: 'Pengeluaran', inn: 0, out: outflow.expense },
+    {
+      key: 'expense_reversal',
+      label: 'Pembalikan pengeluaran',
+      inn: inflow.expense_reversal,
+      out: 0,
+    },
+    {
+      key: 'count_adjustment',
+      label: 'Selisih kas (penyesuaian)',
+      inn: inflow.count_adjustment,
+      out: outflow.count_adjustment,
+    },
+  ].map((r) => ({ ...r, inn: Number(r.inn), out: Number(r.out) }));
+}
+
 /** W-14. Saldo akhir = saldo awal + kas masuk − kas keluar; hasil operasional tidak memuat modal. */
 export function CashFlowPage() {
   const { orgId, orgCode } = useFinanceAccess();
@@ -115,36 +149,11 @@ export function CashFlowPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {[
-                    [
-                      'Penjualan',
-                      state.flow.inflow.sales,
-                      state.flow.outflow.sale_void,
-                      'Pembatalan penjualan',
-                    ],
-                    [
-                      'Modal, dana tambahan, pemasukan lain',
-                      state.flow.inflow.income,
-                      state.flow.outflow.income_reversal,
-                      'Pembalikan pemasukan',
-                    ],
-                    [
-                      'Pengeluaran',
-                      state.flow.inflow.expense_reversal,
-                      state.flow.outflow.expense,
-                      'Pembalikan pengeluaran',
-                    ],
-                    [
-                      'Selisih kas (penyesuaian)',
-                      state.flow.inflow.count_adjustment,
-                      state.flow.outflow.count_adjustment,
-                      '',
-                    ],
-                  ].map(([label, inn, out]) => (
-                    <tr key={String(label)}>
-                      <Td>{label}</Td>
-                      <Td className="tabular text-right">{rp(Number(inn))}</Td>
-                      <Td className="tabular text-right">{rp(Number(out))}</Td>
+                  {buildFlowRows(state.flow).map((row) => (
+                    <tr key={row.key}>
+                      <Td>{row.label}</Td>
+                      <Td className="tabular text-right">{rp(row.inn)}</Td>
+                      <Td className="tabular text-right">{rp(row.out)}</Td>
                     </tr>
                   ))}
                 </tbody>
