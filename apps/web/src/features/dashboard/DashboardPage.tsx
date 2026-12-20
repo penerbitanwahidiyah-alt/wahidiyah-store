@@ -21,9 +21,9 @@ type State =
   | { phase: 'ready'; data: DashboardData };
 
 /** Konfigurasi awal MagicBento untuk Akses cepat (kolom turun 4 → 2 → 1 mengikuti lebar kontainer). */
-const BENTO_ROW_HEIGHT = 140;
+const BENTO_ROW_HEIGHT = 100;
 const BENTO_GAP = 10;
-const BENTO_RADIUS = 16;
+const BENTO_RADIUS = 10 ;
 
 /** Warna MagicBento mengikuti design token aplikasi; efek cahaya dan border glow tetap bawaan. */
 const BENTO_TOKENS = {

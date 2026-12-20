@@ -10,3 +10,6 @@ coverage
 .expo
 supabase/.branches
 supabase/.temp
+/apps/mobile/
+*.tsbuildinfo
+.vite
