@@ -1,7 +1,7 @@
 import { toDecimalString } from '@wahidiyah/shared';
 import { useEffect, useState } from 'react';
 import type { ChangeEvent, FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Button, Dialog, Input, MoneyInput, Skeleton } from '../../components/ui';
 import { ForbiddenPage } from '../../app/pages';
 import { validateImageFile } from '../../lib/image';
@@ -29,6 +29,23 @@ export function ProductFormPage() {
   const { id } = useParams();
   const isEdit = id !== undefined;
   const navigate = useNavigate();
+  const location = useLocation();
+
+const returnTo = (() => {
+  const from = location.state?.from;
+
+  if (
+    typeof from === 'string' &&
+    from.startsWith('/produk') &&
+    !from.startsWith('/produk/baru') &&
+    !/^\/produk\/[^/?]+/.test(from)
+  ) {
+    return from;
+  }
+
+  return '/produk';
+})();
+
   const { orgId, orgCode, canManage } = useCatalogAccess();
 
   const [loading, setLoading] = useState(true);
@@ -123,7 +140,7 @@ export function ProductFormPage() {
     };
     const res = isEdit ? await updateProduct(id, input) : await createProduct(orgId, input);
     setBusy(false);
-    if (res.ok) navigate('/produk');
+    if (res.ok) navigate(returnTo, { replace: true });
     else setErrors({ form: res.message });
   }
 
@@ -135,7 +152,7 @@ export function ProductFormPage() {
         className="max-w-xl rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger"
       >
         {loadError}{' '}
-        <Link className="underline" to="/produk">
+        <Link className="underline" to={returnTo}>
           Kembali ke daftar
         </Link>
       </div>
@@ -248,7 +265,7 @@ export function ProductFormPage() {
           </p>
         ) : null}
         <div className="flex justify-end gap-2">
-          <Button variant="secondary" onClick={() => navigate('/produk')}>
+          <Button variant="secondary" onClick={() => navigate(returnTo)}>
             Batal
           </Button>
           <Button type="submit" loading={busy}>

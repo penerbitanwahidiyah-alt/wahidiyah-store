@@ -1,6 +1,7 @@
 import { formatIDR } from '@wahidiyah/shared';
 import { CircleCheck, CircleOff, ImageOff, Plus, Tags } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useLocation, useSearchParams } from 'react-router-dom';
 import { Badge, Button, ButtonLink, Skeleton, Table, Td, Th } from '../../components/ui';
 import { priceToMinor } from '../../lib/price';
 import { listCategories, listProducts, signedImageUrls } from '../../services/products';
@@ -17,9 +18,35 @@ export function ProductsPage() {
   const { orgId, orgCode, canManage } = useCatalogAccess();
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [images, setImages] = useState<Record<string, string>>({});
-  const [search, setSearch] = useState('');
-  const [categoryFilter, setCategoryFilter] = useState('');
-  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const location = useLocation();
+
+  const search = searchParams.get('search') ?? '';
+  const categoryFilter = searchParams.get('category') ?? '';
+
+  const rawStatus = searchParams.get('status');
+  const statusFilter: 'all' | 'active' | 'inactive' =
+    rawStatus === 'active' || rawStatus === 'inactive' ? rawStatus : 'all';
+
+  const updateFilter = useCallback(
+    (key: string, value: string, defaultValue = '') => {
+      setSearchParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+
+          if (value === defaultValue) {
+            next.delete(key);
+          } else {
+            next.set(key, value);
+          }
+
+          return next;
+        },
+        { replace: true },
+      );
+    },
+    [setSearchParams],
+  );
 
   const load = useCallback(async () => {
     if (!orgId) return;
@@ -88,7 +115,7 @@ export function ProductsPage() {
             type="search"
             className="h-10 w-56 max-sm:w-full rounded-sm border border-border-strong bg-surface px-3 text-body"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => updateFilter('search', e.target.value)}
             placeholder="Nama produk"
           />
         </label>
@@ -97,7 +124,7 @@ export function ProductsPage() {
           <select
             className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
             value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
+            onChange={(e) => updateFilter('category', e.target.value)}
           >
             <option value="">Semua</option>
             {state.phase === 'ready'
@@ -114,7 +141,7 @@ export function ProductsPage() {
           <select
             className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
+            onChange={(e) => updateFilter('status', e.target.value, 'all')}
           >
             <option value="all">Semua</option>
             <option value="active">Aktif</option>
@@ -199,7 +226,12 @@ export function ProductsPage() {
                   </Td>
                   {canManage ? (
                     <Td>
-                      <ButtonLink to={`/produk/${p.id}`}>Ubah</ButtonLink>
+                      <ButtonLink
+                        to={`/produk/${p.id}`}
+                        state={{ from: `${location.pathname}${location.search}` }}
+                      >
+                        Ubah
+                      </ButtonLink>
                     </Td>
                   ) : null}
                 </tr>
