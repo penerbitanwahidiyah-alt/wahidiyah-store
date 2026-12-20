@@ -29,6 +29,7 @@ import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
 import { ForbiddenPage, NotFoundRedirect } from './pages';
 import { isRouteBlockedOffline } from '../offline/policy';
+import { LoadingPage } from './LoadingPage';
 
 function FullPageMessage({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -77,7 +78,7 @@ export function App() {
       </FullPageMessage>
     );
   }
-  if (status === 'loading') return <FullPageMessage title="Memuat…" />;
+  if (status === 'loading') return <LoadingPage />;
   if (status === 'no_profile') {
     return (
       <FullPageMessage title="Akun belum terdaftar">

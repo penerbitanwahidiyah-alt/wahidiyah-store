@@ -318,3 +318,21 @@ html.lenis body {
 .lenis.lenis-scrolling iframe {
   pointer-events: none;
 }
+@keyframes loading-progress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.loading-progress {
+  animation: loading-progress var(--motion-slow) var(--ease-soft) forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading-progress {
+    animation-duration: 0.01ms;
+  }
+}

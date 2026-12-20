@@ -188,6 +188,9 @@ export function DashboardPage() {
     },
     [orgId, range],
   );
+  const handleAnimationComplete = () => {
+    console.log('All letters have animated!');
+  };
 
   useEffect(() => {
     void load();
@@ -222,14 +225,15 @@ export function DashboardPage() {
               tag="h1"
               text={`Selamat datang, ${context?.profile.full_name || 'Admin'}.`}
               className="text-h1 tracking-tight text-ink sm:text-display"
-              effect="rise"
-              splitType="words"
-              delay={100}
+              effect="wave"
+              splitType="chars"
+              delay={50}
               duration={0.8}
-              trigger="view"
+              trigger="click"
               loop={false}
-              hoverEffect="none"
+              hoverEffect="wave"
               textAlign="left"
+              onLetterAnimationComplete={handleAnimationComplete}
             />
 
             <p className="mt-3 text-body text-ink-muted">
