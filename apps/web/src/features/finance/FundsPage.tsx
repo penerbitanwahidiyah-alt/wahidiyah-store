@@ -2,6 +2,7 @@ import { formatIDR } from '@wahidiyah/shared';
 import { CircleCheck, CircleOff } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { Badge, Button, Skeleton, Table, Td, Th } from '../../components/ui';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 import { listFundBalances } from '../../services/finance';
 import type { FundBalance } from '../../services/finance';
 import { FinanceTabs, NeedOrganization } from './FinanceTabs';
@@ -18,12 +19,21 @@ export function FundsPage() {
   const { orgId, orgCode } = useFinanceAccess();
   const [state, setState] = useState<State>({ phase: 'loading' });
 
+  const beginRequest = useLatestRequest();
+
   const load = useCallback(async () => {
     if (!orgId) return;
+    const isCurrent = beginRequest();
     const res = await listFundBalances(orgId);
+    if (!isCurrent()) return;
     setState(
       res.ok ? { phase: 'ready', funds: res.funds } : { phase: 'error', message: res.message },
     );
+  }, [orgId, beginRequest]);
+
+  // Ganti organisasi: jangan tampilkan data organisasi lama selama data baru dimuat.
+  useEffect(() => {
+    setState((s) => (s.phase === 'loading' ? s : { phase: 'loading' }));
   }, [orgId]);
 
   useEffect(() => {

@@ -1,6 +1,6 @@
 import userEvent from '@testing-library/user-event';
-import { screen, waitFor } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { act, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import type * as FinanceServices from '../services/finance';
 import {
   authValue,
@@ -37,6 +37,35 @@ vi.mock('../services/finance', async (importOriginal) => {
 import { App } from './App';
 
 describe('App (routing dan guard)', () => {
+  describe('layar loading awal', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+      vi.unstubAllGlobals();
+    });
+
+    it('tidak langsung tampil; baru muncul jika pengecekan sesi lama', () => {
+      // CountUp (framer-motion useInView) memakai IntersectionObserver yang tidak ada di jsdom.
+      vi.stubGlobal(
+        'IntersectionObserver',
+        class {
+          observe() {}
+          unobserve() {}
+          disconnect() {}
+          takeRecords() {
+            return [];
+          }
+        },
+      );
+      vi.useFakeTimers();
+      renderWithAuth(<App />, authValue({ status: 'loading', context: null }));
+      expect(screen.queryByRole('status', { name: 'Memuat Wahidiyah Store' })).toBeNull();
+      act(() => {
+        vi.advanceTimersByTime(400);
+      });
+      expect(screen.getByRole('status', { name: 'Memuat Wahidiyah Store' })).toBeInTheDocument();
+    });
+  });
+
   it('belum login: diarahkan ke halaman Masuk', () => {
     renderWithAuth(<App />, authValue({ status: 'signed_out', context: null }), '/produk');
 
@@ -148,7 +177,7 @@ describe('App (routing dan guard)', () => {
     );
     const before = container.querySelector('main > div[data-page-transition]');
     expect(before).not.toBeNull();
-    await userEvent.click(screen.getByRole('link', { name: 'Produk' }));
+    await userEvent.click(screen.getByRole('radio', { name: 'Produk' }));
     // Mode "wait": halaman lama keluar dulu (±120 ms), baru halaman baru dipasang.
     await waitFor(() => {
       const after = container.querySelector('main > div[data-page-transition]');

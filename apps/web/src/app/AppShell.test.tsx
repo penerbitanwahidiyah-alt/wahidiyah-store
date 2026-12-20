@@ -1,8 +1,10 @@
 import userEvent from '@testing-library/user-event';
 import { screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import { visibleMenus } from '@wahidiyah/shared';
 import { authValue, kasirCtx, renderWithAuth, superAdminCtx, ORG_A } from '../test/helpers';
 import { App } from './App';
+import { MENU } from './menu';
 
 function renderShell(path = '/dashboard') {
   return renderWithAuth(<App />, authValue({ context: superAdminCtx, selectedOrgId: ORG_A }), path);
@@ -61,7 +63,7 @@ describe('AppShell: drawer navigasi mobile', () => {
     renderShell();
     const dialog = await openDrawer();
 
-    await userEvent.click(within(dialog).getByRole('link', { name: 'Produk' }));
+    await userEvent.click(within(dialog).getByRole('radio', { name: 'Produk' }));
     await expectDrawerClosed();
     expect(document.body.style.overflow).toBe('');
   });
@@ -79,9 +81,9 @@ describe('AppShell: drawer navigasi mobile', () => {
 
 describe('AppShell: transisi halaman', () => {
   const pageWrappers = () => document.querySelectorAll('[data-page-transition]');
-  // Sidebar desktop dan drawer sama-sama berisi tautan menu; jsdom tidak menerapkan CSS Tailwind,
-  // jadi ambil tautan pertama (sidebar desktop).
-  const menuLink = (name: string) => screen.getAllByRole('link', { name })[0] as HTMLElement;
+  // Sidebar desktop dan drawer sama-sama berisi item menu; jsdom tidak menerapkan CSS Tailwind,
+  // jadi ambil item pertama (sidebar desktop). Menu utama adalah RubberSegment (role radio).
+  const menuLink = (name: string) => screen.getAllByRole('radio', { name })[0] as HTMLElement;
 
   it('berpindah rute tanpa meninggalkan halaman lama', async () => {
     renderShell();
@@ -90,7 +92,7 @@ describe('AppShell: transisi halaman', () => {
     await waitFor(
       () => {
         expect(pageWrappers()).toHaveLength(1);
-        expect(menuLink('Produk')).toHaveAttribute('aria-current', 'page');
+        expect(menuLink('Produk')).toHaveAttribute('aria-checked', 'true');
       },
       { timeout: 2000 },
     );
@@ -105,39 +107,39 @@ describe('AppShell: transisi halaman', () => {
     await waitFor(
       () => {
         expect(pageWrappers()).toHaveLength(1);
-        expect(menuLink('Produk')).toHaveAttribute('aria-current', 'page');
+        expect(menuLink('Produk')).toHaveAttribute('aria-checked', 'true');
       },
       { timeout: 2000 },
     );
-    expect(menuLink('Dashboard')).not.toHaveAttribute('aria-current', 'page');
+    expect(menuLink('Dashboard')).not.toHaveAttribute('aria-checked', 'true');
   });
 });
 
-describe('AppShell: RubberSegment untuk menu administrasi', () => {
-  const ADMIN = ['Pengguna', 'Organisasi', 'Pengaturan'];
+describe('AppShell: menu utama sebagai RubberSegment vertikal', () => {
+  const labelsFor = (ctx: typeof superAdminCtx) =>
+    visibleMenus(ctx, ORG_A).map((id) => MENU[id].label);
+  const radioNames = (root: HTMLElement) =>
+    within(root)
+      .getAllByRole('radio')
+      .map((r) => r.textContent);
 
-  it('Super Admin: menu administrasi berupa radiogroup di dalam navigasi utama, tanpa duplikasi tautan', () => {
+  it('seluruh menu utama berupa radiogroup di dalam navigasi, tanpa tautan ganda', () => {
     renderShell('/dashboard');
     const nav = screen.getByRole('navigation', { name: 'Navigasi utama' });
-    const group = within(nav).getByRole('radiogroup', { name: 'Menu administrasi' });
-    expect(
-      within(group)
-        .getAllByRole('radio')
-        .map((r) => r.textContent),
-    ).toEqual(ADMIN);
-    for (const name of ADMIN) {
+    const group = within(nav).getByRole('radiogroup', { name: 'Menu utama' });
+    expect(radioNames(group)).toEqual(labelsFor(superAdminCtx));
+    for (const name of labelsFor(superAdminCtx)) {
       expect(within(nav).queryByRole('link', { name })).not.toBeInTheDocument();
     }
-    // Menu operasional tetap berupa tautan.
-    expect(within(nav).getByRole('link', { name: 'Produk' })).toBeInTheDocument();
+    expect(group.className).toMatch(/grid-flow-row/);
   });
 
-  it('di luar rute administrasi tidak ada item yang terpilih', () => {
-    renderShell('/dashboard');
-    const group = screen.getByRole('radiogroup', { name: 'Menu administrasi' });
-    for (const radio of within(group).getAllByRole('radio')) {
-      expect(radio).toHaveAttribute('aria-checked', 'false');
-    }
+  it('menu mengikuti hak akses: Admin biasa tidak mendapat menu administrasi', () => {
+    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/dashboard');
+    const group = screen.getByRole('radiogroup', { name: 'Menu utama' });
+    expect(radioNames(group)).toEqual(labelsFor(kasirCtx));
+    expect(radioNames(group)).not.toContain('Pengguna');
+    expect(radioNames(group)).not.toContain('Keuangan');
   });
 
   it('item aktif mengikuti rute, termasuk saat halaman dibuka langsung lewat URL', () => {
@@ -146,11 +148,19 @@ describe('AppShell: RubberSegment untuk menu administrasi', () => {
       'aria-checked',
       'true',
     );
-    expect(screen.getByRole('radio', { name: 'Pengguna' })).toHaveAttribute(
+    expect(screen.getByRole('radio', { name: 'Dashboard' })).toHaveAttribute(
       'aria-checked',
       'false',
     );
     expect(screen.getByRole('tablist', { name: 'Pengaturan sistem' })).toBeInTheDocument();
+  });
+
+  it('hanya item aktif yang masuk urutan Tab', () => {
+    renderShell('/dashboard');
+    const radios = screen.getAllByRole('radio');
+    const tabbable = radios.filter((r) => r.getAttribute('tabindex') === '0');
+    expect(tabbable).toHaveLength(1);
+    expect(tabbable[0]).toHaveAccessibleName('Dashboard');
   });
 
   it('memilih item dengan klik berpindah halaman dan menandai item aktif', async () => {
@@ -174,35 +184,28 @@ describe('AppShell: RubberSegment untuk menu administrasi', () => {
     );
   });
 
-  it('keyboard: tanpa pilihan, hanya item pertama yang masuk urutan Tab', () => {
+  it('keyboard: End memilih item terakhir dan berpindah halaman', async () => {
     renderShell('/dashboard');
-    const [first, ...rest] = screen.getAllByRole('radio');
-    expect(first).toHaveAttribute('tabindex', '0');
-    for (const radio of rest) expect(radio).toHaveAttribute('tabindex', '-1');
+    screen.getByRole('radio', { name: 'Dashboard' }).focus();
+    await userEvent.keyboard('{End}');
+    expect(await screen.findByRole('tablist', { name: 'Pengaturan sistem' })).toBeInTheDocument();
   });
 
-  it('sidebar diciutkan: menu administrasi kembali menjadi tautan ikon, tidak ada yang hilang', async () => {
+  it('sidebar diciutkan: segmen tetap dipakai, semua menu tetap ada, logo tetap tampil', async () => {
     renderShell('/dashboard');
     await userEvent.click(screen.getByRole('button', { name: 'Ciutkan sidebar' }));
-    const nav = screen.getByRole('navigation', { name: 'Navigasi utama' });
-    expect(within(nav).queryByRole('radiogroup')).not.toBeInTheDocument();
-    for (const name of ADMIN) {
-      expect(within(nav).getByRole('link', { name })).toBeInTheDocument();
-    }
-  });
-
-  it('Admin biasa tidak mendapat menu administrasi', () => {
-    renderWithAuth(<App />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }), '/dashboard');
-    expect(screen.queryByRole('radiogroup', { name: 'Menu administrasi' })).not.toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: 'Navigasi utama' })).not.toHaveTextContent(
-      'Pengguna',
-    );
+    expect(screen.getByRole('button', { name: 'Perlebar sidebar' })).toBeInTheDocument();
+    const group = screen.getByRole('radiogroup', { name: 'Menu utama' });
+    expect(radioNames(group)).toEqual(labelsFor(superAdminCtx));
+    expect(screen.getByAltText('Logo Wahidiyah Store')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Perlebar sidebar' }));
+    expect(screen.getByRole('button', { name: 'Ciutkan sidebar' })).toBeInTheDocument();
   });
 
   it('drawer mobile: memilih item menutup drawer dan berpindah halaman', async () => {
     renderShell('/dashboard');
     const dialog = await openDrawer();
-    const group = within(dialog).getByRole('radiogroup', { name: 'Menu administrasi' });
+    const group = within(dialog).getByRole('radiogroup', { name: 'Menu utama' });
     await userEvent.click(within(group).getByRole('radio', { name: 'Pengaturan' }));
     await expectDrawerClosed();
     expect(document.body.style.overflow).toBe('');

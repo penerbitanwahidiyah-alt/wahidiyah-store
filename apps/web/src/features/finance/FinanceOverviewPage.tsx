@@ -9,6 +9,7 @@ import { FinanceTabs, NeedOrganization } from './FinanceTabs';
 import { FUND_TYPE_LABELS, fundBalanceMinor } from './logic';
 import { useFinanceAccess } from './useFinanceAccess';
 import { showToast } from '../../lib/toast';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 
 type State =
   | { phase: 'loading' }
@@ -26,9 +27,13 @@ export function FinanceOverviewPage() {
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState<string>();
 
+  const beginRequest = useLatestRequest();
+
   const load = useCallback(async () => {
     if (!orgId) return;
+    const isCurrent = beginRequest();
     const [f, s] = await Promise.all([listFundBalances(orgId), currentSessionStatus(orgId)]);
+    if (!isCurrent()) return;
     if (!f.ok) return setState({ phase: 'error', message: f.message });
     if (!s.ok) return setState({ phase: 'error', message: s.message });
     setState({
@@ -36,6 +41,11 @@ export function FinanceOverviewPage() {
       funds: f.funds,
       session: { status: s.status, openedAt: s.openedAt },
     });
+  }, [orgId, beginRequest]);
+
+  // Ganti organisasi: jangan tampilkan data organisasi lama selama data baru dimuat.
+  useEffect(() => {
+    setState((s) => (s.phase === 'loading' ? s : { phase: 'loading' }));
   }, [orgId]);
 
   useEffect(() => {

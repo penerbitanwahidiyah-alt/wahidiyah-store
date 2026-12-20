@@ -147,4 +147,24 @@ describe('DashboardPage (W-02)', () => {
     expect(alert).toHaveClass('bg-danger-soft', 'text-danger');
     expect(alert.className).not.toMatch(/neutral|white/);
   });
+
+  it('respons basi dari periode sebelumnya diabaikan', async () => {
+    let resolveFirst: (v: unknown) => void = () => undefined;
+    dashboardSummary
+      .mockImplementationOnce(() => new Promise((r) => (resolveFirst = r)))
+      .mockResolvedValueOnce({
+        ok: true,
+        data: data({ sales: { total: 777000, tx_count: 1, voided_count: 0, items_sold: 1 } }),
+      });
+    renderWithAuth(<DashboardPage />, authValue({ context: superAdminCtx, selectedOrgId: ORG_A }));
+
+    await userEvent.selectOptions(screen.getByLabelText('Periode'), '7d');
+    expect(await screen.findByText('Rp777.000')).toBeInTheDocument();
+
+    // Respons periode lama datang terlambat: tidak boleh menimpa data terbaru.
+    resolveFirst({ ok: true, data: data() });
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.getByText('Rp777.000')).toBeInTheDocument();
+    expect(screen.queryByText('Rp150.000,50')).not.toBeInTheDocument();
+  });
 });

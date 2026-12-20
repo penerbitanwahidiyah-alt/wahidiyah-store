@@ -29,6 +29,7 @@ import type { CashFlow, CashSessionRow } from '../../services/finance';
 import { differenceLabel } from './difference';
 import { FinanceTabs, NeedOrganization } from './FinanceTabs';
 import { showToast } from '../../lib/toast';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 
 type State =
   | { phase: 'loading' }
@@ -49,14 +50,23 @@ export function SessionPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
+  const beginRequest = useLatestRequest();
+
   const load = useCallback(async () => {
     if (!orgId) return;
+    const isCurrent = beginRequest();
     const [s, f] = await Promise.all([listCashSessions(orgId), cashFlowSummary(orgId, null)]);
+    if (!isCurrent()) return;
     if (!s.ok) return setState({ phase: 'error', message: s.message });
     if (!f.ok) return setState({ phase: 'error', message: f.message });
     setState({ phase: 'ready', sessions: s.sessions, flow: f.flow });
     const open = s.sessions.find((x) => x.status === 'open');
     setCounted(open?.counted_cash != null ? priceToMinor(open.counted_cash) : 0);
+  }, [orgId, beginRequest]);
+
+  // Ganti organisasi: jangan tampilkan data organisasi lama selama data baru dimuat.
+  useEffect(() => {
+    setState((s) => (s.phase === 'loading' ? s : { phase: 'loading' }));
   }, [orgId]);
 
   useEffect(() => {

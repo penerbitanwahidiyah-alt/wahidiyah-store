@@ -16,6 +16,7 @@ import type { DashboardData } from '../../services/finance';
 import { RANGE_LABELS, rangeFor } from './range';
 import type { RangeKind } from './range';
 import { showToast } from '../../lib/toast';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 type State =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
@@ -166,11 +167,15 @@ export function DashboardPage() {
   const [range, setRange] = useState<RangeKind>('today');
   const [state, setState] = useState<State>({ phase: 'loading' });
 
+  const beginRequest = useLatestRequest();
+
   const load = useCallback(
     async (showNotification = false) => {
+      const isCurrent = beginRequest();
       setState({ phase: 'loading' });
       const { fromIso, toIso } = rangeFor(range);
       const res = await dashboardSummary(orgId, fromIso, toIso);
+      if (!isCurrent()) return;
 
       if (res.ok) {
         setState({ phase: 'ready', data: res.data });
@@ -186,7 +191,7 @@ export function DashboardPage() {
         }
       }
     },
-    [orgId, range],
+    [orgId, range, beginRequest],
   );
   const handleAnimationComplete = () => {
     console.log('All letters have animated!');

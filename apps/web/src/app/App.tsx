@@ -30,6 +30,10 @@ import { MENU } from './menu';
 import { ForbiddenPage, NotFoundRedirect } from './pages';
 import { isRouteBlockedOffline } from '../offline/policy';
 import { LoadingPage } from './LoadingPage';
+import { useDelayedFlag } from '../lib/useDelayedFlag';
+
+/** Jeda sebelum layar loading awal ditampilkan. */
+const SPLASH_DELAY_MS = 350;
 
 function FullPageMessage({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -69,6 +73,7 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
 
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
+  const showSplash = useDelayedFlag(status === 'loading', SPLASH_DELAY_MS);
 
   if (status === 'config_missing') {
     return (
@@ -78,7 +83,11 @@ export function App() {
       </FullPageMessage>
     );
   }
-  if (status === 'loading') return <LoadingPage />;
+  // Tunda splash: pengecekan sesi lokal biasanya selesai dalam hitungan ms, sehingga pengguna
+  // yang belum login langsung melihat halaman Masuk tanpa kilatan layar loading.
+  if (status === 'loading') {
+    return showSplash ? <LoadingPage /> : <div className="min-h-screen bg-bg" aria-hidden="true" />;
+  }
   if (status === 'no_profile') {
     return (
       <FullPageMessage title="Akun belum terdaftar">

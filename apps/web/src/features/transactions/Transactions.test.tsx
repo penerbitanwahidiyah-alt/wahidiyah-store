@@ -100,6 +100,23 @@ describe('TransactionsPage (W-09)', () => {
     );
   });
 
+  it('pencarian nomor ditunda: satu permintaan, bukan satu per ketukan', async () => {
+    render();
+    await screen.findByRole('link', { name: 'BTWP-00001' });
+    listTransactions.mockClear();
+
+    await userEvent.type(screen.getByLabelText('Cari nomor'), 'BTWP-0');
+    await waitFor(() =>
+      expect(listTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ receiptQuery: 'BTWP-0' }),
+      ),
+    );
+    const queries = listTransactions.mock.calls.map(
+      (c) => (c[0] as { receiptQuery?: string }).receiptQuery,
+    );
+    expect(queries.filter((q) => q !== undefined)).toEqual(['BTWP-0']);
+  });
+
   it('kosong dan error dengan Coba lagi', async () => {
     listTransactions.mockResolvedValueOnce({
       ok: false,

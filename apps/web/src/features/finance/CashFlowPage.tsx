@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Button, Card, MetricCard, Skeleton, Table, Td, Th } from '../../components/ui';
 import { formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 import { cashFlowSummary, listCashSessions, listFundBalances } from '../../services/finance';
 import type { CashFlow, CashSessionRow, FundBalance } from '../../services/finance';
 import { FinanceTabs, NeedOrganization } from './FinanceTabs';
@@ -56,18 +57,28 @@ export function CashFlowPage() {
   const [sessionId, setSessionId] = useState<string>('');
   const [state, setState] = useState<State>({ phase: 'loading' });
 
+  const beginRequest = useLatestRequest();
+
   const load = useCallback(async () => {
     if (!orgId) return;
+    const isCurrent = beginRequest();
     const [s, f, funds] = await Promise.all([
       listCashSessions(orgId),
       cashFlowSummary(orgId, sessionId || null),
       listFundBalances(orgId),
     ]);
+    if (!isCurrent()) return;
     if (!s.ok) return setState({ phase: 'error', message: s.message });
     if (!f.ok) return setState({ phase: 'error', message: f.message });
     if (!funds.ok) return setState({ phase: 'error', message: funds.message });
     setState({ phase: 'ready', sessions: s.sessions, flow: f.flow, funds: funds.funds });
-  }, [orgId, sessionId]);
+  }, [orgId, sessionId, beginRequest]);
+
+  // Ganti organisasi: jangan tampilkan data organisasi lama selama data baru dimuat.
+  useEffect(() => {
+    setState((s) => (s.phase === 'loading' ? s : { phase: 'loading' }));
+    setSessionId('');
+  }, [orgId]);
 
   useEffect(() => {
     void load();

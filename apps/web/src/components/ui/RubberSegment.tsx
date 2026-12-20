@@ -30,7 +30,11 @@ export interface RubberSegmentProps {
   textColor?: string;
   activeTextColor?: string;
   size?: RubberSegmentSize;
-  /** Arah gerak thumb. `vertical`: item bertumpuk, thumb bergerak atas–bawah (mis. sidebar). */
+  /**
+   * Arah gerak thumb. `vertical`: item bertumpuk, thumb bergerak atas–bawah (mis. sidebar).
+   * Variabel CSS opsional lewat `className` (hanya vertikal): `--rs-gap` (jarak antarbaris),
+   * `--rs-item-gap` (jarak ikon–teks).
+   */
   orientation?: 'horizontal' | 'vertical';
   radius?: number;
   inset?: number;
@@ -400,15 +404,19 @@ const RubberSegment: FC<RubberSegmentProps> = ({
   // Horizontal = perilaku asli. Vertikal: item bertumpuk selebar track, tinggi tetap minimal 44 px
   // (target sentuh) agar baris tombol dan salinan teks pada thumb selalu sejajar.
   const trackAxis = vertical
-    ? 'grid grid-flow-row auto-rows-auto grid-cols-1'
+    ? 'grid grid-flow-row auto-rows-auto grid-cols-1 gap-y-[var(--rs-gap,0px)]'
     : 'inline-grid grid-flow-col auto-cols-auto align-middle data-[equal]:auto-cols-[minmax(0,1fr)]';
   const overlayAxis = vertical
-    ? 'grid grid-flow-row auto-rows-auto grid-cols-1'
+    ? 'grid grid-flow-row auto-rows-auto grid-cols-1 gap-y-[var(--rs-gap,0px)]'
     : 'grid grid-flow-col auto-cols-auto group-data-[equal]:auto-cols-[minmax(0,1fr)]';
   const itemSize = vertical
     ? 'h-[var(--rs-item-h)] w-full'
     : 'h-[calc(var(--rs-h)-var(--rs-inset)*2)] min-w-[var(--rs-min)]';
-  const itemAlign = vertical ? 'justify-start gap-3' : 'justify-center gap-1.5';
+  const itemAlign = vertical
+    ? 'justify-start gap-[var(--rs-item-gap,0.75rem)]'
+    : 'justify-center gap-1.5';
+  // Vertikal: padding tetap (tidak mengecil di layar sempit seperti segmen horizontal).
+  const itemPad = vertical ? 'px-[var(--rs-pad)]' : 'px-[min(var(--rs-pad),max(6px,5vw_-_7px))]';
 
   return (
     <div
@@ -452,7 +460,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
           aria-checked={i === found}
           tabIndex={i === (none ? 0 : found) ? 0 : -1}
           disabled={disabled}
-          className={`inline-flex ${itemSize} items-center ${itemAlign} m-0 border-0 bg-transparent px-[min(var(--rs-pad),max(6px,5vw_-_7px))] tracking-[-0.015em] py-0 rounded-[var(--rs-thumb-radius)] [font-family:inherit] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:opacity_160ms_ease,transform_160ms_var(--rs-ease-out)] motion-reduce:[transition:opacity_160ms_ease] cursor-pointer [color:var(--rs-ink)] opacity-70 aria-checked:cursor-default group-data-[draggable]:aria-checked:cursor-grab group-data-[held]:cursor-grabbing data-[pressed]:[transform:scale(0.96)] focus-visible:[outline:1.5px_solid_color-mix(in_srgb,var(--rs-thumb)_50%,transparent)] focus-visible:outline-offset-[5px] [@media(hover:hover)_and_(pointer:fine)]:[&[aria-checked=false]:hover]:opacity-90`}
+          className={`inline-flex ${itemSize} items-center ${itemAlign} m-0 border-0 bg-transparent ${itemPad} tracking-[-0.015em] py-0 rounded-[var(--rs-thumb-radius)] [font-family:inherit] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:opacity_160ms_ease,transform_160ms_var(--rs-ease-out)] motion-reduce:[transition:opacity_160ms_ease] cursor-pointer [color:var(--rs-ink)] opacity-70 aria-checked:cursor-default group-data-[draggable]:aria-checked:cursor-grab group-data-[held]:cursor-grabbing data-[pressed]:[transform:scale(0.96)] focus-visible:[outline:1.5px_solid_color-mix(in_srgb,var(--rs-thumb)_50%,transparent)] focus-visible:outline-offset-[5px] [@media(hover:hover)_and_(pointer:fine)]:[&[aria-checked=false]:hover]:opacity-90`}
           onPointerDown={(e) => handlePointerDown(e, i)}
           onKeyDown={handleKeyDown}
           onClick={(e) => {
@@ -473,7 +481,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
         {list.map((item) => (
           <span
             key={item.value}
-            className={`inline-flex ${itemSize} items-center ${itemAlign} m-0 border-0 bg-transparent px-[min(var(--rs-pad),max(6px,5vw_-_7px))] tracking-[-0.015em] py-0 rounded-[var(--rs-thumb-radius)] [font-family:inherit] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:opacity_160ms_ease,transform_160ms_var(--rs-ease-out)] motion-reduce:[transition:opacity_160ms_ease] cursor-default [color:inherit]`}
+            className={`inline-flex ${itemSize} items-center ${itemAlign} m-0 border-0 bg-transparent ${itemPad} tracking-[-0.015em] py-0 rounded-[var(--rs-thumb-radius)] [font-family:inherit] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:opacity_160ms_ease,transform_160ms_var(--rs-ease-out)] motion-reduce:[transition:opacity_160ms_ease] cursor-default [color:inherit]`}
           >
             {item.icon}
             {item.label}

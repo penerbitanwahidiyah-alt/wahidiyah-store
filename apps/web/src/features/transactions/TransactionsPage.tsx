@@ -6,6 +6,7 @@ import { useAuth } from '../../app/auth/AuthContext';
 import { Badge, Button, Card, Skeleton, Table, Td, Th } from '../../components/ui';
 import { formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
+import { useLatestRequest } from '../../lib/useLatestRequest';
 import { listLocalTransactions } from '../../offline/posStore';
 import type { LocalSaleTransaction, SyncStatus } from '../../offline/types';
 import { wibRangeToIso } from '../inventory/logic';
@@ -58,6 +59,8 @@ function syncStatusBadge(status: SyncStatus) {
   }
 }
 
+const SEARCH_DEBOUNCE_MS = 300;
+
 /** W-09. Riwayat penjualan; pembatalan tampil sebagai status, plus antrean lokal offline. */
 export function TransactionsPage() {
   const { context, selectedOrgId: orgId } = useAuth();
@@ -67,20 +70,32 @@ export function TransactionsPage() {
   const [status, setStatus] = useState('');
   const [oversell, setOversell] = useState(false);
   const [query, setQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [from, setFrom] = useState('');
   const [to, setTo] = useState('');
   const [page, setPage] = useState(0);
 
+  // Pencarian ditunda agar tidak ada satu permintaan per ketukan tombol.
+  useEffect(() => {
+    const id = setTimeout(() => setDebouncedQuery(query), SEARCH_DEBOUNCE_MS);
+    return () => clearTimeout(id);
+  }, [query]);
+
+  const beginRequest = useLatestRequest();
+
   const load = useCallback(async () => {
     if (!orgId) return;
+    const isCurrent = beginRequest();
     setState({ phase: 'loading' });
 
     const localUnsynced = await listLocalTransactions(orgId, false).catch(() => []);
+    if (!isCurrent()) return;
     setLocalQueue(localUnsynced);
 
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     if (isOffline) {
       const localAll = await listLocalTransactions(orgId, true).catch(() => []);
+      if (!isCurrent()) return;
       setState({
         phase: 'ready',
         offlineFallback: true,
@@ -112,16 +127,17 @@ export function TransactionsPage() {
       organizationId: orgId,
       status: status || undefined,
       oversellOnly: oversell,
-      receiptQuery: query.trim() || undefined,
+      receiptQuery: debouncedQuery.trim() || undefined,
       ...wibRangeToIso(from, to),
       page,
     });
+    if (!isCurrent()) return;
     setState(
       res.ok
         ? { phase: 'ready', rows: res.rows, hasMore: res.hasMore }
         : { phase: 'error', message: res.message },
     );
-  }, [orgId, status, oversell, query, from, to, page]);
+  }, [orgId, status, oversell, debouncedQuery, from, to, page, beginRequest]);
 
   useEffect(() => {
     void load();

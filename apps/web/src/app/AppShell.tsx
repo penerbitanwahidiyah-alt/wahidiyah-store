@@ -9,8 +9,8 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
 } from 'lucide-react';
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom';
+import { AnimatePresence, motion, useAnimate, useReducedMotion } from 'motion/react';
+import { useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { Button } from '../components/ui';
 import RubberSegment from '../components/ui/RubberSegment';
 import { cn } from '../lib/cn';
@@ -38,15 +38,47 @@ const SIDEBAR_LABEL =
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
-/**
- * Kelompok menu yang dipilih lewat RubberSegment di sidebar (hanya Super Admin yang memilikinya).
- * Menu lain tetap berupa tautan. Setiap menu hanya tampil di satu tempat.
- */
-const SEGMENT_MENU_IDS: readonly MenuId[] = ['pengguna', 'organisasi', 'pengaturan'];
-
 /** Rute aktif untuk sebuah menu: halaman itu sendiri atau turunannya. */
 const isMenuActive = (pathname: string, id: MenuId) =>
   pathname === MENU[id].path || pathname.startsWith(`${MENU[id].path}/`);
+
+/** Label menu pada segmen: memudar dan menyempit (tetap di DOM) saat sidebar diciutkan. */
+const SEGMENT_LABEL =
+  'overflow-hidden whitespace-nowrap transition-[opacity,max-width,margin] duration-200 ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
+
+/** Logo toko: meregang lalu memantul (efek rubber) setiap sidebar diciutkan atau dilebarkan. */
+function SidebarLogo({ compact, rubber }: { compact: boolean; rubber: boolean }) {
+  const [scope, animate] = useAnimate<HTMLDivElement>();
+  const reduceMotion = useReducedMotion();
+  const previous = useRef(compact);
+
+  useEffect(() => {
+    if (previous.current === compact) return;
+    previous.current = compact;
+    if (!rubber || reduceMotion || !scope.current) return;
+    const squeeze = [1, 0.88, 1.06, 0.98, 1];
+    const stretch = [1, 1.12, 0.95, 1.02, 1];
+    // Menciut: tertekan dari samping lalu memanjang; melebar: kebalikannya.
+    void animate(
+      scope.current,
+      { scaleX: compact ? squeeze : stretch, scaleY: compact ? stretch : squeeze },
+      { duration: 0.5, ease: EASE_SOFT },
+    );
+  }, [compact, rubber, reduceMotion, animate, scope]);
+
+  return (
+    <div
+      ref={scope}
+      className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white p-0"
+    >
+      <img
+        src={storeLogo}
+        alt="Logo Wahidiyah Store"
+        className="h-full w-full rounded-2xl object-cover"
+      />
+    </div>
+  );
+}
 
 /**
  * Kerangka aplikasi:
@@ -172,18 +204,33 @@ export function AppShell() {
     const compact = collapsed && !mobile;
     const labelState = compact ? 'max-w-0 opacity-0' : 'max-w-48 opacity-100';
 
-    // RubberSegment butuh lebar; pada sidebar ciut menu administrasi kembali berupa tautan ikon.
-    const segmentMenus = menus.filter((id) => SEGMENT_MENU_IDS.includes(id));
-    const useSegment = segmentMenus.length >= 2 && !compact;
-    const linkMenus = useSegment ? menus.filter((id) => !segmentMenus.includes(id)) : menus;
-    const segmentValue = segmentMenus.find((id) => isMenuActive(pathname, id)) ?? '';
-    const segmentItems = segmentMenus.map((id) => {
+    // Seluruh menu utama dipilih lewat satu RubberSegment vertikal; thumb bergerak atas–bawah.
+    // Item aktif mengikuti rute, jadi tetap benar saat halaman dibuka langsung lewat URL.
+    const segmentValue = menus.find((id) => isMenuActive(pathname, id)) ?? '';
+    const segmentItems = menus.map((id) => {
       const item = MENU[id];
       const Icon = item.icon;
       return {
         value: id,
-        label: item.label,
-        icon: <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />,
+        icon: (
+          <span
+            aria-hidden="true"
+            title={compact ? item.label : undefined}
+            className="inline-flex shrink-0"
+          >
+            <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+          </span>
+        ),
+        label: (
+          <span
+            className={cn(
+              SEGMENT_LABEL,
+              compact ? 'ml-0 max-w-0 opacity-0' : 'ml-3 max-w-48 opacity-100',
+            )}
+          >
+            {item.label}
+          </span>
+        ),
       };
     });
 
@@ -202,13 +249,7 @@ export function AppShell() {
             compact ? 'px-3' : 'px-5',
           )}
         >
-          <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/20 bg-white p-0">
-            <img
-              src={storeLogo}
-              alt="Logo Wahidiyah Store"
-              className="h-full w-full rounded-2xl object-cover"
-            />
-          </div>
+          <SidebarLogo compact={compact} rubber={!mobile} />
           <div className={cn('min-w-0 flex-1', SIDEBAR_LABEL, labelState)}>
             <h2 className="truncate text-base font-bold tracking-tight">Wahidiyah Store</h2>
             <p className="mt-1 text-xs text-neutral-400">Sistem Kasir Digital</p>
@@ -263,60 +304,24 @@ export function AppShell() {
             Menu utama
           </p>
 
-          {linkMenus.map((id) => {
-            const item = MENU[id];
-            const Icon = item.icon;
-
-            return (
-              <NavLink
-                key={id}
-                to={item.path}
-                onClick={() => setMobileMenuOpen(false)}
-                title={compact ? item.label : undefined}
-                className={({ isActive }) =>
-                  cn(
-                    'flex min-h-11 items-center gap-3 overflow-hidden rounded-xl px-[18px] py-2.5',
-                    'text-sm font-medium transition-colors duration-200',
-                    isActive
-                      ? 'bg-white text-neutral-950 shadow-sm'
-                      : 'text-neutral-300 hover:bg-white/10 hover:text-white',
-                  )
-                }
-              >
-                <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                <span className={cn('flex-1', SIDEBAR_LABEL, labelState)}>{item.label}</span>
-              </NavLink>
-            );
-          })}
-
-          {useSegment && (
-            <div className="mt-4">
-              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-neutral-500">
-                Administrasi
-              </p>
-              {/* .sidebar-dark: token gelap yang sudah ada; latar dibiarkan mengikuti sidebar. */}
-              <div className="sidebar-dark !bg-transparent">
-                <RubberSegment
-                  aria-label="Menu administrasi"
-                  items={segmentItems}
-                  value={segmentValue}
-                  onChange={(value) => {
-                    setMobileMenuOpen(false);
-                    navigate(MENU[value as MenuId].path);
-                  }}
-                  orientation="vertical"
-                  size="lg"
-                  radius={16}
-                  inset={4}
-                  className="w-full"
-                  trackColor="var(--surface-2)"
-                  thumbColor="var(--primary)"
-                  textColor="var(--text)"
-                  activeTextColor="var(--primary-fg)"
-                />
-              </div>
-            </div>
-          )}
+          <RubberSegment
+            aria-label="Menu utama"
+            items={segmentItems}
+            value={segmentValue}
+            onChange={(value) => {
+              setMobileMenuOpen(false);
+              navigate(MENU[value as MenuId].path);
+            }}
+            orientation="vertical"
+            size="lg"
+            radius={12}
+            inset={0}
+            trackColor="transparent"
+            thumbColor="var(--primary)"
+            textColor="var(--text)"
+            activeTextColor="var(--primary-fg)"
+            className="sidebar-dark !bg-transparent !shadow-none w-full [--rs-gap:4px] [--rs-item-gap:0px]"
+          />
         </nav>
 
         {/* Profil dan informasi akun */}
