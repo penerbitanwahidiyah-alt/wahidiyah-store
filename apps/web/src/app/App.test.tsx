@@ -39,14 +39,10 @@ import { App } from './App';
 describe('App (routing dan guard)', () => {
   it('belum login: diarahkan ke halaman Masuk', () => {
     renderWithAuth(<App />, authValue({ status: 'signed_out', context: null }), '/produk');
-  
-    expect(
-      screen.getByRole('heading', { name: 'Selamat datang' }),
-    ).toBeInTheDocument();
-  
-    expect(
-      screen.getByRole('button', { name: 'Masuk' }),
-    ).toBeInTheDocument();
+
+    expect(screen.getByRole('heading', { name: 'Selamat datang' })).toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Masuk' })).toBeInTheDocument();
   });
 
   it('config belum diisi: pesan konfigurasi', () => {
@@ -88,9 +84,7 @@ describe('App (routing dan guard)', () => {
     expect(screen.getByRole('navigation', { name: 'Navigasi utama' })).toHaveTextContent(
       'Pengguna',
     );
-    expect(
-      screen.getAllByRole('option', { name: 'Gabungan' }),
-    ).toHaveLength(2);
+    expect(screen.getAllByRole('option', { name: 'Gabungan' })).toHaveLength(2);
   });
 
   it('Super Admin membuka Pengaturan dan Organisasi; Admin ditolak', () => {

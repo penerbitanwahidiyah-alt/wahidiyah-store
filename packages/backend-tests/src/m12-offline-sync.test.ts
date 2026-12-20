@@ -30,15 +30,18 @@ beforeAll(async () => {
   ];
   for (const [id, k, role] of users) {
     await db.query('insert into auth.users (id, email) values ($1, $2)', [id, `${k}@test.local`]);
-    await db.query('insert into public.profiles (id, email, full_name, role) values ($1, $2, $3, $4)', [
-      id,
-      `${k}@test.local`,
-      k.toUpperCase(),
-      role,
-    ]);
+    await db.query(
+      'insert into public.profiles (id, email, full_name, role) values ($1, $2, $3, $4)',
+      [id, `${k}@test.local`, k.toUpperCase(), role],
+    );
   }
   btwp = (await one<{ id: string }>("select id from public.organizations where code = 'BTWP'")).id;
-  await q(SA, 'select public.set_member_access($1, $2, $3, $4)', [KAS_A, btwp, 'manage', ['pos.sell']]);
+  await q(SA, 'select public.set_member_access($1, $2, $3, $4)', [
+    KAS_A,
+    btwp,
+    'manage',
+    ['pos.sell'],
+  ]);
   await q(SA, 'select public.set_member_access($1, $2, $3, $4)', [
     KAS_OV,
     btwp,
@@ -62,20 +65,23 @@ describe('M12: Offline sync metadata, idempotency & conflict detection', () => {
     const clientTs = '2026-12-14T08:00:00Z';
     const key = nextKey();
     const res = (
-      await q<{ r: { transaction_id: string; client_created_at: string; synced_at: string; replayed: boolean } }>(
-        KAS_A,
-        'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8) as r',
-        [
-          btwp,
-          key,
-          JSON.stringify([{ product_id: kopi, quantity: 1, expected_unit_price: '10000.00' }]),
-          10000,
-          null,
-          clientTs,
-          'pc-kasir-01',
-          true,
-        ],
-      )
+      await q<{
+        r: {
+          transaction_id: string;
+          client_created_at: string;
+          synced_at: string;
+          replayed: boolean;
+        };
+      }>(KAS_A, 'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8) as r', [
+        btwp,
+        key,
+        JSON.stringify([{ product_id: kopi, quantity: 1, expected_unit_price: '10000.00' }]),
+        10000,
+        null,
+        clientTs,
+        'pc-kasir-01',
+        true,
+      ])
     )[0]!.r;
 
     expect(res.replayed).toBe(false);
@@ -109,27 +115,25 @@ describe('M12: Offline sync metadata, idempotency & conflict detection', () => {
     expect(replay.transaction_id).toBe(res.transaction_id);
 
     const stockAfter = (
-      await one<{ stock_qty: number }>('select stock_qty from public.products where id = $1', [kopi])
+      await one<{ stock_qty: number }>('select stock_qty from public.products where id = $1', [
+        kopi,
+      ])
     ).stock_qty;
     expect(stockAfter).toBe(2);
   });
 
   it('detects inventory conflicts when two devices sell remaining stock offline', async () => {
     // Device 1 sells 2 (stock becomes 0)
-    await q(
-      KAS_A,
-      'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8)',
-      [
-        btwp,
-        nextKey(),
-        JSON.stringify([{ product_id: kopi, quantity: 2 }]),
-        20000,
-        null,
-        new Date().toISOString(),
-        'pc-1',
-        true,
-      ],
-    );
+    await q(KAS_A, 'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8)', [
+      btwp,
+      nextKey(),
+      JSON.stringify([{ product_id: kopi, quantity: 2 }]),
+      20000,
+      null,
+      new Date().toISOString(),
+      'pc-1',
+      true,
+    ]);
 
     // Device 2 (without oversell) tries to sync offline sale for 1 -> INSUFFICIENT_STOCK
     const errA = await expectDbError(
@@ -163,7 +167,9 @@ describe('M12: Offline sync metadata, idempotency & conflict detection', () => {
 
     // Stock remains 0 (no silent corruption)
     const stockNow = (
-      await one<{ stock_qty: number }>('select stock_qty from public.products where id = $1', [kopi])
+      await one<{ stock_qty: number }>('select stock_qty from public.products where id = $1', [
+        kopi,
+      ])
     ).stock_qty;
     expect(stockNow).toBe(0);
   });

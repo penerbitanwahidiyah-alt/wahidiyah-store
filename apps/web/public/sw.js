@@ -9,28 +9,30 @@ const APP_SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-    event.waitUntil(
-      Promise.all([
-        caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)),
-        self.skipWaiting(),
-      ]),
-    );
-  });
+  event.waitUntil(
+    Promise.all([
+      caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)),
+      self.skipWaiting(),
+    ]),
+  );
+});
 
-  self.addEventListener('activate', (event) => {
-    event.waitUntil(
-      Promise.all([
-        caches.keys().then((keys) =>
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    Promise.all([
+      caches
+        .keys()
+        .then((keys) =>
           Promise.all(
             keys
               .filter((key) => key.startsWith('wahidiyah-shell-') && key !== CACHE_NAME)
               .map((key) => caches.delete(key)),
           ),
         ),
-        self.clients.claim(),
-      ]),
-    );
-  });
+      self.clients.claim(),
+    ]),
+  );
+});
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
@@ -47,9 +49,7 @@ self.addEventListener('fetch', (event) => {
         .then((response) => {
           if (response.ok) {
             const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) =>
-              cache.put('/', copy),
-            );
+            void caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
           }
           return response;
         })
@@ -68,21 +68,18 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/icon-192.png' ||
     url.pathname === '/icon-512.png' ||
     url.pathname === '/apple-touch-icon.png';
-    
+
   if (!isStaticAsset) return;
 
   event.respondWith(
     caches.match(request).then(async (cached) => {
-      const networkRequest = fetch(request)
-        .then((response) => {
-          if (response.ok) {
-            const copy = response.clone();
-            void caches.open(CACHE_NAME).then((cache) =>
-              cache.put(request, copy),
-            );
-          }
-          return response;
-        });
+      const networkRequest = fetch(request).then((response) => {
+        if (response.ok) {
+          const copy = response.clone();
+          void caches.open(CACHE_NAME).then((cache) => cache.put(request, copy));
+        }
+        return response;
+      });
 
       return cached || networkRequest;
     }),
@@ -94,12 +91,11 @@ self.addEventListener('fetch', (event) => {
 self.addEventListener('sync', (event) => {
   if (event.tag === 'wahidiyah-pos-sync') {
     event.waitUntil(
-      self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-        .then((clients) => {
-          clients.forEach((client) => {
-            client.postMessage({ type: 'BACKGROUND_SYNC_TRIGGER' });
-          });
-        }),
+      self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {
+        clients.forEach((client) => {
+          client.postMessage({ type: 'BACKGROUND_SYNC_TRIGGER' });
+        });
+      }),
     );
   }
 });

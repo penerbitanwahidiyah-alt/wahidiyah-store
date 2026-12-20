@@ -145,11 +145,11 @@ export function authValue(overrides: Partial<AuthContextValue> = {}): AuthContex
 
 export function renderWithAuth(ui: ReactNode, value: AuthContextValue, route = '/') {
   return render(
-<MemoryRouter initialEntries={[route]}>
-  <AuthContext.Provider value={value}>
-    {ui}
-    <ToastContainer />
-  </AuthContext.Provider>
-</MemoryRouter>
+    <MemoryRouter initialEntries={[route]}>
+      <AuthContext.Provider value={value}>
+        {ui}
+        <ToastContainer />
+      </AuthContext.Provider>
+    </MemoryRouter>,
   );
 }

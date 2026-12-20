@@ -108,7 +108,8 @@ export function nextKey(
 
 export const STORE_INFO = {
   name: 'WAHIDIYAH STORE',
-  address: 'Pesantren Attahdzib (PA, Jombang, Grenggeng, Rejoagung, Kec. Ngoro, Kabupaten Jombang, Jawa Timur 61473',
+  address:
+    'Pesantren Attahdzib (PA, Jombang, Grenggeng, Rejoagung, Kec. Ngoro, Kabupaten Jombang, Jawa Timur 61473',
   phone: '+62 815-2922-1710',
   footer: 'Terima kasih telah berbelanja',
 };
@@ -158,7 +159,5 @@ export function receiptText(r: ReceiptData): string {
     STORE_INFO.footer,
   );
 
-
   return lines.filter((l) => l !== '').join('\n');
 }
-

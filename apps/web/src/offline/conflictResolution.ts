@@ -107,7 +107,10 @@ export async function cancelLocalTransaction(
   }
   const ok = await discardUnsyncedLocalSale(transactionId, trimmed);
   if (!ok) {
-    return { ok: false, message: 'Transaksi sudah tersinkron di server dan tidak dapat dihapus lokal.' };
+    return {
+      ok: false,
+      message: 'Transaksi sudah tersinkron di server dan tidak dapat dihapus lokal.',
+    };
   }
   window.dispatchEvent(new CustomEvent('wahidiyah:queue-changed'));
   return { ok: true };

@@ -27,12 +27,7 @@ import {
 const useIsomorphicLayoutEffect = typeof window === 'undefined' ? useEffect : useLayoutEffect;
 
 export type MagicBentoVisual =
-  | 'analytics'
-  | 'dashboard'
-  | 'collaboration'
-  | 'automation'
-  | 'integration'
-  | 'security';
+  'analytics' | 'dashboard' | 'collaboration' | 'automation' | 'integration' | 'security';
 
 export interface MagicBentoItem {
   id?: string | number;

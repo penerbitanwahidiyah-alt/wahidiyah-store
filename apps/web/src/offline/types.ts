@@ -1,12 +1,6 @@
 import type { MinorUnits, MyContext } from '@wahidiyah/shared';
 
-export type SyncStatus =
-  | 'pending'
-  | 'syncing'
-  | 'synced'
-  | 'failed'
-  | 'conflict'
-  | 'auth_required';
+export type SyncStatus = 'pending' | 'syncing' | 'synced' | 'failed' | 'conflict' | 'auth_required';
 
 export type ConflictType =
   | 'insufficient_stock'

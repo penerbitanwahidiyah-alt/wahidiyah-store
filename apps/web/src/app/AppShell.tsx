@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { canUseCombined, visibleMenus } from '@wahidiyah/shared';
 import {
@@ -46,12 +45,7 @@ const FOCUSABLE_SELECTOR =
  * - Profil dan logout
  */
 export function AppShell() {
-  const {
-    context,
-    selectedOrgId,
-    setSelectedOrgId,
-    signOut,
-  } = useAuth();
+  const { context, selectedOrgId, setSelectedOrgId, signOut } = useAuth();
 
   const { pathname } = useLocation();
   // Elemen halaman aktif. Disimpan sebagai elemen (bukan <Outlet />) supaya halaman lama yang
@@ -154,9 +148,7 @@ export function AppShell() {
   const menus = visibleMenus(context, selectedOrgId);
 
   const activeItem = Object.values(MENU).find(
-    (item) =>
-      pathname === item.path ||
-      pathname.startsWith(`${item.path}/`),
+    (item) => pathname === item.path || pathname.startsWith(`${item.path}/`),
   );
 
   const fullName = context.profile.full_name || 'Admin';
@@ -308,7 +300,6 @@ export function AppShell() {
 
   return (
     <div className="flex min-h-screen bg-bg">
-
       {/* Sidebar desktop */}
       {!kasirMode && (
         <div
@@ -324,7 +315,6 @@ export function AppShell() {
       )}
       {/* Area utama */}
       <div className="flex min-w-0 flex-1 flex-col">
-
         {/* Topbar */}
         <header className="sticky top-0 z-30 flex h-20 min-h-20 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg px-4 pt-0 sm:gap-3 sm:px-6">
           <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -343,14 +333,9 @@ export function AppShell() {
 
             {/* Breadcrumb */}
             <div className="flex min-w-0 items-center gap-2 text-sm">
-              <span className="hidden text-ink-muted sm:inline">
-                Wahidiyah Store
-              </span>
+              <span className="hidden text-ink-muted sm:inline">Wahidiyah Store</span>
 
-              <ChevronRight
-                size={15}
-                className="hidden shrink-0 text-ink-muted sm:block"
-              />
+              <ChevronRight size={15} className="hidden shrink-0 text-ink-muted sm:block" />
 
               <span className="truncate font-semibold text-ink">
                 {activeItem?.label ?? 'Dashboard'}
@@ -360,32 +345,21 @@ export function AppShell() {
 
           {/* Informasi organisasi dan akun */}
           <div className="flex shrink-0 items-center gap-2 sm:gap-4">
-
             <div className="hidden sm:block">
               {context.memberships.length > 1 || combinedAllowed ? (
                 <label className="flex items-center gap-2 text-xs text-ink-muted">
                   Organisasi
-
                   <select
                     className="h-9 max-w-36 rounded-lg border border-border-strong bg-surface px-2 text-sm text-ink"
                     value={selectedOrgId ?? '__all__'}
                     onChange={(e) =>
-                      setSelectedOrgId(
-                        e.target.value === '__all__'
-                          ? null
-                          : e.target.value,
-                      )
+                      setSelectedOrgId(e.target.value === '__all__' ? null : e.target.value)
                     }
                   >
-                    {combinedAllowed && (
-                      <option value="__all__">Gabungan</option>
-                    )}
+                    {combinedAllowed && <option value="__all__">Gabungan</option>}
 
                     {context.memberships.map((m) => (
-                      <option
-                        key={m.organization_id}
-                        value={m.organization_id}
-                      >
+                      <option key={m.organization_id} value={m.organization_id}>
                         {m.code}
                       </option>
                     ))}
@@ -430,27 +404,17 @@ export function AppShell() {
           <div className="border-b border-border px-4 py-2 sm:hidden">
             <label className="flex items-center justify-between gap-3 text-xs text-ink-muted">
               Organisasi
-
               <select
                 className="h-9 min-w-0 flex-1 rounded-lg border border-border-strong bg-surface px-3 text-sm text-ink"
                 value={selectedOrgId ?? '__all__'}
                 onChange={(e) =>
-                  setSelectedOrgId(
-                    e.target.value === '__all__'
-                      ? null
-                      : e.target.value,
-                  )
+                  setSelectedOrgId(e.target.value === '__all__' ? null : e.target.value)
                 }
               >
-                {combinedAllowed && (
-                  <option value="__all__">Gabungan</option>
-                )}
+                {combinedAllowed && <option value="__all__">Gabungan</option>}
 
                 {context.memberships.map((m) => (
-                  <option
-                    key={m.organization_id}
-                    value={m.organization_id}
-                  >
+                  <option key={m.organization_id} value={m.organization_id}>
                     {m.code}
                   </option>
                 ))}
@@ -477,14 +441,14 @@ export function AppShell() {
 
       {/* Sidebar mobile */}
       <AnimatePresence>
-  {!kasirMode && mobileMenuOpen && (
-    <motion.div
-      key="mobile-drawer"
-      className="fixed inset-0 z-50 flex overflow-hidden lg:hidden"
-      initial={{ opacity: 1 }}
-      animate={{ opacity: 1 }}
-      exit={{ opacity: 0, transition: drawerExit }}
-    >
+        {!kasirMode && mobileMenuOpen && (
+          <motion.div
+            key="mobile-drawer"
+            className="fixed inset-0 z-50 flex overflow-hidden lg:hidden"
+            initial={{ opacity: 1 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0, transition: drawerExit }}
+          >
             <motion.button
               type="button"
               aria-label="Tutup menu navigasi"
@@ -510,13 +474,12 @@ export function AppShell() {
               transition={drawerEnter}
             >
               {renderSidebar(true)}
-              </motion.div>
-        </motion.div>
-      )}
-    </AnimatePresence>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
-<ToastContainer />
-
+      <ToastContainer />
     </div>
   );
 }

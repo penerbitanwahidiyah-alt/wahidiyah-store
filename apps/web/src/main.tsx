@@ -11,7 +11,7 @@ if (!root) throw new Error('Elemen #root tidak ditemukan');
 createRoot(root).render(
   <StrictMode>
     <BrowserRouter>
-        <AuthProvider>
+      <AuthProvider>
         <App />
       </AuthProvider>
     </BrowserRouter>

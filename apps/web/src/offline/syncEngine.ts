@@ -89,7 +89,8 @@ let activeUserId: string | null = null;
 let activeOrgIds: string[] = [];
 let periodicTimer: ReturnType<typeof setInterval> | null = null;
 let started = false;
-const tabOwnerId = typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `tab-${Math.random()}`;
+const tabOwnerId =
+  typeof crypto !== 'undefined' && crypto.randomUUID ? crypto.randomUUID() : `tab-${Math.random()}`;
 
 function notifyListeners() {
   for (const fn of listeners) fn(currentState);
@@ -140,7 +141,12 @@ function classifyConflict(
       : undefined;
     return {
       type: 'price_changed',
-      detail: { code: 'PRICE_CONFLICT', message, price_mismatches: mismatches, detected_at: nowIso },
+      detail: {
+        code: 'PRICE_CONFLICT',
+        message,
+        price_mismatches: mismatches,
+        detected_at: nowIso,
+      },
     };
   }
   if (errorCode === 'INSUFFICIENT_STOCK') {
@@ -149,7 +155,12 @@ function classifyConflict(
       : undefined;
     return {
       type: 'insufficient_stock',
-      detail: { code: 'INSUFFICIENT_STOCK', message, stock_shortfalls: shortfalls, detected_at: nowIso },
+      detail: {
+        code: 'INSUFFICIENT_STOCK',
+        message,
+        stock_shortfalls: shortfalls,
+        detected_at: nowIso,
+      },
     };
   }
   if (errorCode === 'OVERSELL_REASON_REQUIRED') {
@@ -160,7 +171,8 @@ function classifyConflict(
       type: 'oversell_reason_required',
       detail: {
         code: 'OVERSELL_REASON_REQUIRED',
-        message: 'Stok di server berkurang oleh perangkat lain. Diperlukan alasan oversell atau penyesuaian stok.',
+        message:
+          'Stok di server berkurang oleh perangkat lain. Diperlukan alasan oversell atau penyesuaian stok.',
         stock_shortfalls: shortfalls,
         detected_at: nowIso,
       },
@@ -172,7 +184,12 @@ function classifyConflict(
       : undefined;
     return {
       type: 'product_inactive',
-      detail: { code: 'PRODUCT_INACTIVE', message, inactive_product_ids: inactiveIds, detected_at: nowIso },
+      detail: {
+        code: 'PRODUCT_INACTIVE',
+        message,
+        inactive_product_ids: inactiveIds,
+        detected_at: nowIso,
+      },
     };
   }
   if (errorCode === 'SESSION_CLOSED') {
@@ -194,7 +211,7 @@ function classifyConflict(
 }
 
 /** Memulihkan antrean yang tertinggal berstatus 'syncing' akibat browser/PC ditutup mendadak. */
-export async function recoverStuckSyncingEntries(staleAfterMs = 0): Promise<number> {
+export async function recoverStuckSyncingEntries(staleAfterMs = STALE_SYNCING_MS): Promise<number> {
   if (!isIndexedDbSupported()) return 0;
   const db = getOfflineDb();
   const cutoff = new Date(Date.now() - staleAfterMs).toISOString();
@@ -267,18 +284,18 @@ async function renewIndexedDbLease(): Promise<boolean> {
 async function releaseIndexedDbLease(): Promise<void> {
   if (!isIndexedDbSupported()) return;
   const db = getOfflineDb();
-  await db.transaction('rw', [db.sync_metadata], async () => {
-    const row = await db.sync_metadata.get('sync_lock');
-    const lock = row?.value as { ownerId: string; expiresAt: number } | undefined;
-    if (lock?.ownerId === tabOwnerId) {
-      await db.sync_metadata.delete('sync_lock');
-    }
-  }).catch(() => undefined);
+  await db
+    .transaction('rw', [db.sync_metadata], async () => {
+      const row = await db.sync_metadata.get('sync_lock');
+      const lock = row?.value as { ownerId: string; expiresAt: number } | undefined;
+      if (lock?.ownerId === tabOwnerId) {
+        await db.sync_metadata.delete('sync_lock');
+      }
+    })
+    .catch(() => undefined);
 }
 
-async function withCrossTabLock(
-  fn: () => Promise<SyncRunResult>,
-): Promise<SyncRunResult> {
+async function withCrossTabLock(fn: () => Promise<SyncRunResult>): Promise<SyncRunResult> {
   if (typeof navigator !== 'undefined' && navigator.locks?.request) {
     let lockedResult: SyncRunResult | null = null;
 
@@ -324,9 +341,12 @@ async function withCrossTabLock(
     };
   }
 
-  const heartbeat = setInterval(() => {
-    void renewIndexedDbLease();
-  }, Math.floor(LOCK_TTL_MS / 3));
+  const heartbeat = setInterval(
+    () => {
+      void renewIndexedDbLease();
+    },
+    Math.floor(LOCK_TTL_MS / 3),
+  );
 
   try {
     return await fn();
@@ -340,9 +360,11 @@ async function registerBackgroundSyncIfSupported(): Promise<void> {
   try {
     if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
       const reg = await navigator.serviceWorker.ready;
-      const syncMgr = (reg as ServiceWorkerRegistration & {
-        sync?: { register: (tag: string) => Promise<void> };
-      }).sync;
+      const syncMgr = (
+        reg as ServiceWorkerRegistration & {
+          sync?: { register: (tag: string) => Promise<void> };
+        }
+      ).sync;
       if (syncMgr) {
         await syncMgr.register('wahidiyah-pos-sync');
       }
@@ -351,9 +373,7 @@ async function registerBackgroundSyncIfSupported(): Promise<void> {
     // Background Sync adalah peningkatan opsional; IndexedDB queue tetap mekanisme utama.
   }
 }
-export async function refreshSyncSnapshot(
-  userId?: string | null,
-): Promise<SyncEngineState> {
+export async function refreshSyncSnapshot(userId?: string | null): Promise<SyncEngineState> {
   const uid = userId ?? activeUserId ?? undefined;
 
   const [summary, lastSync, lastMaster, storageHealth, logs] = await Promise.all([
@@ -585,7 +605,11 @@ export function startSyncEngine(config: { userId: string; organizationIds: strin
 
   const onOnline = () => {
     updateState({ isOnline: true });
-    void runSyncCycle({ userId: activeUserId ?? undefined, organizationIds: activeOrgIds, syncMaster: true });
+    void runSyncCycle({
+      userId: activeUserId ?? undefined,
+      organizationIds: activeOrgIds,
+      syncMaster: true,
+    });
   };
   const onOffline = () => {
     updateState({ isOnline: false });
@@ -619,7 +643,7 @@ export function startSyncEngine(config: { userId: string; organizationIds: strin
     }, PERIODIC_SYNC_MS);
   }
 
-  void recoverStuckSyncingEntries(0)
+  void recoverStuckSyncingEntries()
     .then(() => refreshSyncSnapshot(config.userId))
     .then(() =>
       runSyncCycle({

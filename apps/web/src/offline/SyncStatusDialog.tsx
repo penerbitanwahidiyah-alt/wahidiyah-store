@@ -1,12 +1,5 @@
 import { can, formatIDR } from '@wahidiyah/shared';
-import {
-  CheckCircle2,
-  Clock,
-  RefreshCw,
-  TriangleAlert,
-  Wifi,
-  WifiOff,
-} from 'lucide-react';
+import { CheckCircle2, Clock, RefreshCw, TriangleAlert, Wifi, WifiOff } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../app/auth/AuthContext';
 import { Badge, Button, Dialog, Input } from '../components/ui';
@@ -84,12 +77,7 @@ export function SyncStatusDialog({
   async function handleResolveOversell(txId: string) {
     setBusyId(txId);
     setActionError(null);
-    const res = await resolveOversellConflict(
-      txId,
-      oversellReasonByTx[txId] ?? '',
-      userId,
-      orgIds,
-    );
+    const res = await resolveOversellConflict(txId, oversellReasonByTx[txId] ?? '', userId, orgIds);
     setBusyId(null);
     if (!res.ok) setActionError(res.message);
     await reloadQueue();
@@ -184,7 +172,9 @@ export function SyncStatusDialog({
           <dd className="tabular text-right font-semibold">{state.conflictCount}</dd>
           <dt className="text-ink-muted">Sinkronisasi sukses terakhir</dt>
           <dd className="text-right">
-            {state.lastSuccessfulSyncAt ? formatDateTimeWIB(state.lastSuccessfulSyncAt) : 'Belum pernah'}
+            {state.lastSuccessfulSyncAt
+              ? formatDateTimeWIB(state.lastSuccessfulSyncAt)
+              : 'Belum pernah'}
           </dd>
           <dt className="text-ink-muted">Pembaruan katalog terakhir</dt>
           <dd className="text-right">
@@ -223,7 +213,9 @@ export function SyncStatusDialog({
             </h3>
             <ul className="flex max-h-60 flex-col gap-2 overflow-y-auto">
               {queueItems.map(({ transaction: tx }) => {
-                const canOversell = Boolean(context && can(context, tx.organization_id, 'pos.oversell'));
+                const canOversell = Boolean(
+                  context && can(context, tx.organization_id, 'pos.oversell'),
+                );
                 const isConflict = tx.sync_status === 'conflict';
                 const isBusy = busyId === tx.id;
                 return (
@@ -239,9 +231,7 @@ export function SyncStatusDialog({
                         {isConflict ? 'Konflik' : tx.sync_status}
                       </Badge>
                     </div>
-                    <p className="mt-1 text-ink-muted">
-                      {formatDateTimeWIB(tx.client_created_at)}
-                    </p>
+                    <p className="mt-1 text-ink-muted">{formatDateTimeWIB(tx.client_created_at)}</p>
                     {tx.last_error ? <p className="mt-1 text-danger">{tx.last_error}</p> : null}
 
                     {tx.conflict_detail?.price_mismatches?.length ? (

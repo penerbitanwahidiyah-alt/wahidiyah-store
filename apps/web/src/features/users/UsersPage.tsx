@@ -17,9 +17,7 @@ import type { LevelChoice, OrgEdit } from './access';
 import { showToast } from '../../lib/toast';
 
 type Loaded =
-  | { state: 'loading' }
-  | { state: 'error'; message: string }
-  | ({ state: 'ready' } & UsersData);
+  { state: 'loading' } | { state: 'error'; message: string } | ({ state: 'ready' } & UsersData);
 
 /** W-17. Hanya Super Admin (diperiksa oleh rute dan, yang utama, oleh RLS/RPC/Edge Function). */
 export function UsersPage() {

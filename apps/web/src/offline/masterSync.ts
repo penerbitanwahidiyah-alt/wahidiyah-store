@@ -168,8 +168,7 @@ export async function loadLocalPosCatalog(organizationIds: string[]): Promise<Of
 }
 
 export type MasterSyncResult =
-  | { ok: true; productCount: number; syncedAt: string }
-  | { ok: false; message: string };
+  { ok: true; productCount: number; syncedAt: string } | { ok: false; message: string };
 
 /** Menyinkronkan data master (produk, kategori, status sesi kas) dari Supabase ke IndexedDB. */
 export async function syncMasterDataFromServer(

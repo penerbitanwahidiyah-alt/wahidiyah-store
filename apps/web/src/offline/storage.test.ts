@@ -23,9 +23,7 @@ describe('offline storage (Phase 2)', () => {
       orgCode: 'BTWP',
       userId: USER_1,
       cashierName: 'Kasir Uji',
-      items: [
-        { productId: 'p1', productName: 'Kopi', unitPriceMinor: 750050, quantity: 2 },
-      ],
+      items: [{ productId: 'p1', productName: 'Kopi', unitPriceMinor: 750050, quantity: 2 }],
       receivedMinor: 2000000,
       hasOversell: false,
       oversellReason: null,
@@ -36,8 +34,14 @@ describe('offline storage (Phase 2)', () => {
 
     const db = getOfflineDb();
     const tx = await db.sales_transactions.get(res.transaction.id);
-    const items = await db.transaction_items.where('transaction_id').equals(res.transaction.id).toArray();
-    const payments = await db.payment_records.where('transaction_id').equals(res.transaction.id).toArray();
+    const items = await db.transaction_items
+      .where('transaction_id')
+      .equals(res.transaction.id)
+      .toArray();
+    const payments = await db.payment_records
+      .where('transaction_id')
+      .equals(res.transaction.id)
+      .toArray();
     const queue = await db.sync_queue.where('transaction_id').equals(res.transaction.id).toArray();
 
     expect(tx).toBeDefined();

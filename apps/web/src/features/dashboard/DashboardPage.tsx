@@ -23,7 +23,7 @@ type State =
 /** Konfigurasi awal MagicBento untuk Akses cepat (kolom turun 4 → 2 → 1 mengikuti lebar kontainer). */
 const BENTO_ROW_HEIGHT = 100;
 const BENTO_GAP = 10;
-const BENTO_RADIUS = 10 ;
+const BENTO_RADIUS = 10;
 
 /** Warna MagicBento mengikuti design token aplikasi; efek cahaya dan border glow tetap bawaan. */
 const BENTO_TOKENS = {
@@ -293,9 +293,7 @@ export function DashboardPage() {
           {quickMenus.length > 0 ? (
             <section aria-label="Akses cepat" className="mt-4">
               <h2 className="text-body-lg font-semibold">Akses cepat</h2>
-              <p className="mb-3 text-xs text-ink-muted">
-                Pilih menu untuk mulai bekerja
-              </p>
+              <p className="mb-3 text-xs text-ink-muted">Pilih menu untuk mulai bekerja</p>
               <MagicBento
                 items={quickItems}
                 columns={4}

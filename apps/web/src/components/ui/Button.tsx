@@ -1,4 +1,3 @@
-
 import { Loader2 } from 'lucide-react';
 import type { ButtonHTMLAttributes } from 'react';
 import { buttonClass, type ButtonSize, type ButtonVariant } from './buttonStyles';
@@ -32,9 +31,7 @@ export function Button({
       className={buttonClass(variant, size, className)}
       {...rest}
     >
-      {loading && (
-        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-      )}
+      {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
       {children}
     </button>
   );

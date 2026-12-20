@@ -1,4 +1,3 @@
-
 import { useEffect, useId, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
@@ -64,19 +63,9 @@ function GeometricPattern({ className = '' }: { className?: string }) {
   const patternId = `store-login-geo-${useId().replace(/:/g, '')}`;
 
   return (
-    <svg
-      className={className}
-      width="100%"
-      height="100%"
-      aria-hidden="true"
-    >
+    <svg className={className} width="100%" height="100%" aria-hidden="true">
       <defs>
-        <pattern
-          id={patternId}
-          width="48"
-          height="48"
-          patternUnits="userSpaceOnUse"
-        >
+        <pattern id={patternId} width="48" height="48" patternUnits="userSpaceOnUse">
           <rect
             x="12"
             y="12"
@@ -96,14 +85,7 @@ function GeometricPattern({ className = '' }: { className?: string }) {
             strokeWidth="1"
             transform="rotate(45 24 24)"
           />
-          <circle
-            cx="24"
-            cy="24"
-            r="3"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1"
-          />
+          <circle cx="24" cy="24" r="3" fill="none" stroke="currentColor" strokeWidth="1" />
         </pattern>
       </defs>
       <rect width="100%" height="100%" fill={`url(#${patternId})`} />
@@ -155,18 +137,12 @@ function BrandLogo({ mobile = false }: { mobile?: boolean }) {
 
   return (
     <motion.div
-      whileHover={
-        mobile || reduceMotion ? undefined : { rotate: -3, scale: 1.05 }
-      }
+      whileHover={mobile || reduceMotion ? undefined : { rotate: -3, scale: 1.05 }}
       className={`flex shrink-0 items-center justify-center border border-neutral-300 bg-white p-2 shadow-lg rounded-2xl ${
         mobile ? 'h-[82px] w-[82px]' : 'h-16 w-16'
       }`}
     >
-      <img
-        src={storeLogo}
-        alt="Logo Wahidiyah Store"
-        className="h-full w-full object-contain"
-      />
+      <img src={storeLogo} alt="Logo Wahidiyah Store" className="h-full w-full object-contain" />
     </motion.div>
   );
 }
@@ -273,10 +249,8 @@ export function LoginPage() {
   return (
     <main className="relative min-h-screen overflow-hidden bg-neutral-950 p-3 lg:p-4">
       <div className="relative grid min-h-[calc(100vh-1.5rem)] overflow-hidden rounded-[2rem] shadow-2xl lg:min-h-[calc(100vh-2rem)] lg:grid-cols-[1.05fr_1fr]">
-
         {/* PANEL BRANDING DESKTOP */}
         <section className="relative hidden flex-col justify-between overflow-hidden border border-neutral-700 bg-neutral-950 p-10 text-white lg:flex xl:p-14">
-
           <GeometricPattern className="pointer-events-none absolute inset-0 text-white opacity-[0.07]" />
 
           <motion.div
@@ -302,12 +276,8 @@ export function LoginPage() {
             <BrandLogo />
 
             <div>
-              <p className="text-sm font-bold tracking-wide">
-                WAHIDIYAH STORE
-              </p>
-              <p className="mt-1 text-xs text-neutral-400">
-                Sistem Manajemen Penjualan
-              </p>
+              <p className="text-sm font-bold tracking-wide">WAHIDIYAH STORE</p>
+              <p className="mt-1 text-xs text-neutral-400">Sistem Manajemen Penjualan</p>
             </div>
           </motion.div>
 
@@ -323,18 +293,12 @@ export function LoginPage() {
               className="mb-7 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-4 py-2"
             >
               <ShieldCheck className="h-4 w-4" />
-              <span className="text-xs font-medium tracking-wide">
-                STORE MANAGEMENT SYSTEM
-              </span>
+              <span className="text-xs font-medium tracking-wide">STORE MANAGEMENT SYSTEM</span>
             </motion.div>
 
             <h1 className="text-4xl font-extrabold leading-[1.2] tracking-tight xl:text-5xl">
               <span className="block overflow-hidden pb-1">
-                <motion.span
-                  variants={lineReveal}
-                  transition={smoothTransition}
-                  className="block"
-                >
+                <motion.span variants={lineReveal} transition={smoothTransition} className="block">
                   Kelola toko.
                 </motion.span>
               </span>
@@ -355,23 +319,18 @@ export function LoginPage() {
               transition={smoothTransition}
               className="mt-6 max-w-md text-sm leading-7 text-neutral-400 xl:text-base"
             >
-              Solusi untuk membantu mengelola penjualan, produk, persediaan,
-              dan organisasi toko dalam satu sistem.
+              Solusi untuk membantu mengelola penjualan, produk, persediaan, dan organisasi toko
+              dalam satu sistem.
             </motion.p>
 
-            <motion.div
-              variants={staggerContainer}
-              className="mt-10 grid grid-cols-2 gap-3"
-            >
+            <motion.div variants={staggerContainer} className="mt-10 grid grid-cols-2 gap-3">
               {FEATURES.map(({ icon: Icon, label }) => (
                 <motion.div
                   key={label}
                   variants={entrance}
                   transition={smoothTransition}
                   whileHover={
-                    reduceMotion
-                      ? undefined
-                      : { y: -3, backgroundColor: 'rgba(255,255,255,0.16)' }
+                    reduceMotion ? undefined : { y: -3, backgroundColor: 'rgba(255,255,255,0.16)' }
                   }
                   className="flex items-center gap-3 rounded-full border border-white/15 bg-white/5 p-2 pr-4"
                 >
@@ -401,11 +360,9 @@ export function LoginPage() {
 
         {/* PANEL LOGIN */}
         <section className="relative flex items-center justify-center overflow-hidden bg-white px-5 py-10 sm:px-8 lg:px-10 xl:px-16">
-
           <GeometricPattern className="pointer-events-none absolute -right-10 -top-10 h-56 w-56 text-neutral-900 opacity-[0.04]" />
 
           <div className="relative w-full max-w-md">
-
             {/* BRANDING MOBILE */}
             <motion.div
               variants={entrance}
@@ -420,15 +377,11 @@ export function LoginPage() {
                 WAHIDIYAH STORE
               </h1>
 
-              <p className="mt-1 text-xs text-neutral-500">
-                Sistem Manajemen Penjualan
-              </p>
+              <p className="mt-1 text-xs text-neutral-500">Sistem Manajemen Penjualan</p>
             </motion.div>
 
             <motion.div
-              initial={
-                reduceMotion ? false : { opacity: 0, y: 24, scale: 0.985 }
-              }
+              initial={reduceMotion ? false : { opacity: 0, y: 24, scale: 0.985 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               transition={{ ...smoothTransition, delay: 0.12 }}
             >
@@ -463,42 +416,37 @@ export function LoginPage() {
 
               {/* FORM DENGAN EFEK GETAR */}
               <motion.div
-                animate={
-                  error && !reduceMotion
-                    ? { x: [0, -8, 8, -5, 5, 0] }
-                    : { x: 0 }
-                }
+                animate={error && !reduceMotion ? { x: [0, -8, 8, -5, 5, 0] } : { x: 0 }}
                 transition={{ duration: 0.4 }}
               >
                 <form onSubmit={onSubmit} noValidate className="space-y-5">
+                  {/* EMAIL */}
+                  <label
+                    htmlFor="login-email"
+                    className="block pl-1 text-xs font-bold tracking-wide text-neutral-700"
+                  >
+                    ALAMAT EMAIL
+                  </label>
 
-                 {/* EMAIL */}
-<label
-  htmlFor="login-email"
-  className="block pl-1 text-xs font-bold tracking-wide text-neutral-700"
->
-  ALAMAT EMAIL
-</label>
+                  <div className="group relative">
+                    <span className="pointer-events-none absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-200 text-neutral-500 transition-colors group-focus-within:bg-neutral-900 group-focus-within:text-white">
+                      <Mail className="h-4 w-4" />
+                    </span>
 
-<div className="group relative">
-  <span className="pointer-events-none absolute left-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-200 text-neutral-500 transition-colors group-focus-within:bg-neutral-900 group-focus-within:text-white">
-    <Mail className="h-4 w-4" />
-  </span>
-
-  <input
-    id="login-email"
-    type="email"
-    autoComplete="username"
-    autoCapitalize="none"
-    spellCheck={false}
-    autoFocus
-    value={email}
-    disabled={submitting || success}
-    onChange={(event) => setEmail(event.target.value)}
-    placeholder="Masukkan email"
-    className={`${INPUT_CLASS} pr-4`}
-  />
-</div>
+                    <input
+                      id="login-email"
+                      type="email"
+                      autoComplete="username"
+                      autoCapitalize="none"
+                      spellCheck={false}
+                      autoFocus
+                      value={email}
+                      disabled={submitting || success}
+                      onChange={(event) => setEmail(event.target.value)}
+                      placeholder="Masukkan email"
+                      className={`${INPUT_CLASS} pr-4`}
+                    />
+                  </div>
 
                   {/* PASSWORD */}
                   <div className="space-y-2">
@@ -522,12 +470,8 @@ export function LoginPage() {
                         value={password}
                         disabled={submitting || success}
                         onChange={(event) => setPassword(event.target.value)}
-                        onKeyDown={(event) =>
-                          setCapsLock(event.getModifierState('CapsLock'))
-                        }
-                        onKeyUp={(event) =>
-                          setCapsLock(event.getModifierState('CapsLock'))
-                        }
+                        onKeyDown={(event) => setCapsLock(event.getModifierState('CapsLock'))}
+                        onKeyUp={(event) => setCapsLock(event.getModifierState('CapsLock'))}
                         onBlur={() => setCapsLock(false)}
                         placeholder="Masukkan kata sandi"
                         className={`${INPUT_CLASS} pr-12`}
@@ -538,24 +482,16 @@ export function LoginPage() {
                         onClick={() => setShowPassword((previous) => !previous)}
                         disabled={submitting || success}
                         aria-label={
-                          showPassword
-                            ? 'Sembunyikan kata sandi'
-                            : 'Tampilkan kata sandi'
+                          showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'
                         }
                         className="absolute inset-y-0 right-0 flex w-12 items-center justify-center rounded-full text-neutral-400 transition hover:text-neutral-950 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-900 disabled:opacity-50"
                       >
                         <AnimatePresence mode="wait" initial={false}>
                           <motion.span
                             key={showPassword ? 'hidden' : 'visible'}
-                            initial={
-                              reduceMotion ? false : { opacity: 0, scale: 0.75 }
-                            }
+                            initial={reduceMotion ? false : { opacity: 0, scale: 0.75 }}
                             animate={{ opacity: 1, scale: 1 }}
-                            exit={
-                              reduceMotion
-                                ? undefined
-                                : { opacity: 0, scale: 0.75 }
-                            }
+                            exit={reduceMotion ? undefined : { opacity: 0, scale: 0.75 }}
                             className="flex"
                           >
                             {showPassword ? (
@@ -571,15 +507,9 @@ export function LoginPage() {
                     <AnimatePresence initial={false}>
                       {capsLock && (
                         <motion.p
-                          initial={
-                            reduceMotion ? false : { opacity: 0, height: 0 }
-                          }
+                          initial={reduceMotion ? false : { opacity: 0, height: 0 }}
                           animate={{ opacity: 1, height: 'auto' }}
-                          exit={
-                            reduceMotion
-                              ? undefined
-                              : { opacity: 0, height: 0 }
-                          }
+                          exit={reduceMotion ? undefined : { opacity: 0, height: 0 }}
                           className="flex items-center gap-1.5 overflow-hidden pl-1 text-[11px] font-medium text-neutral-700"
                         >
                           <TriangleAlert className="h-3.5 w-3.5" />
@@ -594,17 +524,9 @@ export function LoginPage() {
                     {error && (
                       <motion.div
                         key="login-error"
-                        initial={
-                          reduceMotion
-                            ? false
-                            : { opacity: 0, height: 0, y: -6 }
-                        }
+                        initial={reduceMotion ? false : { opacity: 0, height: 0, y: -6 }}
                         animate={{ opacity: 1, height: 'auto', y: 0 }}
-                        exit={
-                          reduceMotion
-                            ? undefined
-                            : { opacity: 0, height: 0, y: -6 }
-                        }
+                        exit={reduceMotion ? undefined : { opacity: 0, height: 0, y: -6 }}
                         role="alert"
                         aria-live="polite"
                         className="overflow-hidden"
@@ -624,15 +546,9 @@ export function LoginPage() {
                     type="submit"
                     disabled={submitting || success}
                     whileHover={
-                      reduceMotion || submitting || success
-                        ? undefined
-                        : { scale: 1.012, y: -1 }
+                      reduceMotion || submitting || success ? undefined : { scale: 1.012, y: -1 }
                     }
-                    whileTap={
-                      reduceMotion || submitting || success
-                        ? undefined
-                        : { scale: 0.985 }
-                    }
+                    whileTap={reduceMotion || submitting || success ? undefined : { scale: 0.985 }}
                     className="group flex h-12 w-full items-center justify-center gap-2 rounded-full bg-neutral-950 px-5 text-sm font-bold text-white shadow-lg transition hover:bg-neutral-800 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-neutral-900/20 disabled:cursor-not-allowed disabled:opacity-60"
                   >
                     <AnimatePresence mode="wait" initial={false}>
@@ -657,19 +573,19 @@ export function LoginPage() {
                           Memverifikasi akun...
                         </motion.span>
                       ) : (
-                    <motion.span
-                      key="idle"
-                      initial={reduceMotion ? false : { opacity: 0, y: 4 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center gap-2"
-                    >
-                <span className="sr-only">Masuk</span>
-                <span aria-hidden="true">Masuk ke Dashboard</span>
-                      <ArrowRight
-                        aria-hidden="true"
-                        className="h-4 w-4 transition-transform group-hover:translate-x-1"
-                      />
-                    </motion.span>
+                        <motion.span
+                          key="idle"
+                          initial={reduceMotion ? false : { opacity: 0, y: 4 }}
+                          animate={{ opacity: 1, y: 0 }}
+                          className="flex items-center gap-2"
+                        >
+                          <span className="sr-only">Masuk</span>
+                          <span aria-hidden="true">Masuk ke Dashboard</span>
+                          <ArrowRight
+                            aria-hidden="true"
+                            className="h-4 w-4 transition-transform group-hover:translate-x-1"
+                          />
+                        </motion.span>
                       )}
                     </AnimatePresence>
                   </motion.button>
@@ -683,12 +599,10 @@ export function LoginPage() {
                 </span>
 
                 <div>
-                  <p className="text-xs font-bold text-neutral-800">
-                    Akses Terbatas
-                  </p>
+                  <p className="text-xs font-bold text-neutral-800">Akses Terbatas</p>
                   <p className="mt-1 text-[11px] leading-relaxed text-neutral-500">
-                    Halaman ini hanya dapat diakses oleh pengguna yang telah
-                    terdaftar dan memiliki izin akses.
+                    Halaman ini hanya dapat diakses oleh pengguna yang telah terdaftar dan memiliki
+                    izin akses.
                   </p>
                 </div>
               </div>

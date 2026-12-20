@@ -80,7 +80,9 @@ export const supabaseAuthService: AuthService = {
       if (error) {
         const appCode = extractAppCode(error.message);
         const networkError =
-          !appCode && (isNetworkLikeErrorMessage(error.message) || (typeof navigator !== 'undefined' && !navigator.onLine));
+          !appCode &&
+          (isNetworkLikeErrorMessage(error.message) ||
+            (typeof navigator !== 'undefined' && !navigator.onLine));
         const message = messageForAppError({ message: error.message });
         return {
           ok: false,
@@ -94,7 +96,8 @@ export const supabaseAuthService: AuthService = {
       const msg = err instanceof Error ? err.message : String(err);
       return {
         ok: false,
-        networkError: isNetworkLikeErrorMessage(msg) || (typeof navigator !== 'undefined' && !navigator.onLine),
+        networkError:
+          isNetworkLikeErrorMessage(msg) || (typeof navigator !== 'undefined' && !navigator.onLine),
         message: 'Tidak dapat terhubung ke server.',
       };
     }

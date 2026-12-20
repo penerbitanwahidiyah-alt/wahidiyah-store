@@ -1,10 +1,5 @@
-
 import { cn } from '../../lib/cn';
-export type ButtonVariant =
-  | 'primary'
-  | 'secondary'
-  | 'ghost'
-  | 'destructive';
+export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive';
 
 export type ButtonSize = 'md' | 'lg' | 'icon';
 

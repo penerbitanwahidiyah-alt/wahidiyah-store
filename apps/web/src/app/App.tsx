@@ -50,7 +50,10 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
     const check = isRouteBlockedOffline(pathname);
     if (check.blocked) {
       return (
-        <div role="alert" className="mx-auto max-w-lg rounded-xl border border-border bg-surface p-6">
+        <div
+          role="alert"
+          className="mx-auto max-w-lg rounded-xl border border-border bg-surface p-6"
+        >
           <h1 className="text-h2">Memerlukan Koneksi Internet</h1>
           <p className="mt-2 text-body text-ink-muted">{check.reason}</p>
           <p className="mt-2 text-caption text-ink-muted">

@@ -7,9 +7,7 @@ import type { OrgRow, UsersData } from '../../services/users';
 import { showToast } from '../../lib/toast';
 
 type State =
-  | { phase: 'loading' }
-  | { phase: 'error'; message: string }
-  | ({ phase: 'ready' } & UsersData);
+  { phase: 'loading' } | { phase: 'error'; message: string } | ({ phase: 'ready' } & UsersData);
 
 /** W-18. Pembuatan organisasi baru di luar BTWP dan BUWP bukan bagian MVP (ORG-1). */
 export function OrganizationsPage() {

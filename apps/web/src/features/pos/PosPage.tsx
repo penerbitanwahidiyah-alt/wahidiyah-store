@@ -48,7 +48,12 @@ interface Sellable {
 type Load =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
-  | { phase: 'ready'; products: SaleProduct[]; usingOfflineSnapshot?: boolean; snapshotAt?: string | null };
+  | {
+      phase: 'ready';
+      products: SaleProduct[];
+      usingOfflineSnapshot?: boolean;
+      snapshotAt?: string | null;
+    };
 interface DoneEntry {
   orgCode: string;
   sale: SaleResult;
@@ -97,7 +102,9 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   const [payError, setPayError] = useState<string>();
   const [done, setDone] = useState<Done | null>(null);
   const [saved, setSaved] = useState<SaleResult[]>([]);
-  const [isOnline, setIsOnline] = useState(() => typeof navigator === 'undefined' || navigator.onLine !== false,);
+  const [isOnline, setIsOnline] = useState(
+    () => typeof navigator === 'undefined' || navigator.onLine !== false,
+  );
   const keysRef = useRef<Record<string, KeyState>>({});
   const searchRef = useRef<HTMLInputElement>(null);
   const cartRef = useRef<HTMLElement>(null);
@@ -127,10 +134,13 @@ function PosScreen({ orgId }: { orgId: string | null }) {
             const c = cats[i];
             if (c?.ok) await cacheCategoriesForOrg(ids[i]!, c.categories).catch(() => undefined);
             const st = statuses[i];
-            if (st?.ok) await cacheSessionStatus(ids[i]!, st.status, st.openedAt).catch(() => undefined);
+            if (st?.ok)
+              await cacheSessionStatus(ids[i]!, st.status, st.openedAt).catch(() => undefined);
           }
 
-          const pendingByProduct = await getPendingQtyByProduct(ids).catch(() => ({} as Record<string, number>));
+          const pendingByProduct = await getPendingQtyByProduct(ids).catch(
+            () => ({}) as Record<string, number>,
+          );
           const effectiveProducts = normalized.map((x) => ({
             ...x,
             stock_qty: x.stock_qty - (pendingByProduct[x.id] ?? 0),
@@ -212,13 +222,14 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
     setLoad({
       phase: 'error',
-      message: 'Aplikasi sedang offline dan belum ada snapshot produk lokal. Hubungkan internet sekali untuk memuat katalog.',
+      message:
+        'Aplikasi sedang offline dan belum ada snapshot produk lokal. Hubungkan internet sekali untuk memuat katalog.',
     });
   }, [sellable, combined]);
 
   useEffect(() => {
     void reload();
-  
+
     const onOnline = () => {
       setIsOnline(true);
       void reload();
@@ -249,18 +260,15 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   const total = cartTotal(cart);
   const short = shortfallLines(cart);
   const lockedInCart = cart.filter((l) => isLocked(l.orgId) || isSessionUnknownOffline(l.orgId));
-  const blockedByStock =
-  isOnline && short.some((l) => !canOversellOrg(l.orgId));
+  const blockedByStock = isOnline && short.some((l) => !canOversellOrg(l.orgId));
 
-const canPay = cart.length > 0 && lockedInCart.length === 0 && !blockedByStock;
+  const canPay = cart.length > 0 && lockedInCart.length === 0 && !blockedByStock;
 
-const allLocked =
-  sellable.length > 0 &&
-  sellable.every((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
+  const allLocked =
+    sellable.length > 0 &&
+    sellable.every((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
 
-const someLocked = sellable.some(
-  (o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId),
-);
+  const someLocked = sellable.some((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
 
   // Pintasan: "/" fokus pencarian, F2 bayar.
   useEffect(() => {
@@ -340,7 +348,8 @@ const someLocked = sellable.some(
     for (const [i, g] of groups.entries()) {
       const hasGroupOversell = g.lines.some((l) => l.qty > l.stock);
       const groupReason = hasGroupOversell
-        ? reason ?? (isOnline ? null : 'Penjualan offline; alasan otomatis saat transaksi dibuat.')
+        ? (reason ??
+          (isOnline ? null : 'Penjualan offline; alasan otomatis saat transaksi dibuat.'))
         : null;
       const key = nextKey(
         keysRef.current[g.orgId] ?? null,
@@ -519,9 +528,7 @@ const someLocked = sellable.some(
               createdAt: formatDateTimeWIB(
                 done.sales.reduce(
                   (latest, entry) =>
-                    entry.sale.created_at > latest
-                      ? entry.sale.created_at
-                      : latest,
+                    entry.sale.created_at > latest ? entry.sale.created_at : latest,
                   done.sales[0]!.sale.created_at,
                 ),
               ),
@@ -539,20 +546,17 @@ const someLocked = sellable.some(
               ),
 
               total: done.sales.reduce(
-                (sum, entry) =>
-                  sum + priceToMinor(entry.sale.total_amount),
+                (sum, entry) => sum + priceToMinor(entry.sale.total_amount),
                 0,
               ),
 
               received: done.sales.reduce(
-                (sum, entry) =>
-                  sum + priceToMinor(entry.sale.amount_received),
+                (sum, entry) => sum + priceToMinor(entry.sale.amount_received),
                 0,
               ),
 
               change: done.sales.reduce(
-                (sum, entry) =>
-                  sum + priceToMinor(entry.sale.change_amount),
+                (sum, entry) => sum + priceToMinor(entry.sale.change_amount),
                 0,
               ),
               pendingSync: anyPending,
@@ -649,7 +653,11 @@ const someLocked = sellable.some(
                 onChange={(e) => setSearch(e.target.value)}
               />
             </label>
-            <div role="group" aria-label="Kategori" className="tabs-scroll flex flex-wrap gap-1 max-sm:w-full">
+            <div
+              role="group"
+              aria-label="Kategori"
+              className="tabs-scroll flex flex-wrap gap-1 max-sm:w-full"
+            >
               {['', ...categoryChips].map((name) => (
                 <button
                   key={name}
@@ -864,9 +872,10 @@ const someLocked = sellable.some(
       {paying ? (
         <PaymentDialog
           total={total}
-          needsReason={short.length > 0 &&
-            (typeof navigator === 'undefined' || navigator.onLine !== false)
-          }          busy={busy}
+          needsReason={
+            short.length > 0 && (typeof navigator === 'undefined' || navigator.onLine !== false)
+          }
+          busy={busy}
           error={payError}
           onClose={() => {
             setPaying(false);

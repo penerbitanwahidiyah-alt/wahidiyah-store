@@ -19,8 +19,7 @@ export function SyncStatusChip() {
   if (!state.isOnline) {
     toneClass = 'bg-warning-soft text-warning border-warning/30';
     Icon = WifiOff;
-    label =
-      state.totalUnsynced > 0 ? `Offline · ${state.totalUnsynced} tertunda` : 'Offline';
+    label = state.totalUnsynced > 0 ? `Offline · ${state.totalUnsynced} tertunda` : 'Offline';
   } else if (state.phase === 'syncing') {
     toneClass = 'bg-info-soft text-info border-info/30';
     Icon = RefreshCw;

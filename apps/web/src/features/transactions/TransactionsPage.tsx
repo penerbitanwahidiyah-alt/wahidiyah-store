@@ -158,9 +158,7 @@ export function TransactionsPage() {
       {localQueue.length > 0 ? (
         <Card className="mb-6 border-warning/40 bg-warning-soft/30">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-h3">
-              Transaksi Lokal Belum Tersinkron ({localQueue.length})
-            </h2>
+            <h2 className="text-h3">Transaksi Lokal Belum Tersinkron ({localQueue.length})</h2>
             <span className="text-caption text-ink-muted">
               Tersimpan aman di perangkat — akan disinkronkan otomatis saat online.
             </span>
@@ -258,8 +256,8 @@ export function TransactionsPage() {
           className="mb-4 flex items-center gap-2 rounded-md border border-border bg-surface-2 px-4 py-2.5 text-caption"
         >
           <CloudOff className="h-4 w-4 text-warning" aria-hidden="true" />
-          Mode offline: menampilkan transaksi tersimpan di perangkat ini. Riwayat lengkap dari server
-          tersedia saat online.
+          Mode offline: menampilkan transaksi tersimpan di perangkat ini. Riwayat lengkap dari
+          server tersedia saat online.
         </div>
       ) : null}
 

@@ -159,20 +159,16 @@ Deno.serve(async (req) => {
     if (pwErr) throw new FunctionError('VALIDATION_ERROR', 400);
     await audit(request.user_id);
     return json(req, 200, { id: request.user_id, password_reset: true });
-} catch (e) {
-  if (e instanceof FunctionError) {
-    console.error('FUNCTION ERROR', e.code, e.status);
-    return json(req, e.status, {
-      error: { code: e.code, message: e.message },
-    });
+  } catch (e) {
+    if (e instanceof FunctionError) {
+      console.error('FUNCTION ERROR', e.code, e.status);
+      return json(req, e.status, {
+        error: { code: e.code, message: e.message },
+      });
+    }
+
+    console.error('UNEXPECTED ERROR', e instanceof Error ? e.message : String(e));
+
+    return json(req, 500, { error: { code: 'INTERNAL' } });
   }
-
-  console.error(
-    'UNEXPECTED ERROR',
-    e instanceof Error ? e.message : String(e),
-  );
-
-  return json(req, 500, { error: { code: 'INTERNAL' } });
-}
-
 });

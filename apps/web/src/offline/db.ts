@@ -28,7 +28,8 @@ export class WahidiyahOfflineDB extends Dexie {
   constructor(name = OFFLINE_DB_NAME) {
     super(name);
     this.version(1).stores({
-      products: 'id, organization_id, category_id, is_active, updated_at, [organization_id+is_active]',
+      products:
+        'id, organization_id, category_id, is_active, updated_at, [organization_id+is_active]',
       categories: 'id, organization_id, is_active, [organization_id+is_active]',
       reference_data: 'key',
       sales_transactions:

@@ -172,7 +172,9 @@ describe('syncEngine (Phase 4)', () => {
 
     // Simulate browser crash while status was 'syncing'
     await getOfflineDb().sync_queue.update(saved.queueEntry.id, { status: 'syncing' });
-    await getOfflineDb().sales_transactions.update(saved.transaction.id, { sync_status: 'syncing' });
+    await getOfflineDb().sales_transactions.update(saved.transaction.id, {
+      sync_status: 'syncing',
+    });
 
     const recovered = await recoverStuckSyncingEntries(0);
     expect(recovered).toBe(1);
@@ -181,7 +183,11 @@ describe('syncEngine (Phase 4)', () => {
       ok: false,
       definitive: true,
       errorCode: 'INSUFFICIENT_STOCK',
-      errorDetail: JSON.stringify({ shortfalls: [{ product_id: 'p1', product_name: 'Kopi', requested_qty: 2, available_qty: 1 }] }),
+      errorDetail: JSON.stringify({
+        shortfalls: [
+          { product_id: 'p1', product_name: 'Kopi', requested_qty: 2, available_qty: 1 },
+        ],
+      }),
       message: 'Stok tidak mencukupi.',
     });
 

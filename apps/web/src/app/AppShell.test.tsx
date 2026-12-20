@@ -5,11 +5,7 @@ import { authValue, renderWithAuth, superAdminCtx, ORG_A } from '../test/helpers
 import { App } from './App';
 
 function renderShell(path = '/dashboard') {
-  return renderWithAuth(
-    <App />,
-    authValue({ context: superAdminCtx, selectedOrgId: ORG_A }),
-    path,
-  );
+  return renderWithAuth(<App />, authValue({ context: superAdminCtx, selectedOrgId: ORG_A }), path);
 }
 
 async function openDrawer() {

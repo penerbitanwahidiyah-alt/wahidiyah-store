@@ -23,9 +23,7 @@ export function isQuotaExceededError(err: unknown): boolean {
   const name = e.name ?? e.inner?.name ?? '';
   const msg = e.message ?? '';
   return (
-    name === 'QuotaExceededError' ||
-    name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
-    /quota/i.test(msg)
+    name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || /quota/i.test(msg)
   );
 }
 
@@ -103,8 +101,17 @@ export interface CreateLocalSaleInput {
 }
 
 export type SaveSaleResult =
-  | { ok: true; transaction: LocalSaleTransaction; items: LocalTransactionItem[]; queueEntry: SyncQueueEntry }
-  | { ok: false; code: 'STORAGE_FULL' | 'STORAGE_UNAVAILABLE' | 'VALIDATION_ERROR'; message: string };
+  | {
+      ok: true;
+      transaction: LocalSaleTransaction;
+      items: LocalTransactionItem[];
+      queueEntry: SyncQueueEntry;
+    }
+  | {
+      ok: false;
+      code: 'STORAGE_FULL' | 'STORAGE_UNAVAILABLE' | 'VALIDATION_ERROR';
+      message: string;
+    };
 
 function makeLocalReceiptNo(orgCode: string, transactionId: string, nowIso: string): string {
   const hhmmss = nowIso.slice(11, 19).replace(/:/g, '');
@@ -121,7 +128,8 @@ export async function saveSaleAtomically(input: CreateLocalSaleInput): Promise<S
     return {
       ok: false,
       code: 'STORAGE_UNAVAILABLE',
-      message: 'Penyimpanan lokal browser (IndexedDB) tidak tersedia. Transaksi tidak dapat disimpan.',
+      message:
+        'Penyimpanan lokal browser (IndexedDB) tidak tersedia. Transaksi tidak dapat disimpan.',
     };
   }
   if (input.items.length === 0) {
@@ -133,7 +141,8 @@ export async function saveSaleAtomically(input: CreateLocalSaleInput): Promise<S
     return {
       ok: false,
       code: 'STORAGE_FULL',
-      message: 'Penyimpanan lokal penuh. Kosongkan ruang browser atau sinkronkan transaksi tertunda.',
+      message:
+        'Penyimpanan lokal penuh. Kosongkan ruang browser atau sinkronkan transaksi tertunda.',
     };
   }
 
@@ -235,7 +244,8 @@ export async function saveSaleAtomically(input: CreateLocalSaleInput): Promise<S
       return {
         ok: false,
         code: 'STORAGE_FULL',
-        message: 'Penyimpanan lokal penuh saat menyimpan transaksi. Bebaskan ruang browser terlebih dahulu.',
+        message:
+          'Penyimpanan lokal penuh saat menyimpan transaksi. Bebaskan ruang browser terlebih dahulu.',
       };
     }
     return {
@@ -357,8 +367,15 @@ export async function markSaleConflict(
  */
 export async function requeueTransactionWithPatch(
   transactionId: string,
-  patch: Partial<Pick<LocalSaleTransaction, 'has_oversell' | 'oversell_reason' | 'total_minor' | 'change_minor'>>,
-  itemPatches?: Array<{ product_id: string; unit_price_minor: MinorUnits; unit_price_decimal: string; subtotal_minor: MinorUnits }>,
+  patch: Partial<
+    Pick<LocalSaleTransaction, 'has_oversell' | 'oversell_reason' | 'total_minor' | 'change_minor'>
+  >,
+  itemPatches?: Array<{
+    product_id: string;
+    unit_price_minor: MinorUnits;
+    unit_price_decimal: string;
+    subtotal_minor: MinorUnits;
+  }>,
 ): Promise<void> {
   const db = getOfflineDb();
   const nowIso = new Date().toISOString();
@@ -399,7 +416,10 @@ export async function requeueTransactionWithPatch(
  * Cancels an unsynced local transaction that cannot be synced (e.g. product permanently deactivated).
  * Only allowed when the transaction has NOT been confirmed by the server.
  */
-export async function discardUnsyncedLocalSale(transactionId: string, reason: string): Promise<boolean> {
+export async function discardUnsyncedLocalSale(
+  transactionId: string,
+  reason: string,
+): Promise<boolean> {
   const db = getOfflineDb();
   const tx = await db.sales_transactions.get(transactionId);
   if (!tx || tx.sync_status === 'synced') return false;
@@ -430,7 +450,9 @@ export async function discardUnsyncedLocalSale(transactionId: string, reason: st
  * Used to compute effective local available stock (`server_stock_qty - pending_qty`) without
  * mutating the server stock snapshot.
  */
-export async function getPendingQtyByProduct(organizationIds: string[]): Promise<Record<string, number>> {
+export async function getPendingQtyByProduct(
+  organizationIds: string[],
+): Promise<Record<string, number>> {
   if (!isIndexedDbSupported() || organizationIds.length === 0) return {};
   const db = getOfflineDb();
   const orgSet = new Set(organizationIds);
@@ -460,7 +482,10 @@ export async function appendSyncLog(entry: Omit<SyncLogEntry, 'id' | 'created_at
       });
       const count = await db.sync_logs.count();
       if (count > MAX_SYNC_LOGS) {
-        const oldest = await db.sync_logs.orderBy('id').limit(count - MAX_SYNC_LOGS).primaryKeys();
+        const oldest = await db.sync_logs
+          .orderBy('id')
+          .limit(count - MAX_SYNC_LOGS)
+          .primaryKeys();
         await db.sync_logs.bulkDelete(oldest);
       }
     });
