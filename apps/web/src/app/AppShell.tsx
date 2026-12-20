@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { canUseCombined, visibleMenus } from '@wahidiyah/shared';
+import type { MenuId } from '@wahidiyah/shared';
 import {
   LogOut,
   Menu as MenuIcon,
@@ -9,8 +10,9 @@ import {
   PanelLeftOpen,
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { NavLink, useLocation, useOutlet } from 'react-router-dom';
+import { NavLink, useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { Button } from '../components/ui';
+import RubberSegment from '../components/ui/RubberSegment';
 import { cn } from '../lib/cn';
 import { useLenis } from '../lib/useLenis';
 import { SyncStatusChip } from '../offline/SyncStatusChip';
@@ -37,6 +39,16 @@ const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
+ * Kelompok menu yang dipilih lewat RubberSegment di sidebar (hanya Super Admin yang memilikinya).
+ * Menu lain tetap berupa tautan. Setiap menu hanya tampil di satu tempat.
+ */
+const SEGMENT_MENU_IDS: readonly MenuId[] = ['pengguna', 'organisasi', 'pengaturan'];
+
+/** Rute aktif untuk sebuah menu: halaman itu sendiri atau turunannya. */
+const isMenuActive = (pathname: string, id: MenuId) =>
+  pathname === MENU[id].path || pathname.startsWith(`${MENU[id].path}/`);
+
+/**
  * Kerangka aplikasi:
  * - Sidebar desktop
  * - Sidebar geser untuk mobile
@@ -48,6 +60,7 @@ export function AppShell() {
   const { context, selectedOrgId, setSelectedOrgId, signOut } = useAuth();
 
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   // Elemen halaman aktif. Disimpan sebagai elemen (bukan <Outlet />) supaya halaman lama yang
   // sedang animasi keluar tetap menampilkan kontennya sendiri, bukan konten halaman baru.
   const outlet = useOutlet();
@@ -159,6 +172,21 @@ export function AppShell() {
     const compact = collapsed && !mobile;
     const labelState = compact ? 'max-w-0 opacity-0' : 'max-w-48 opacity-100';
 
+    // RubberSegment butuh lebar; pada sidebar ciut menu administrasi kembali berupa tautan ikon.
+    const segmentMenus = menus.filter((id) => SEGMENT_MENU_IDS.includes(id));
+    const useSegment = segmentMenus.length >= 2 && !compact;
+    const linkMenus = useSegment ? menus.filter((id) => !segmentMenus.includes(id)) : menus;
+    const segmentValue = segmentMenus.find((id) => isMenuActive(pathname, id)) ?? '';
+    const segmentItems = segmentMenus.map((id) => {
+      const item = MENU[id];
+      const Icon = item.icon;
+      return {
+        value: id,
+        label: item.label,
+        icon: <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />,
+      };
+    });
+
     return (
       <aside
         className={cn(
@@ -235,7 +263,7 @@ export function AppShell() {
             Menu utama
           </p>
 
-          {menus.map((id) => {
+          {linkMenus.map((id) => {
             const item = MENU[id];
             const Icon = item.icon;
 
@@ -260,6 +288,35 @@ export function AppShell() {
               </NavLink>
             );
           })}
+
+          {useSegment && (
+            <div className="mt-4">
+              <p className="mb-2 px-3 text-[10px] font-semibold uppercase tracking-[.18em] text-neutral-500">
+                Administrasi
+              </p>
+              {/* .sidebar-dark: token gelap yang sudah ada; latar dibiarkan mengikuti sidebar. */}
+              <div className="sidebar-dark !bg-transparent">
+                <RubberSegment
+                  aria-label="Menu administrasi"
+                  items={segmentItems}
+                  value={segmentValue}
+                  onChange={(value) => {
+                    setMobileMenuOpen(false);
+                    navigate(MENU[value as MenuId].path);
+                  }}
+                  orientation="vertical"
+                  size="lg"
+                  radius={16}
+                  inset={4}
+                  className="w-full"
+                  trackColor="var(--surface-2)"
+                  thumbColor="var(--primary)"
+                  textColor="var(--text)"
+                  activeTextColor="var(--primary-fg)"
+                />
+              </div>
+            </div>
+          )}
         </nav>
 
         {/* Profil dan informasi akun */}

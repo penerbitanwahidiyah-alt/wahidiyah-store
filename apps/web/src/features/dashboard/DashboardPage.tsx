@@ -7,6 +7,7 @@ import { useAuth } from '../../app/auth/AuthContext';
 import { MENU } from '../../app/menu';
 import { Button, MetricCard, Skeleton, Table, Td, Th } from '../../components/ui';
 import MagicBento from '../../components/ui/MagicBento';
+import SplitText from '../../components/ui/SplitText';
 import type { MagicBentoItem } from '../../components/ui/MagicBento';
 import { formatDateOnly, formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
@@ -217,9 +218,19 @@ export function DashboardPage() {
               Sistem kasir digital
             </p>
 
-            <h1 className="text-h1 tracking-tight text-ink sm:text-display">
-              Selamat datang, {context?.profile.full_name || 'Admin'}.
-            </h1>
+            <SplitText
+              tag="h1"
+              text={`Selamat datang, ${context?.profile.full_name || 'Admin'}.`}
+              className="text-h1 tracking-tight text-ink sm:text-display"
+              effect="rise"
+              splitType="words"
+              delay={100}
+              duration={0.8}
+              trigger="view"
+              loop={false}
+              hoverEffect="none"
+              textAlign="left"
+            />
 
             <p className="mt-3 text-body text-ink-muted">
               Pantau aktivitas toko, penjualan, dan persediaan dalam satu tampilan.

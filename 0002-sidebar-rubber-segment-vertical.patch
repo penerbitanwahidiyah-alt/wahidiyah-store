@@ -1,0 +1,271 @@
+diff --git a/apps/web/src/app/AppShell.tsx b/apps/web/src/app/AppShell.tsx
+index 9787a92..3521458 100644
+--- a/apps/web/src/app/AppShell.tsx
++++ b/apps/web/src/app/AppShell.tsx
+@@ -182,12 +182,8 @@ export function AppShell() {
+       const Icon = item.icon;
+       return {
+         value: id,
+-        label: (
+-          <span title={item.label} className="inline-flex items-center justify-center">
+-            <Icon className="h-5 w-5" aria-hidden="true" />
+-            <span className="sr-only">{item.label}</span>
+-          </span>
+-        ),
++        label: item.label,
++        icon: <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />,
+       };
+     });
+ 
+@@ -308,8 +304,9 @@ export function AppShell() {
+                     setMobileMenuOpen(false);
+                     navigate(MENU[value as MenuId].path);
+                   }}
++                  orientation="vertical"
+                   size="lg"
+-                  radius={14}
++                  radius={16}
+                   inset={4}
+                   className="w-full"
+                   trackColor="var(--surface-2)"
+diff --git a/apps/web/src/components/ui/RubberSegment.test.tsx b/apps/web/src/components/ui/RubberSegment.test.tsx
+new file mode 100644
+index 0000000..2235bd8
+--- /dev/null
++++ b/apps/web/src/components/ui/RubberSegment.test.tsx
+@@ -0,0 +1,79 @@
++import { render, screen } from '@testing-library/react';
++import userEvent from '@testing-library/user-event';
++import { describe, expect, it, vi } from 'vitest';
++import RubberSegment from './RubberSegment';
++
++const ITEMS = [
++  { value: 'a', label: 'Satu' },
++  { value: 'b', label: 'Dua' },
++  { value: 'c', label: 'Tiga' },
++];
++
++const checked = () =>
++  screen.getAllByRole('radio').map((r) => r.getAttribute('aria-checked') === 'true');
++
++describe('RubberSegment', () => {
++  it('menandai item terpilih dari value dan menjadikannya satu-satunya yang masuk urutan Tab', () => {
++    render(<RubberSegment aria-label="Uji" items={ITEMS} value="b" />);
++    expect(screen.getByRole('radiogroup', { name: 'Uji' })).toBeInTheDocument();
++    expect(checked()).toEqual([false, true, false]);
++    expect(screen.getAllByRole('radio').map((r) => r.getAttribute('tabindex'))).toEqual([
++      '-1',
++      '0',
++      '-1',
++    ]);
++  });
++
++  it('value yang tidak cocok: tidak ada item terpilih, item pertama tetap bisa difokus', () => {
++    render(<RubberSegment aria-label="Uji" items={ITEMS} value="" />);
++    expect(checked()).toEqual([false, false, false]);
++    expect(screen.getAllByRole('radio')[0]).toHaveAttribute('tabindex', '0');
++  });
++
++  it('tanpa pilihan, memilih item pertama tetap memanggil onChange', async () => {
++    const onChange = vi.fn();
++    render(<RubberSegment aria-label="Uji" items={ITEMS} value="" onChange={onChange} />);
++    await userEvent.click(screen.getByRole('radio', { name: 'Satu' }));
++    expect(onChange).toHaveBeenCalledWith('a', 0);
++  });
++
++  it('vertikal: susunan bertumpuk dan panah atas/bawah memindahkan pilihan', async () => {
++    const onChange = vi.fn();
++    render(
++      <RubberSegment
++        aria-label="Uji"
++        orientation="vertical"
++        items={ITEMS}
++        value="a"
++        onChange={onChange}
++      />,
++    );
++    expect(screen.getByRole('radiogroup', { name: 'Uji' }).className).toMatch(/grid-flow-row/);
++    screen.getByRole('radio', { name: 'Satu' }).focus();
++    await userEvent.keyboard('{ArrowDown}');
++    expect(onChange).toHaveBeenLastCalledWith('b', 1);
++  });
++
++  it('horizontal tetap menjadi default dan mendukung Home/End', async () => {
++    const onChange = vi.fn();
++    render(<RubberSegment aria-label="Uji" items={ITEMS} value="b" onChange={onChange} />);
++    expect(screen.getByRole('radiogroup', { name: 'Uji' }).className).toMatch(/grid-flow-col/);
++    screen.getByRole('radio', { name: 'Dua' }).focus();
++    await userEvent.keyboard('{End}');
++    expect(onChange).toHaveBeenLastCalledWith('c', 2);
++  });
++
++  it('disabled: tidak memanggil onChange', async () => {
++    const onChange = vi.fn();
++    render(<RubberSegment aria-label="Uji" items={ITEMS} value="a" disabled onChange={onChange} />);
++    await userEvent.click(screen.getByRole('radio', { name: 'Dua' }));
++    expect(onChange).not.toHaveBeenCalled();
++  });
++
++  it('mode tak terkendali memakai defaultValue lalu berpindah saat dipilih', async () => {
++    render(<RubberSegment aria-label="Uji" items={ITEMS} defaultValue="a" />);
++    expect(checked()).toEqual([true, false, false]);
++    await userEvent.click(screen.getByRole('radio', { name: 'Tiga' }));
++    expect(checked()).toEqual([false, false, true]);
++  });
++});
+diff --git a/apps/web/src/components/ui/RubberSegment.tsx b/apps/web/src/components/ui/RubberSegment.tsx
+index f648e54..59a536c 100644
+--- a/apps/web/src/components/ui/RubberSegment.tsx
++++ b/apps/web/src/components/ui/RubberSegment.tsx
+@@ -30,6 +30,8 @@ export interface RubberSegmentProps {
+   textColor?: string;
+   activeTextColor?: string;
+   size?: RubberSegmentSize;
++  /** Arah gerak thumb. `vertical`: item bertumpuk, thumb bergerak atas–bawah (mis. sidebar). */
++  orientation?: 'horizontal' | 'vertical';
+   radius?: number;
+   inset?: number;
+   equalSlots?: boolean;
+@@ -108,6 +110,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+   textColor = '#fafafa',
+   activeTextColor = '#18181b',
+   size = 'md',
++  orientation = 'horizontal',
+   radius = 13,
+   inset = 4,
+   equalSlots = true,
+@@ -130,6 +133,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+   const found = list.findIndex((item) => item.value === current);
+   const none = found < 0;
+   const reduce = useReducedMotion();
++  const vertical = orientation === 'vertical';
+ 
+   const trackRef = useRef<HTMLDivElement>(null);
+   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+@@ -144,10 +148,13 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+   const edgeR = useMotionValue(0);
+   const innerW = useMotionValue(0);
+   const thumbRadius = Math.max(0, radius - inset);
+-  const clipPath = useTransform(
+-    () =>
+-      `inset(0 ${Math.max(0, innerW.get() - edgeR.get())}px 0 ${Math.max(0, edgeL.get())}px round ${thumbRadius}px)`,
+-  );
++  const clipPath = useTransform(() => {
++    const start = Math.max(0, edgeL.get());
++    const end = Math.max(0, innerW.get() - edgeR.get());
++    return vertical
++      ? `inset(${start}px 0 ${end}px 0 round ${thumbRadius}px)`
++      : `inset(0 ${end}px 0 ${start}px round ${thumbRadius}px)`;
++  });
+ 
+   const t = (seconds: number) => seconds / speed;
+ 
+@@ -169,9 +176,11 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+       const el = itemRefs.current[i];
+       if (!el) return { l: 0, r: 0 };
+       const r = el.getBoundingClientRect();
+-      return { l: r.left - rect.left - inset, r: r.right - rect.left - inset };
++      return vertical
++        ? { l: r.top - rect.top - inset, r: r.bottom - rect.top - inset }
++        : { l: r.left - rect.left - inset, r: r.right - rect.left - inset };
+     });
+-    innerW.set(rect.width - inset * 2);
++    innerW.set((vertical ? rect.height : rect.width) - inset * 2);
+     jumpTo(committed.current);
+   };
+ 
+@@ -183,7 +192,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+     if (typeof document !== 'undefined' && document.fonts) void document.fonts.ready.then(measure);
+     return () => observer?.disconnect();
+     // eslint-disable-next-line react-hooks/exhaustive-deps
+-  }, [listKey, size, inset, equalSlots]);
++  }, [listKey, size, inset, equalSlots, vertical]);
+ 
+   useEffect(() => {
+     if (!drag.current && committed.current !== found) {
+@@ -256,8 +265,11 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+     handoff.current = setTimeout(() => land(to, null, false, true), t(HANDOFF) * 1000);
+   };
+ 
+-  const localX = (e: { clientX: number }) =>
+-    e.clientX - (box.current ? box.current.left : 0) - inset;
++  // Posisi pointer sepanjang sumbu gerak, relatif terhadap area dalam track.
++  const localX = (e: { clientX: number; clientY: number }) =>
++    vertical
++      ? e.clientY - (box.current ? box.current.top : 0) - inset
++      : e.clientX - (box.current ? box.current.left : 0) - inset;
+ 
+   const handlePointerDown = (e: ReactPointerEvent<HTMLButtonElement>, i: number) => {
+     if (disabled || drag.current || e.button !== 0) return;
+@@ -368,7 +380,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+     if (disabled) return;
+     const last = list.length - 1;
+     let next: number | null = null;
+-    const rtl = getComputedStyle(e.currentTarget).direction === 'rtl';
++    const rtl = !vertical && getComputedStyle(e.currentTarget).direction === 'rtl';
+     if (e.key === 'ArrowRight' || e.key === 'ArrowDown')
+       next = clamp(found + (rtl && e.key === 'ArrowRight' ? -1 : 1), 0, last);
+     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp')
+@@ -385,6 +397,19 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+ 
+   const preset = SIZES[size] || SIZES.md;
+ 
++  // Horizontal = perilaku asli. Vertikal: item bertumpuk selebar track, tinggi tetap minimal 44 px
++  // (target sentuh) agar baris tombol dan salinan teks pada thumb selalu sejajar.
++  const trackAxis = vertical
++    ? 'grid grid-flow-row auto-rows-auto grid-cols-1'
++    : 'inline-grid grid-flow-col auto-cols-auto align-middle data-[equal]:auto-cols-[minmax(0,1fr)]';
++  const overlayAxis = vertical
++    ? 'grid grid-flow-row auto-rows-auto grid-cols-1'
++    : 'grid grid-flow-col auto-cols-auto group-data-[equal]:auto-cols-[minmax(0,1fr)]';
++  const itemSize = vertical
++    ? 'h-[var(--rs-item-h)] w-full'
++    : 'h-[calc(var(--rs-h)-var(--rs-inset)*2)] min-w-[var(--rs-min)]';
++  const itemAlign = vertical ? 'justify-start gap-3' : 'justify-center gap-1.5';
++
+   return (
+     <div
+       ref={trackRef}
+@@ -393,7 +418,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+       aria-disabled={disabled || undefined}
+       data-equal={equalSlots ? '' : undefined}
+       data-draggable={draggable && !disabled ? '' : undefined}
+-      className={`group relative inline-grid grid-flow-col auto-cols-auto align-middle select-none touch-pan-y [font-family:inherit] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] p-[var(--rs-inset)] rounded-[var(--rs-radius)] [background:var(--rs-track)] [box-shadow:inset_0_1px_2px_rgb(0_0_0_/_6%),_inset_0_0_0_1px_light-dark(color-mix(in_srgb,_var(--rs-ink)_7%,_transparent),transparent)] data-[equal]:auto-cols-[minmax(0,1fr)] data-[held]:cursor-grabbing aria-disabled:pointer-events-none aria-disabled:opacity-50 ${className}`}
++      className={`group relative ${trackAxis} select-none touch-pan-y [font-family:inherit] [-webkit-tap-highlight-color:transparent] [-webkit-touch-callout:none] p-[var(--rs-inset)] rounded-[var(--rs-radius)] [background:var(--rs-track)] [box-shadow:inset_0_1px_2px_rgb(0_0_0_/_6%),_inset_0_0_0_1px_light-dark(color-mix(in_srgb,_var(--rs-ink)_7%,_transparent),transparent)] data-[held]:cursor-grabbing aria-disabled:pointer-events-none aria-disabled:opacity-50 ${className}`}
+       style={
+         {
+           '--rs-track': trackColor,
+@@ -407,6 +432,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+           '--rs-font': `${preset.font}px`,
+           '--rs-pad': `${preset.pad}px`,
+           '--rs-min': `${preset.min}px`,
++          '--rs-item-h': `${Math.max(44, preset.height - inset * 2)}px`,
+           '--rs-ease-out': 'cubic-bezier(0.23, 1, 0.32, 1)',
+         } as CSSProperties
+       }
+@@ -426,7 +452,7 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+           aria-checked={i === found}
+           tabIndex={i === (none ? 0 : found) ? 0 : -1}
+           disabled={disabled}
+-          className="inline-flex h-[calc(var(--rs-h)-var(--rs-inset)*2)] min-w-[var(--rs-min)] items-center justify-center gap-1.5 m-0 border-0 bg-transparent px-[min(var(--rs-pad),max(6px,5vw_-_7px))] tracking-[-0.015em] py-0 rounded-[var(--rs-thumb-radius)] [font-family:inherit] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:opacity_160ms_ease,transform_160ms_var(--rs-ease-out)] motion-reduce:[transition:opacity_160ms_ease] cursor-pointer [color:var(--rs-ink)] opacity-70 aria-checked:cursor-default group-data-[draggable]:aria-checked:cursor-grab group-data-[held]:cursor-grabbing data-[pressed]:[transform:scale(0.96)] focus-visible:[outline:1.5px_solid_color-mix(in_srgb,var(--rs-thumb)_50%,transparent)] focus-visible:outline-offset-[5px] [@media(hover:hover)_and_(pointer:fine)]:[&[aria-checked=false]:hover]:opacity-90"
++          className={`inline-flex ${itemSize} items-center ${itemAlign} m-0 border-0 bg-transparent px-[min(var(--rs-pad),max(6px,5vw_-_7px))] tracking-[-0.015em] py-0 rounded-[var(--rs-thumb-radius)] [font-family:inherit] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:opacity_160ms_ease,transform_160ms_var(--rs-ease-out)] motion-reduce:[transition:opacity_160ms_ease] cursor-pointer [color:var(--rs-ink)] opacity-70 aria-checked:cursor-default group-data-[draggable]:aria-checked:cursor-grab group-data-[held]:cursor-grabbing data-[pressed]:[transform:scale(0.96)] focus-visible:[outline:1.5px_solid_color-mix(in_srgb,var(--rs-thumb)_50%,transparent)] focus-visible:outline-offset-[5px] [@media(hover:hover)_and_(pointer:fine)]:[&[aria-checked=false]:hover]:opacity-90`}
+           onPointerDown={(e) => handlePointerDown(e, i)}
+           onKeyDown={handleKeyDown}
+           onClick={(e) => {
+@@ -440,14 +466,14 @@ const RubberSegment: FC<RubberSegmentProps> = ({
+         </button>
+       ))}
+       <motion.div
+-        className="pointer-events-none absolute inset-[var(--rs-inset)] grid grid-flow-col auto-cols-auto items-center transition-opacity duration-150 motion-reduce:transition-none group-data-[equal]:auto-cols-[minmax(0,1fr)] [background:var(--rs-thumb)] [color:var(--rs-ink-active)]"
++        className={`pointer-events-none absolute inset-[var(--rs-inset)] ${overlayAxis} items-center transition-opacity duration-150 motion-reduce:transition-none [background:var(--rs-thumb)] [color:var(--rs-ink-active)]`}
+         aria-hidden="true"
+         style={{ clipPath, opacity: none ? 0 : 1 }}
+       >
+         {list.map((item) => (
+           <span
+             key={item.value}
+-            className="inline-flex h-[calc(var(--rs-h)-var(--rs-inset)*2)] min-w-[var(--rs-min)] items-center justify-center gap-1.5 m-0 border-0 bg-transparent px-[min(var(--rs-pad),max(6px,5vw_-_7px))] tracking-[-0.015em] py-0 rounded-[var(--rs-thumb-radius)] [font-family:inherit] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:opacity_160ms_ease,transform_160ms_var(--rs-ease-out)] motion-reduce:[transition:opacity_160ms_ease] cursor-default [color:inherit]"
++            className={`inline-flex ${itemSize} items-center ${itemAlign} m-0 border-0 bg-transparent px-[min(var(--rs-pad),max(6px,5vw_-_7px))] tracking-[-0.015em] py-0 rounded-[var(--rs-thumb-radius)] [font-family:inherit] text-[length:var(--rs-font)] font-medium leading-none whitespace-nowrap outline-none [transition:opacity_160ms_ease,transform_160ms_var(--rs-ease-out)] motion-reduce:[transition:opacity_160ms_ease] cursor-default [color:inherit]`}
+           >
+             {item.icon}
+             {item.label}
