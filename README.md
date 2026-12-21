@@ -2,7 +2,7 @@
 
 Sistem Event POS, inventori, keuangan, dan monitoring penjualan untuk **BTWP** dan **BUWP**.
 
-- **Web** (`apps/web`): kasir, transaksi, produk, stok, keuangan (sesi kas, arus kas), dashboard, laporan, manajemen pengguna, dan pengaturan.
+- **Web** (`apps/web`): kasir, transaksi, produk, stok, keuangan (sesi kas, arus kas), dashboard, laporan, manajemen pengguna, dan pengaturan. Kasir dapat berjalan **offline** (PWA, antrean lokal, sinkronisasi otomatis), dan Super Admin dapat mengaktifkan **MFA** serta batas tidak aktif.
 - **Mobile** (`apps/mobile`): monitoring publik read-only tanpa login (Expo). **Belum pernah dijalankan**, lihat [Status](#status).
 - **Backend** (`supabase/`): PostgreSQL, Auth, RLS, RPC `SECURITY DEFINER`, dan Edge Function.
 - **Paket bersama** (`packages/shared`): util uang tanpa floating point, daftar izin, navigasi, dan tipe.
@@ -16,10 +16,11 @@ Versi **0.2.0**. Belum dinyatakan siap produksi. Detail jujur ada di [`docs/TEST
 | Fondasi, autentikasi dan izin, organisasi dan audit, produk, inventori  | Teruji                                                                             |
 | Keuangan, POS (kasir, void, struk), sesi kas dan tutup kas, dashboard   | Teruji, termasuk uji konkurensi di Postgres sungguhan                              |
 | Laporan, data publik (`public_*`), akses mode Gabungan, seed            | Teruji di basis data; layar Laporan dan panel Visibilitas belum punya tes komponen |
+| Offline-first (PWA, antrean lokal, sinkronisasi) dan Sesi dan Keamanan (MFA TOTP, wajib MFA, batas tidak aktif) | Ditulis dengan tes; **belum diverifikasi di browser maupun Supabase sungguhan** |
 | Aplikasi mobile, `public-api`, CSP di `vercel.json`, workflow CI baru   | **Belum pernah dijalankan**                                                        |
 | Uji di Supabase sungguhan, di browser, di Android dan iOS, serta deploy | **Belum dilakukan**                                                                |
 
-Tes terakhir yang dijalankan: **653 lulus** (shared 24, backend 387, web 242), ditambah ESLint, TypeScript, Prettier, build web, dan pemeriksaan rahasia pada bundle.
+Tes terakhir yang tercatat di laporan: **653 lulus** (shared 24, backend 387, web 242), ditambah ESLint, TypeScript, Prettier, build web, dan pemeriksaan rahasia pada bundle. Angka ini **belum diperbarui** setelah penambahan offline-first dan Sesi dan Keamanan; jalankan `pnpm test` untuk angka terkini.
 
 ## Prasyarat
 
@@ -114,6 +115,8 @@ scripts/          Skrip bantu (Super Admin pertama, pemeriksaan rahasia di bundl
 | [`docs/SECURITY_GUIDELINES.md`](docs/SECURITY_GUIDELINES.md) | Kontrol keamanan dan daftar periksa produksi |
 | [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md)           | Apa yang sudah dan belum diuji               |
 | [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md)                   | Panduan pengguna per peran                   |
+| [`docs/FITUR.md`](docs/FITUR.md)                             | Materi per fitur: fungsi, izin, cara pakai   |
+| [`docs/OFFLINE_FIRST_AUDIT_AND_PLAN.md`](docs/OFFLINE_FIRST_AUDIT_AND_PLAN.md) | Audit dan rencana mode offline |
 | [`CHANGELOG.md`](CHANGELOG.md)                               | Riwayat perubahan                            |
 
 ## Keamanan
@@ -123,4 +126,5 @@ scripts/          Skrip bantu (Super Admin pertama, pemeriksaan rahasia di bundl
 - Pendaftaran publik dimatikan (`supabase/config.toml`); akun dibuat oleh Super Admin.
 - Data uang, stok, penjualan, kas, dan audit hanya dapat berubah lewat RPC dan bersifat append-only; klien tidak punya hak tulis langsung ke tabelnya. Produk, kategori, kategori pengeluaran, dan nama organisasi ditulis langsung tetapi dibatasi hak per kolom dan RLS (tanpa hak DELETE). Peran `anon` tidak punya hak tabel dan hanya dapat memanggil fungsi `public_*` yang mengembalikan angka agregat.
 - CI menjalankan `scripts/check-no-secrets.mjs` pada bundle build.
+- MFA TOTP, wajib MFA Super Admin, dan batas tidak aktif diatur di Pengaturan > Sesi dan Keamanan. Aktifkan TOTP di Supabase (Authentication > Multi-Factor) lebih dulu.
 - Daftar periksa sebelum produksi (MFA, backup, rotasi kunci): [`docs/SECURITY_GUIDELINES.md`](docs/SECURITY_GUIDELINES.md).
