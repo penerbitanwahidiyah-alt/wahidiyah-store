@@ -116,31 +116,56 @@
   }
 }
 
-/* Ukuran kertas printer thermal: 80 × 3276 mm. */
+/* Kertas printer thermal: lebar 80 mm, tinggi mengikuti isi struk (roll). */
 @page {
   size: 80mm auto;
   margin: 0;
 }
 
-/* Struk digital: hanya area struk yang dicetak (D-008). */
+/* Struk digital: hanya area struk yang dicetak (D-008).
+   Elemen lain di-display:none (bukan visibility) agar tidak memakan tinggi kertas.
+   Dialog yang memuat struk dijadikan alur normal (static) supaya teks tidak turun. */
 @media print {
-  body * {
-    visibility: hidden;
+  html,
+  body {
+    height: auto !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    background: #fff !important;
   }
-  .print-area,
-  .print-area * {
-    visibility: visible;
+  body *:not(.print-area):not(.print-area *):not(:has(.print-area)) {
+    display: none !important;
+  }
+  dialog:has(.print-area) {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    max-height: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: visible !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    background: #fff !important;
+  }
+  dialog::backdrop {
+    display: none !important;
   }
   .print-area {
-    position: absolute;
-    left: 0;
-    top: 0;
+    position: static !important;
     box-sizing: border-box;
-    width: 80mm;
-    margin: 0;
-    padding: 4mm;
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 !important;
+    padding: 4mm !important;
     background: #fff;
     color: #000;
+    break-inside: avoid;
   }
 }
 
