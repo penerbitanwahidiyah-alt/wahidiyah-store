@@ -113,7 +113,7 @@ CI (GitHub Actions): lint, typecheck, uji unit, migrasi dari nol + pgTAP, dan bu
 - Supabase Auth, email dan kata sandi. **Pendaftaran publik dimatikan** `[D-017]`.
 - Akun dibuat Super Admin lewat `admin-user-management`; baris `profiles` dibuat bersamaan.
 - Akun `is_active = false` ditolak oleh RLS dan RPC (fungsi `is_active_user()`); *refresh token* dicabut saat penonaktifan.
-- Kebijakan kata sandi dan masa berlaku sesi diatur di konfigurasi Auth; MFA untuk Super Admin direkomendasikan (P1, Milestone 11).
+- Kebijakan kata sandi dan masa berlaku sesi diatur di konfigurasi Auth; MFA TOTP untuk Super Admin dapat diwajibkan dari Pengaturan; saat diwajibkan `is_super_admin()` menolak sesi non-AAL2. Batas tidak aktif disimpan di `app_settings` dan dijalankan klien.
 
 ### 3.2 Model otorisasi
 

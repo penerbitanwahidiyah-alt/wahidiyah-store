@@ -1,10 +1,10 @@
 import { useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
-import { Card } from '../../components/ui';
 import { cn } from '../../lib/cn';
 import { AuditLogPanel } from './AuditLogPanel';
 import { ExpenseCategoriesPanel } from './ExpenseCategoriesPanel';
 import { GeneralSettings } from './GeneralSettings';
+import { SessionSecurityPanel } from './SessionSecurityPanel';
 import { VisibilityPanel } from './VisibilityPanel';
 
 const TABS = [
@@ -16,15 +16,7 @@ const TABS = [
 ] as const;
 type TabId = (typeof TABS)[number]['id'];
 
-function Placeholder({ children }: { children: string }) {
-  return (
-    <Card className="max-w-xl">
-      <p className="text-ink-muted">{children}</p>
-    </Card>
-  );
-}
-
-/** W-19. Hanya Super Admin (rute dan backend). Tab yang bergantung modul lain menyebut milestone-nya. */
+/** W-19. Hanya Super Admin (rute dan backend). */
 export function SettingsPage() {
   const [tab, setTab] = useState<TabId>('umum');
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -76,13 +68,7 @@ export function SettingsPage() {
         {tab === 'visibilitas' ? <VisibilityPanel /> : null}
         {tab === 'kategori' ? <ExpenseCategoriesPanel /> : null}
         {tab === 'audit' ? <AuditLogPanel /> : null}
-        {tab === 'sesi' ? (
-          <Placeholder>
-            Masa berlaku sesi dan kebijakan kata sandi (minimal 10 karakter) saat ini diatur di
-            konfigurasi Supabase Auth. Pengaturan dari aplikasi dan MFA untuk Super Admin dikerjakan
-            di Milestone 11.
-          </Placeholder>
-        ) : null}
+        {tab === 'sesi' ? <SessionSecurityPanel /> : null}
       </div>
     </div>
   );

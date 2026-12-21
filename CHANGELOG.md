@@ -2,6 +2,19 @@
 
 Semua perubahan penting. Versi 0.x belum dinyatakan siap produksi (lihat `docs/TESTING_REPORT.md`).
 
+## [Belum dirilis]
+
+### Ditambahkan
+
+- Tab Pengaturan > Sesi dan Keamanan: MFA TOTP untuk Super Admin (daftar, tantangan saat masuk, nonaktifkan), sakelar wajib MFA, batas tidak aktif (keluar otomatis), dan keterangan kebijakan kata sandi.
+- Migrasi `20261221000100_m11_session_security.sql`: kunci `idle_timeout_minutes` dan `require_mfa_super_admin` pada `app_settings`; `is_super_admin()` memeriksa AAL2 bila MFA diwajibkan; RPC `get_security_policy()`. Mengaktifkan wajib MFA hanya dari sesi AAL2. Tes: `m11-session-security.test.ts`.
+- `supabase/config.toml`: TOTP MFA aktif untuk pengembangan lokal. Di proyek Supabase hosted aktifkan manual (Authentication > Multi-Factor).
+
+### Catatan
+
+- Masa berlaku sesi (JWT) dan panjang kata sandi tetap diatur di Supabase Auth, bukan dari aplikasi.
+- Belum dijalankan: lingkungan penulisan tidak punya akses jaringan sehingga `pnpm install`, tes, lint, dan typecheck belum dieksekusi.
+
 ## [0.2.0] — 2026-12-05
 
 ### Ditambahkan

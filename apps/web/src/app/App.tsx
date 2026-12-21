@@ -22,6 +22,7 @@ import { CategoriesPage } from '../features/products/CategoriesPage';
 import { ProductFormPage } from '../features/products/ProductFormPage';
 import { ProductsPage } from '../features/products/ProductsPage';
 import { OrganizationsPage } from '../features/organizations/OrganizationsPage';
+import { SecurityGate } from '../features/security/SecurityGate';
 import { SettingsPage } from '../features/settings/SettingsPage';
 import { UsersPage } from '../features/users/UsersPage';
 import { AppShell } from './AppShell';
@@ -132,180 +133,182 @@ export function App() {
   if (mustChangePassword) return <ChangePasswordPage />;
 
   return (
-    <Routes>
-      <Route path="/login" element={<Navigate to="/dashboard" replace />} />
-      <Route element={<AppShell />}>
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route
-          path={MENU.dashboard.path}
-          element={
-            <RequireMenu menu="dashboard">
-              <DashboardPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.pengguna.path}
-          element={
-            <RequireMenu menu="pengguna">
-              <UsersPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.inventori.path}
-          element={
-            <RequireMenu menu="inventori">
-              <InventoryPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/inventori/pergerakan"
-          element={
-            <RequireMenu menu="inventori">
-              <MovementsPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.keuangan.path}
-          element={
-            <RequireMenu menu="keuangan">
-              <FinanceOverviewPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/keuangan/pemasukan"
-          element={
-            <RequireMenu menu="keuangan">
-              <IncomePage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/keuangan/pengeluaran"
-          element={
-            <RequireMenu menu="keuangan">
-              <ExpensesPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/keuangan/pengeluaran/baru"
-          element={
-            <RequireMenu menu="keuangan">
-              <ExpenseFormPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/keuangan/cash-flow"
-          element={
-            <RequireMenu menu="keuangan">
-              <CashFlowPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/keuangan/sesi-kas"
-          element={
-            <RequireMenu menu="keuangan">
-              <SessionPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/keuangan/sumber-dana"
-          element={
-            <RequireMenu menu="keuangan">
-              <FundsPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.kasir.path}
-          element={
-            <RequireMenu menu="kasir">
-              <PosPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.transaksi.path}
-          element={
-            <RequireMenu menu="transaksi">
-              <TransactionsPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/transaksi/:id"
-          element={
-            <RequireMenu menu="transaksi">
-              <TransactionDetailPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.laporan.path}
-          element={
-            <RequireMenu menu="laporan">
-              <ReportsPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.produk.path}
-          element={
-            <RequireMenu menu="produk">
-              <ProductsPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/produk/kategori"
-          element={
-            <RequireMenu menu="produk">
-              <CategoriesPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/produk/baru"
-          element={
-            <RequireMenu menu="produk">
-              <ProductFormPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path="/produk/:id"
-          element={
-            <RequireMenu menu="produk">
-              <ProductFormPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.organisasi.path}
-          element={
-            <RequireMenu menu="organisasi">
-              <OrganizationsPage />
-            </RequireMenu>
-          }
-        />
-        <Route
-          path={MENU.pengaturan.path}
-          element={
-            <RequireMenu menu="pengaturan">
-              <SettingsPage />
-            </RequireMenu>
-          }
-        />
-        <Route path="*" element={<NotFoundRedirect />} />
-      </Route>
-    </Routes>
+    <SecurityGate>
+      <Routes>
+        <Route path="/login" element={<Navigate to="/dashboard" replace />} />
+        <Route element={<AppShell />}>
+          <Route path="/" element={<Navigate to="/dashboard" replace />} />
+          <Route
+            path={MENU.dashboard.path}
+            element={
+              <RequireMenu menu="dashboard">
+                <DashboardPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.pengguna.path}
+            element={
+              <RequireMenu menu="pengguna">
+                <UsersPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.inventori.path}
+            element={
+              <RequireMenu menu="inventori">
+                <InventoryPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/inventori/pergerakan"
+            element={
+              <RequireMenu menu="inventori">
+                <MovementsPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.keuangan.path}
+            element={
+              <RequireMenu menu="keuangan">
+                <FinanceOverviewPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/keuangan/pemasukan"
+            element={
+              <RequireMenu menu="keuangan">
+                <IncomePage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/keuangan/pengeluaran"
+            element={
+              <RequireMenu menu="keuangan">
+                <ExpensesPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/keuangan/pengeluaran/baru"
+            element={
+              <RequireMenu menu="keuangan">
+                <ExpenseFormPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/keuangan/cash-flow"
+            element={
+              <RequireMenu menu="keuangan">
+                <CashFlowPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/keuangan/sesi-kas"
+            element={
+              <RequireMenu menu="keuangan">
+                <SessionPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/keuangan/sumber-dana"
+            element={
+              <RequireMenu menu="keuangan">
+                <FundsPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.kasir.path}
+            element={
+              <RequireMenu menu="kasir">
+                <PosPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.transaksi.path}
+            element={
+              <RequireMenu menu="transaksi">
+                <TransactionsPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/transaksi/:id"
+            element={
+              <RequireMenu menu="transaksi">
+                <TransactionDetailPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.laporan.path}
+            element={
+              <RequireMenu menu="laporan">
+                <ReportsPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.produk.path}
+            element={
+              <RequireMenu menu="produk">
+                <ProductsPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/produk/kategori"
+            element={
+              <RequireMenu menu="produk">
+                <CategoriesPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/produk/baru"
+            element={
+              <RequireMenu menu="produk">
+                <ProductFormPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/produk/:id"
+            element={
+              <RequireMenu menu="produk">
+                <ProductFormPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.organisasi.path}
+            element={
+              <RequireMenu menu="organisasi">
+                <OrganizationsPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path={MENU.pengaturan.path}
+            element={
+              <RequireMenu menu="pengaturan">
+                <SettingsPage />
+              </RequireMenu>
+            }
+          />
+          <Route path="*" element={<NotFoundRedirect />} />
+        </Route>
+      </Routes>
+    </SecurityGate>
   );
 }

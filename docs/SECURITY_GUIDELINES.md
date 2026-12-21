@@ -18,7 +18,7 @@
 
 ## 2. Yang BELUM dilakukan atau belum terverifikasi
 
-- **MFA Super Admin**: direkomendasikan, belum dikonfigurasi (pengaturan Supabase Auth).
+- **MFA Super Admin**: fitur tersedia (Pengaturan > Sesi dan Keamanan, penegakan AAL2 di `is_super_admin()`), tetapi belum diverifikasi di proyek nyata; TOTP harus diaktifkan di Supabase Auth dan sakelar wajib MFA dinyalakan Super Admin.
 - **Pembatasan laju** untuk fungsi publik: `public-api` hanya memberi upaya terbaik per instance. Untuk batas global gunakan WAF/CDN.
 - **Backup dan pemulihan**: bergantung paket Supabase; belum diverifikasi dan belum pernah diuji pemulihan.
 - **Pemindaian dependensi** otomatis (mis. `pnpm audit`) belum ada di CI.

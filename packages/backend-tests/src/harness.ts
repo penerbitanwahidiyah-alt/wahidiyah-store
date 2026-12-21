@@ -59,7 +59,7 @@ export async function createDb(): Promise<PGlite> {
   return db;
 }
 
-export type Who = { role: 'authenticated' | 'anon'; sub?: string };
+export type Who = { role: 'authenticated' | 'anon'; sub?: string; aal?: 'aal1' | 'aal2' };
 
 type Tx = Parameters<Parameters<PGlite['transaction']>[0]>[0];
 
@@ -68,6 +68,11 @@ export async function as<T>(db: PGlite, who: Who, fn: (tx: Tx) => Promise<T>): P
   return db.transaction(async (tx) => {
     await tx.exec(`set local role ${who.role}`);
     if (who.sub) await tx.query(`select set_config('request.jwt.claim.sub', $1, true)`, [who.sub]);
+    if (who.aal) {
+      await tx.query(`select set_config('request.jwt.claims', $1, true)`, [
+        JSON.stringify({ sub: who.sub, aal: who.aal }),
+      ]);
+    }
     return fn(tx);
   });
 }
