@@ -4,7 +4,18 @@ import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
-import { Badge, Button, Card, Dialog, Input, Skeleton, Table, Td, Th } from '../../components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  Dialog,
+  HoldButton,
+  Input,
+  Skeleton,
+  Table,
+  Td,
+  Th,
+} from '../../components/ui';
 import { formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import { getLocalTransactionById } from '../../offline/posStore';
@@ -317,12 +328,17 @@ function VoidDialog({
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
 
-  async function submit(e: FormEvent) {
+  const trimmed = reason.trim();
+  const reasonValid = trimmed.length >= 3 && trimmed.length <= 500;
+
+  // Pembatalan hanya lewat tahan-tombol; Enter pada kolom alasan tidak boleh mengirim.
+  function blockSubmit(e: FormEvent) {
     e.preventDefault();
+  }
+
+  async function confirmVoid() {
     if (busy) return;
-    const trimmed = reason.trim();
-    if (trimmed.length < 3 || trimmed.length > 500)
-      return setError('Alasan wajib diisi (3 sampai 500 karakter).');
+    if (!reasonValid) return setError('Alasan wajib diisi (3 sampai 500 karakter).');
     setBusy(true);
     const res = await voidSale(id, trimmed);
     setBusy(false);
@@ -332,7 +348,7 @@ function VoidDialog({
 
   return (
     <Dialog open title="Batalkan transaksi" onClose={onClose}>
-      <form onSubmit={submit} noValidate className="flex flex-col gap-3">
+      <form onSubmit={blockSubmit} noValidate className="flex flex-col gap-3">
         <p className="text-body">Dampak pembatalan:</p>
         <ul className="list-disc pl-5 text-caption text-ink-muted">
           <li>Stok produk dikembalikan lewat catatan pergerakan stok.</li>
@@ -342,16 +358,30 @@ function VoidDialog({
         <Input
           label="Alasan *"
           value={reason}
-          onChange={(e) => setReason(e.target.value)}
+          onChange={(e) => {
+            setReason(e.target.value);
+            setError(undefined);
+          }}
           error={error}
         />
         <div className="mt-2 flex justify-end gap-2">
           <Button variant="secondary" onClick={onClose}>
             Batal
           </Button>
-          <Button type="submit" variant="destructive" loading={busy}>
-            Batalkan transaksi
-          </Button>
+          <HoldButton
+            size="md"
+            radius={9999}
+            backgroundColor="var(--surface)"
+            textColor="var(--danger)"
+            fillColor="var(--danger)"
+            fillTextColor="#ffffff"
+            doneLabel="Memproses…"
+            holdTime={1500}
+            disabled={busy || !reasonValid}
+            onHold={() => void confirmVoid()}
+          >
+            Tahan untuk batalkan transaksi
+          </HoldButton>
         </div>
       </form>
     </Dialog>

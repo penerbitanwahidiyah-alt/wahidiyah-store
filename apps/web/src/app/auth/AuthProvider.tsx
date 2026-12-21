@@ -120,7 +120,7 @@ export function AuthProvider({
       refreshContext: refresh,
       signIn: async (email, password) => {
         const res = await service.signIn(email, password);
-      
+
         if (res.ok) {
           setSessionExpired(false);
           setStatus('loading');
@@ -128,7 +128,7 @@ export function AuthProvider({
         } else {
           setStatus('signed_out');
         }
-      
+
         return res;
       },
       signOut: async () => {

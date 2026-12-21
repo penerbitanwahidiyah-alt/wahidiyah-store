@@ -1,4 +1,4 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -130,6 +130,20 @@ describe('TransactionsPage (W-09)', () => {
   });
 });
 
+/** Menahan tombol HoldButton sampai selesai (jam palsu; holdTime 1500 ms). */
+async function holdButton(button: HTMLElement, ms = 1700) {
+  vi.useFakeTimers();
+  try {
+    fireEvent.pointerDown(button, { button: 0, isPrimary: true, pointerId: 1 });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+    fireEvent.pointerUp(button, { pointerId: 1 });
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 describe('TransactionDetailPage (W-10)', () => {
   const render = (ctx = voidCtx) =>
     renderWithAuth(
@@ -170,13 +184,27 @@ describe('TransactionDetailPage (W-10)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Batalkan transaksi' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/Stok produk dikembalikan/)).toBeInTheDocument();
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Batalkan transaksi' }));
-    expect(within(dialog).getByText(/Alasan wajib diisi/)).toBeInTheDocument();
+    const hold = within(dialog).getByRole('button', { name: /Tahan untuk batalkan transaksi/ });
+    expect(hold).toBeDisabled();
+    await holdButton(hold);
     expect(voidSale).not.toHaveBeenCalled();
     await userEvent.type(within(dialog).getByLabelText('Alasan *'), 'Pembeli batal');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Batalkan transaksi' }));
+    expect(hold).toBeEnabled();
+    await holdButton(hold);
     await waitFor(() => expect(voidSale).toHaveBeenCalledWith('t1', 'Pembeli batal'));
     expect(await screen.findByRole('status')).toHaveTextContent('Transaksi dibatalkan');
+  });
+
+  it('melepas tombol sebelum selesai tidak membatalkan transaksi', async () => {
+    render();
+    await userEvent.click(await screen.findByRole('button', { name: 'Batalkan transaksi' }));
+    const dialog = screen.getByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Alasan *'), 'Pembeli batal');
+    await holdButton(
+      within(dialog).getByRole('button', { name: /Tahan untuk batalkan transaksi/ }),
+      600,
+    );
+    expect(voidSale).not.toHaveBeenCalled();
   });
 
   it('transaksi dibatalkan: info pembatalan tampil dan tombol batalkan hilang', async () => {
@@ -201,7 +229,9 @@ describe('TransactionDetailPage (W-10)', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Batalkan transaksi' }));
     const dialog = screen.getByRole('dialog');
     await userEvent.type(within(dialog).getByLabelText('Alasan *'), 'Coba batal');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Batalkan transaksi' }));
+    await holdButton(
+      within(dialog).getByRole('button', { name: /Tahan untuk batalkan transaksi/ }),
+    );
     expect(
       await within(dialog).findByText(/Saldo sumber dana tidak mencukupi/),
     ).toBeInTheDocument();

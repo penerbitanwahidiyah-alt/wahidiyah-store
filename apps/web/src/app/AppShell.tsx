@@ -244,9 +244,9 @@ export function AppShell() {
         {/* Identitas toko */}
         <div
           className={cn(
-            'flex h-20 shrink-0 items-center gap-3 overflow-hidden border-b border-white/10 py-3 transition-[padding]',
-            SIDEBAR_TRANSITION,
-            compact ? 'px-3' : 'px-5',
+            // Padding tetap (sama dengan nav, px-3) agar logo tidak bergeser saat ciut/lebar,
+            // dan sumbunya sejajar dengan ikon menu di bawahnya.
+            'flex h-20 shrink-0 items-center gap-3 overflow-hidden border-b border-white/10 px-3 py-3',
           )}
         >
           <SidebarLogo compact={compact} rubber={!mobile} />
@@ -328,9 +328,8 @@ export function AppShell() {
         <div className="border-t border-white/10 p-3">
           <div
             className={cn(
-              'flex items-center gap-3 overflow-hidden rounded-xl bg-white/5 transition-[padding]',
-              SIDEBAR_TRANSITION,
-              compact ? 'p-2' : 'p-3',
+              // Padding horizontal tetap agar avatar sejajar dengan logo dan ikon menu.
+              'flex items-center gap-3 overflow-hidden rounded-xl bg-white/5 px-2 py-3',
             )}
           >
             <div

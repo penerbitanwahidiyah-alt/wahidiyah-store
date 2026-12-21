@@ -202,6 +202,21 @@ describe('AppShell: menu utama sebagai RubberSegment vertikal', () => {
     expect(screen.getByRole('button', { name: 'Ciutkan sidebar' })).toBeInTheDocument();
   });
 
+  it('posisi logo dan avatar sama saat sidebar diciutkan maupun dilebarkan', async () => {
+    renderShell('/dashboard');
+    const header = () => screen.getByAltText('Logo Wahidiyah Store').closest('div')!.parentElement!;
+    const profile = () => screen.getByText('Akun aktif').closest('div')!.parentElement!;
+    const before = { header: header().className, profile: profile().className };
+    expect(before.header).toContain('px-3');
+    expect(before.profile).toContain('px-2');
+    await userEvent.click(screen.getByRole('button', { name: 'Ciutkan sidebar' }));
+    expect(header().className).toBe(before.header);
+    expect(profile().className).toBe(before.profile);
+    await userEvent.click(screen.getByRole('button', { name: 'Perlebar sidebar' }));
+    expect(header().className).toBe(before.header);
+    expect(profile().className).toBe(before.profile);
+  });
+
   it('drawer mobile: memilih item menutup drawer dan berpindah halaman', async () => {
     renderShell('/dashboard');
     const dialog = await openDrawer();

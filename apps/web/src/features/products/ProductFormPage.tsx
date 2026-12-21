@@ -31,20 +31,20 @@ export function ProductFormPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-const returnTo = (() => {
-  const from = location.state?.from;
+  const returnTo = (() => {
+    const from = location.state?.from;
 
-  if (
-    typeof from === 'string' &&
-    from.startsWith('/produk') &&
-    !from.startsWith('/produk/baru') &&
-    !/^\/produk\/[^/?]+/.test(from)
-  ) {
-    return from;
-  }
+    if (
+      typeof from === 'string' &&
+      from.startsWith('/produk') &&
+      !from.startsWith('/produk/baru') &&
+      !/^\/produk\/[^/?]+/.test(from)
+    ) {
+      return from;
+    }
 
-  return '/produk';
-})();
+    return '/produk';
+  })();
 
   const { orgId, orgCode, canManage } = useCatalogAccess();
 

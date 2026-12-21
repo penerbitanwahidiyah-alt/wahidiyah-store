@@ -3,6 +3,7 @@ export * from './Button';
 export * from './ButtonLink';
 export * from './Card';
 export * from './Dialog';
+export * from './HoldButton';
 export * from './Input';
 export * from './MoneyInput';
 export * from './Skeleton';
