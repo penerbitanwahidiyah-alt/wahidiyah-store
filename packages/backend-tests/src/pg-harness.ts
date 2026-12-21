@@ -16,6 +16,11 @@ export interface RealPg {
   stop: () => Promise<void>;
 }
 
+/** Abaikan putusnya koneksi karena server dimatikan (admin_shutdown); galat lain tetap dilempar. */
+function ignoreShutdown(err: Error & { code?: string }): void {
+  if (err.code !== '57P01') throw err;
+}
+
 export async function startRealPg(): Promise<RealPg> {
   const dir = join(tmpdir(), `wh-epg-${Math.random().toString(36).slice(2)}`);
   const port = 50000 + Math.floor(Math.random() * 10000);
@@ -45,6 +50,10 @@ export async function startRealPg(): Promise<RealPg> {
   for (const sql of loadMigrations()) await admin.query(sql);
 
   const pool = new pg.Pool({ ...conn, max: 24 });
+  // pg.Pool.end() selesai sebelum soket klien benar-benar tertutup, jadi server.stop() dapat memutus
+  // koneksi yang masih terbuka (57P01). Tanpa penangan, event 'error' itu menjadi uncaught exception
+  // dan proses uji keluar dengan kode 1 walau semua tes lolos. Hanya shutdown yang diabaikan.
+  for (const p of [pool, admin]) p.on('error', ignoreShutdown);
   return {
     pool,
     admin,
