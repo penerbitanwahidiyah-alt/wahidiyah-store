@@ -47,8 +47,8 @@ const rows = [
     stock_qty: -2,
     status: 'out',
     has_deficit: true,
-    is_active: false,
   }),
+  row({ product_id: 'p5', name: 'Gula', is_active: false }),
 ];
 
 beforeEach(() => {
@@ -71,7 +71,7 @@ describe('InventoryPage (W-07)', () => {
     expect(listStock).not.toHaveBeenCalled();
   });
 
-  it('menampilkan stok dengan status berikon+teks, tanda Selisih untuk stok negatif, dan penanda nonaktif', async () => {
+  it('menampilkan stok dengan status berikon+teks, tanda Selisih untuk stok negatif, tanpa produk nonaktif', async () => {
     render();
     const kopi = (await screen.findByText('Kopi')).closest('tr')!;
     expect(within(kopi).getByText('Tersedia')).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe('InventoryPage (W-07)', () => {
     const susu = screen.getByText('Susu').closest('tr')!;
     expect(within(susu).getByText('Selisih')).toBeInTheDocument();
     expect(within(susu).getByText('-2')).toBeInTheDocument();
-    expect(within(susu).getByText('(nonaktif)')).toBeInTheDocument();
+    expect(screen.queryByText('Gula')).not.toBeInTheDocument();
   });
 
   it('filter status: Menipis, Habis, Selisih (aria-pressed)', async () => {
@@ -176,6 +176,6 @@ describe('InventoryPage (W-07)', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('tidak memiliki izin');
     listStock.mockResolvedValueOnce({ ok: true, rows: [] });
     await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
-    expect(await screen.findByText('Belum ada produk')).toBeInTheDocument();
+    expect(await screen.findByText('Belum ada produk aktif')).toBeInTheDocument();
   });
 });

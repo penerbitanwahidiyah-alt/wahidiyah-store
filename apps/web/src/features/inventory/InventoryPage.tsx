@@ -43,7 +43,9 @@ export function InventoryPage() {
     const [s, c] = await Promise.all([listStock(orgId), listCategories(orgId)]);
     if (!s.ok) return setState({ phase: 'error', message: s.message });
     if (!c.ok) return setState({ phase: 'error', message: c.message });
-    setState({ phase: 'ready', rows: s.rows, categories: c.categories });
+    // Hanya produk yang diaktifkan di menu Produk. MovementsPage tetap memakai semua produk.
+    const rows = s.rows.filter((r) => r.is_active);
+    setState({ phase: 'ready', rows, categories: c.categories });
   }, [orgId]);
 
   useEffect(() => {
@@ -153,9 +155,9 @@ export function InventoryPage() {
         </div>
       ) : state.rows.length === 0 ? (
         <div className="rounded-lg border border-border bg-surface p-8 text-center">
-          <p className="text-h3">Belum ada produk</p>
+          <p className="text-h3">Belum ada produk aktif</p>
           <p className="mt-1 text-ink-muted">
-            Tambahkan produk di menu Produk, lalu atur stoknya di sini.
+            Tambahkan atau aktifkan produk di menu Produk, lalu atur stoknya di sini.
           </p>
         </div>
       ) : visible.length === 0 ? (
@@ -175,12 +177,7 @@ export function InventoryPage() {
             <tbody>
               {visible.map((r) => (
                 <tr key={r.product_id}>
-                  <Td className="font-medium">
-                    {r.name}
-                    {r.is_active ? null : (
-                      <span className="ml-2 text-caption text-ink-muted">(nonaktif)</span>
-                    )}
-                  </Td>
+                  <Td className="font-medium">{r.name}</Td>
                   <Td>{categoryName(r.category_id)}</Td>
                   <Td className="tabular text-right">{r.stock_qty}</Td>
                   <Td>
