@@ -11,14 +11,14 @@ Sistem Event POS, inventori, keuangan, dan monitoring penjualan untuk **BTWP** d
 
 Versi **0.2.0**. Belum dinyatakan siap produksi. Detail jujur ada di [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md).
 
-| Bagian                                                                  | Status                                                                             |
-| ----------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
-| Fondasi, autentikasi dan izin, organisasi dan audit, produk, inventori  | Teruji                                                                             |
-| Keuangan, POS (kasir, void, struk), sesi kas dan tutup kas, dashboard   | Teruji, termasuk uji konkurensi di Postgres sungguhan                              |
-| Laporan, data publik (`public_*`), akses mode Gabungan, seed            | Teruji di basis data; layar Laporan dan panel Visibilitas belum punya tes komponen |
-| Offline-first (PWA, antrean lokal, sinkronisasi) dan Sesi dan Keamanan (MFA TOTP, wajib MFA, batas tidak aktif) | Ditulis dengan tes; **belum diverifikasi di browser maupun Supabase sungguhan** |
-| Aplikasi mobile, `public-api`, CSP di `vercel.json`, workflow CI baru   | **Belum pernah dijalankan**                                                        |
-| Uji di Supabase sungguhan, di browser, di Android dan iOS, serta deploy | **Belum dilakukan**                                                                |
+| Bagian                                                                                                          | Status                                                                             |
+| --------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| Fondasi, autentikasi dan izin, organisasi dan audit, produk, inventori                                          | Teruji                                                                             |
+| Keuangan, POS (kasir, void, struk), sesi kas dan tutup kas, dashboard                                           | Teruji, termasuk uji konkurensi di Postgres sungguhan                              |
+| Laporan, data publik (`public_*`), akses mode Gabungan, seed                                                    | Teruji di basis data; layar Laporan dan panel Visibilitas belum punya tes komponen |
+| Offline-first (PWA, antrean lokal, sinkronisasi) dan Sesi dan Keamanan (MFA TOTP, wajib MFA, batas tidak aktif) | Ditulis dengan tes; **belum diverifikasi di browser maupun Supabase sungguhan**    |
+| Aplikasi mobile, `public-api`, CSP di `vercel.json`, workflow CI baru                                           | **Belum pernah dijalankan**                                                        |
+| Uji di Supabase sungguhan, di browser, di Android dan iOS, serta deploy                                         | **Belum dilakukan**                                                                |
 
 Tes terakhir yang tercatat di laporan: **653 lulus** (shared 24, backend 387, web 242), ditambah ESLint, TypeScript, Prettier, build web, dan pemeriksaan rahasia pada bundle. Angka ini **belum diperbarui** setelah penambahan offline-first dan Sesi dan Keamanan; jalankan `pnpm test` untuk angka terkini.
 
@@ -102,22 +102,22 @@ scripts/          Skrip bantu (Super Admin pertama, pemeriksaan rahasia di bundl
 
 ## Dokumentasi
 
-| Dokumen                                                      | Isi                                          |
-| ------------------------------------------------------------ | -------------------------------------------- |
-| [`docs/Wahidiyah-Store-PRD.md`](docs/Wahidiyah-Store-PRD.md) | Kebutuhan produk dan keputusan bisnis        |
-| [`docs/UI_UX_SPECIFICATION.md`](docs/UI_UX_SPECIFICATION.md) | Desain antarmuka dan alur                    |
-| [`docs/TECHNICAL_DESIGN.md`](docs/TECHNICAL_DESIGN.md)       | Arsitektur dan keputusan teknis              |
-| [`docs/DATABASE_SCHEMA.md`](docs/DATABASE_SCHEMA.md)         | Skema, RLS, dan hak akses                    |
-| [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md)     | RPC, fungsi publik, dan Edge Function        |
-| [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) | Rencana milestone                            |
-| [`docs/INSTALLATION_GUIDE.md`](docs/INSTALLATION_GUIDE.md)   | Instalasi dan variabel environment           |
-| [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md)       | Deploy Supabase, Vercel, dan EAS             |
-| [`docs/SECURITY_GUIDELINES.md`](docs/SECURITY_GUIDELINES.md) | Kontrol keamanan dan daftar periksa produksi |
-| [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md)           | Apa yang sudah dan belum diuji               |
-| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md)                   | Panduan pengguna per peran                   |
-| [`docs/FITUR.md`](docs/FITUR.md)                             | Materi per fitur: fungsi, izin, cara pakai   |
-| [`docs/OFFLINE_FIRST_AUDIT_AND_PLAN.md`](docs/OFFLINE_FIRST_AUDIT_AND_PLAN.md) | Audit dan rencana mode offline |
-| [`CHANGELOG.md`](CHANGELOG.md)                               | Riwayat perubahan                            |
+| Dokumen                                                                        | Isi                                          |
+| ------------------------------------------------------------------------------ | -------------------------------------------- |
+| [`docs/Wahidiyah-Store-PRD.md`](docs/Wahidiyah-Store-PRD.md)                   | Kebutuhan produk dan keputusan bisnis        |
+| [`docs/UI_UX_SPECIFICATION.md`](docs/UI_UX_SPECIFICATION.md)                   | Desain antarmuka dan alur                    |
+| [`docs/TECHNICAL_DESIGN.md`](docs/TECHNICAL_DESIGN.md)                         | Arsitektur dan keputusan teknis              |
+| [`docs/DATABASE_SCHEMA.md`](docs/DATABASE_SCHEMA.md)                           | Skema, RLS, dan hak akses                    |
+| [`docs/API_DOCUMENTATION.md`](docs/API_DOCUMENTATION.md)                       | RPC, fungsi publik, dan Edge Function        |
+| [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md)                   | Rencana milestone                            |
+| [`docs/INSTALLATION_GUIDE.md`](docs/INSTALLATION_GUIDE.md)                     | Instalasi dan variabel environment           |
+| [`docs/DEPLOYMENT_GUIDE.md`](docs/DEPLOYMENT_GUIDE.md)                         | Deploy Supabase, Vercel, dan EAS             |
+| [`docs/SECURITY_GUIDELINES.md`](docs/SECURITY_GUIDELINES.md)                   | Kontrol keamanan dan daftar periksa produksi |
+| [`docs/TESTING_REPORT.md`](docs/TESTING_REPORT.md)                             | Apa yang sudah dan belum diuji               |
+| [`docs/USER_GUIDE.md`](docs/USER_GUIDE.md)                                     | Panduan pengguna per peran                   |
+| [`docs/FITUR.md`](docs/FITUR.md)                                               | Materi per fitur: fungsi, izin, cara pakai   |
+| [`docs/OFFLINE_FIRST_AUDIT_AND_PLAN.md`](docs/OFFLINE_FIRST_AUDIT_AND_PLAN.md) | Audit dan rencana mode offline               |
+| [`CHANGELOG.md`](CHANGELOG.md)                                                 | Riwayat perubahan                            |
 
 ## Keamanan
 

@@ -36,7 +36,10 @@ const aal2 = {
 };
 
 const render = () =>
-  renderWithAuth(<SessionSecurityPanel />, authValue({ context: superAdminCtx, selectedOrgId: null }));
+  renderWithAuth(
+    <SessionSecurityPanel />,
+    authValue({ context: superAdminCtx, selectedOrgId: null }),
+  );
 
 beforeEach(() => {
   vi.clearAllMocks();

@@ -60,7 +60,7 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await real.stop();
+  await real?.stop();
 });
 
 describe('konkurensi nyata: paket', () => {

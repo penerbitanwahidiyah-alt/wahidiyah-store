@@ -158,8 +158,8 @@ export function SessionSecurityPanel() {
             <h2 className="text-h3">Wajibkan MFA untuk Super Admin</h2>
             <p className="mt-1 text-caption text-ink-muted">
               Bila aktif, Super Admin tanpa verifikasi MFA tidak dapat memakai hak Super Admin
-              (ditegakkan di database). Super Admin lain wajib mendaftarkan MFA saat masuk berikutnya.
-              Hanya dapat diaktifkan dari sesi yang sudah terverifikasi MFA.
+              (ditegakkan di database). Super Admin lain wajib mendaftarkan MFA saat masuk
+              berikutnya. Hanya dapat diaktifkan dari sesi yang sudah terverifikasi MFA.
             </p>
           </div>
           <Switch

@@ -24,6 +24,12 @@ function ignoreShutdown(err: Error & { code?: string }): void {
 export async function startRealPg(): Promise<RealPg> {
   const dir = join(tmpdir(), `wh-epg-${Math.random().toString(36).slice(2)}`);
   const port = 50000 + Math.floor(Math.random() * 10000);
+  // Disimpan agar bisa ditampilkan bila server gagal menyala.
+  const logs: string[] = [];
+  const record = (m: unknown) => {
+    logs.push(String(m));
+    if (logs.length > 40) logs.shift();
+  };
   const server = new EmbeddedPostgres({
     databaseDir: dir,
     user: 'postgres',
@@ -32,11 +38,17 @@ export async function startRealPg(): Promise<RealPg> {
     persistent: false,
     // Sandbox berjalan sebagai root; Postgres menolak berjalan sebagai root.
     createPostgresUser: typeof process.getuid === 'function' && process.getuid() === 0,
-    onLog: () => undefined,
-    onError: () => undefined,
+    onLog: record,
+    onError: record,
   });
-  await server.initialise();
-  await server.start();
+  try {
+    await server.initialise();
+    await server.start();
+  } catch (e) {
+    throw new Error(
+      `Postgres gagal menyala: ${String(e)}\n--- log Postgres ---\n${logs.join('\n') || '(kosong)'}`,
+    );
+  }
 
   const conn = {
     host: 'localhost',

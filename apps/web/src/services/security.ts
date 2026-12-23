@@ -116,7 +116,10 @@ export async function removeTotp(factorId: string): Promise<ActionResult> {
   if (!sb) return { ok: false, message: NOT_CONFIGURED };
   const { error } = await sb.auth.mfa.unenroll({ factorId });
   if (error) {
-    return { ok: false, message: 'Gagal menonaktifkan MFA. Masuk ulang dengan kode MFA lalu coba lagi.' };
+    return {
+      ok: false,
+      message: 'Gagal menonaktifkan MFA. Masuk ulang dengan kode MFA lalu coba lagi.',
+    };
   }
   return { ok: true };
 }
