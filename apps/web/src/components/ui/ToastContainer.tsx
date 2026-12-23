@@ -17,7 +17,7 @@ export function ToastContainer() {
   }, []);
 
   return (
-    <div className="pointer-events-none fixed right-4 top-[calc(1rem+env(safe-area-inset-top))] z-[100] flex w-[calc(100%-2rem)] max-w-sm flex-col items-end">
+    <div className="pointer-events-none fixed right-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-[100] flex w-[calc(100%-2rem)] max-w-sm flex-col items-end">
       {toasts.map((toast) => {
         const { icon: Icon, accent } = toastStyles[toast.type];
 
