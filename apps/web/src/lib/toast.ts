@@ -28,10 +28,6 @@ export function showToast(type: ToastType, message: string) {
 
   items = [...items, { id, type, message }];
   emit();
-
-  setTimeout(() => {
-    dismissToast(id);
-  }, 4000);
 }
 
 export function dismissToast(id: number) {
