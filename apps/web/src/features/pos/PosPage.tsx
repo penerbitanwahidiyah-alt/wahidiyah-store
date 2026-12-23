@@ -1,5 +1,15 @@
 import { can, formatIDR, toDecimalString } from '@wahidiyah/shared';
-import { CloudOff, Clock, ImageOff, Lock, Minus, Plus, Search, Trash2 } from 'lucide-react';
+import {
+  CloudOff,
+  Clock,
+  ImageOff,
+  Lock,
+  Minus,
+  Package,
+  Plus,
+  Search,
+  Trash2,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
@@ -9,11 +19,14 @@ import { formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import { useIsMobile } from '../../lib/useIsMobile';
 import {
+  cacheBundlesForOrgs,
   cacheCategoriesForOrg,
   cacheProductsForOrgs,
   cacheSessionStatus,
+  loadLocalBundles,
   loadLocalPosCatalog,
 } from '../../offline/masterSync';
+import { localBundles, toSaleItem } from '../../offline/saleLines';
 import {
   discardUnsyncedLocalSale,
   getPendingQtyByProduct,
@@ -21,6 +34,8 @@ import {
   markSaleSynced,
   saveSaleAtomically,
 } from '../../offline/storage';
+import { listBundles } from '../../services/bundles';
+import type { BundleRow } from '../../services/bundles';
 import { currentSessionStatus } from '../../services/finance';
 import { createSale, listAllSaleProducts, listSaleProducts } from '../../services/pos';
 import type { SaleProduct, SaleResult } from '../../services/pos';
@@ -30,15 +45,22 @@ import { Receipt } from './Receipt';
 import {
   addToCart,
   allocateReceived,
+  availableBundles,
   cartSignature,
   cartTotal,
   groupByOrg,
   lineSubtotal,
   nextKey,
+  receiptItems,
   setQty,
   shortfallLines,
+  shortProducts,
+  stockUsage,
 } from './logic';
 import type { CartLine, KeyState } from './logic';
+
+/** Nilai filter khusus; tidak bisa bertabrakan dengan nama kategori buatan pengguna. */
+const BUNDLE_FILTER = '\u0000paket';
 
 interface Sellable {
   orgId: string;
@@ -92,6 +114,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
   const [load, setLoad] = useState<Load>({ phase: 'loading' });
   const [categoryNames, setCategoryNames] = useState<Record<string, string>>({});
+  const [bundles, setBundles] = useState<BundleRow[]>([]);
   const [images, setImages] = useState<Record<string, string>>({});
   const [sessionOpen, setSessionOpen] = useState<Record<string, boolean | null>>({});
   const [search, setSearch] = useState('');
@@ -117,12 +140,20 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
     if (!isBrowserOffline) {
       try {
-        const [p, cats, statuses] = await Promise.all([
+        const [p, cats, statuses, b] = await Promise.all([
           combined ? listAllSaleProducts(ids) : listSaleProducts(ids[0]!),
           Promise.all(ids.map((id) => listCategories(id))),
           Promise.all(ids.map((id) => currentSessionStatus(id))),
+          listBundles(ids),
         ]);
         if (p.ok) {
+          if (b.ok) {
+            await cacheBundlesForOrgs(ids, b.bundles).catch(() => undefined);
+            setBundles(b.bundles.filter((x) => x.is_active));
+          } else {
+            setBundles(await loadLocalBundles(ids).catch(() => []));
+          }
+
           const normalized = p.products.map((x) => ({
             ...x,
             organization_id: x.organization_id ?? ids[0]!,
@@ -164,6 +195,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
         // Gagal memuat dari server: cek apakah ada snapshot lokal di IndexedDB.
         const local = await loadLocalPosCatalog(ids);
         if (local.products.length > 0 || local.lastSyncedAt !== null) {
+          setBundles(await loadLocalBundles(ids).catch(() => []));
           const names: Record<string, string> = {};
           for (const c of local.categories) if (c.is_active) names[c.id] = c.name;
           setCategoryNames(names);
@@ -196,6 +228,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
     const local = await loadLocalPosCatalog(ids);
     if (local.products.length > 0 || local.lastSyncedAt !== null) {
+      setBundles(await loadLocalBundles(ids).catch(() => []));
       const names: Record<string, string> = {};
       for (const c of local.categories) if (c.is_active) names[c.id] = c.name;
       setCategoryNames(names);
@@ -270,6 +303,16 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
   const someLocked = sellable.some((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
 
+  const shortStock = shortProducts(cart);
+  // Baris produk biasa cukup menampilkan angka stok; bila terkait paket, sebutkan produknya.
+  const shortText = (l: CartLine) =>
+    l.kind !== 'bundle' && (shortStock.get(l.productId)?.need ?? 0) === l.qty
+      ? String(l.stock)
+      : stockUsage(l)
+          .filter((c) => shortStock.has(c.productId))
+          .map((c) => `${c.name}: ${shortStock.get(c.productId)!.stock}`)
+          .join(', ');
+
   // Pintasan: "/" fokus pencarian, F2 bayar.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -303,6 +346,35 @@ function PosScreen({ orgId }: { orgId: string | null }) {
     );
   }, [load, search, category, categoryNames]);
 
+  // Stok komponen diambil dari daftar produk (sudah dikurangi antrean lokal). Komponen yang tidak
+  // ada di katalog aktif membuat paket tidak dapat dijual.
+  const sellableBundles = useMemo(() => {
+    if (load.phase !== 'ready') return [];
+    const products = new Map(load.products.map((p) => [p.id, p]));
+    return bundles
+      .filter((b) => orgById.has(b.organization_id))
+      .map((b) => {
+        const components = b.components.map((c) => ({
+          productId: c.product_id,
+          name: products.get(c.product_id)?.name ?? c.product_name,
+          quantity: c.quantity,
+          stock: products.get(c.product_id)?.stock_qty ?? 0,
+        }));
+        const complete = b.components.every((c) => products.has(c.product_id));
+        return { bundle: b, components, complete, available: availableBundles(components) };
+      });
+  }, [load, bundles, orgById]);
+  const visibleBundles = useMemo(() => {
+    const term = search.trim().toLowerCase();
+    if (category !== '' && category !== BUNDLE_FILTER) return [];
+    return sellableBundles.filter(
+      ({ bundle }) =>
+        term === '' ||
+        bundle.name.toLowerCase().includes(term) ||
+        (bundle.sku ?? '').toLowerCase().includes(term),
+    );
+  }, [sellableBundles, search, category]);
+
   if (sellable.length === 0) {
     return (
       <div>
@@ -330,6 +402,24 @@ function PosScreen({ orgId }: { orgId: string | null }) {
     );
   }
 
+  function addBundle({ bundle, components, available }: (typeof sellableBundles)[number]) {
+    const id = bundle.organization_id;
+    const org = orgById.get(id);
+    if (!org || isLocked(id) || isSessionUnknownOffline(id)) return;
+    setCart((c) =>
+      addToCart(c, {
+        productId: bundle.id,
+        kind: 'bundle',
+        components,
+        orgId: id,
+        orgCode: org.code,
+        name: bundle.name,
+        price: priceToMinor(bundle.price),
+        stock: available,
+      }),
+    );
+  }
+
   async function confirm(receivedMinor: number, reason: string | null) {
     if (busy || !context) return;
     const groups = groupByOrg(cart);
@@ -346,7 +436,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
 
     // Satu penjualan per organisasi (organization_id tidak pernah dicampur); berurutan agar pesan jelas.
     for (const [i, g] of groups.entries()) {
-      const hasGroupOversell = g.lines.some((l) => l.qty > l.stock);
+      const hasGroupOversell = shortfallLines(g.lines).length > 0;
       const groupReason = hasGroupOversell
         ? (reason ??
           (isOnline ? null : 'Penjualan offline; alasan otomatis saat transaksi dibuat.'))
@@ -363,6 +453,17 @@ function PosScreen({ orgId }: { orgId: string | null }) {
       let queueId = key.queueId;
       let localReceiptNo = '';
       let clientCreatedAt = new Date().toISOString();
+      const saleLines = g.lines.map((l) => ({
+        kind: l.kind,
+        product_id: l.productId,
+        quantity: l.qty,
+        unit_price_decimal: toDecimalString(l.price),
+        components: l.components?.map((c) => ({
+          product_id: c.productId,
+          product_name: c.name,
+          quantity_per_bundle: c.quantity,
+        })),
+      }));
 
       if (!localTxId || !queueId) {
         const savedLocal = await saveSaleAtomically({
@@ -372,11 +473,13 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           orgCode: g.orgCode,
           userId: context.profile.id,
           cashierName: context.profile.full_name,
-          items: g.lines.map((l) => ({
+          items: g.lines.map((l, n) => ({
             productId: l.productId,
             productName: l.name,
             unitPriceMinor: l.price,
             quantity: l.qty,
+            kind: l.kind,
+            components: saleLines[n]!.components,
           })),
           receivedMinor: allocation[i]!,
           hasOversell: hasGroupOversell,
@@ -412,13 +515,26 @@ function PosScreen({ orgId }: { orgId: string | null }) {
             created_at: clientCreatedAt,
             created_by_name: context.profile.full_name,
             replayed: false,
-            items: g.lines.map((l) => ({
-              product_id: l.productId,
-              product_name: l.name,
-              unit_price: toDecimalString(l.price),
-              quantity: l.qty,
-              subtotal: toDecimalString(lineSubtotal(l)),
-            })),
+            items: g.lines
+              .filter((l) => l.kind !== 'bundle')
+              .map((l) => ({
+                product_id: l.productId,
+                product_name: l.name,
+                unit_price: toDecimalString(l.price),
+                quantity: l.qty,
+                subtotal: toDecimalString(lineSubtotal(l)),
+              })),
+            bundles: localBundles(
+              g.lines.map((l, n) => ({
+                ...saleLines[n]!,
+                id: `${localTxId}:${l.productId}`,
+                transaction_id: localTxId!,
+                organization_id: g.orgId,
+                product_name: l.name,
+                unit_price_minor: l.price,
+                subtotal_minor: lineSubtotal(l),
+              })),
+            ),
           },
         });
         delete keysRef.current[g.orgId];
@@ -429,7 +545,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
       const res = await createSale({
         organizationId: g.orgId,
         idempotencyKey: key.key,
-        items: g.lines.map((l) => ({ product_id: l.productId, quantity: l.qty })),
+        items: saleLines.map((l) => toSaleItem(l, false)),
         amountReceived: toDecimalString(allocation[i]!),
         oversellReason: groupReason,
       });
@@ -481,7 +597,6 @@ function PosScreen({ orgId }: { orgId: string | null }) {
     if (okSales.length > 0) {
       setCart((c) => c.filter((l) => !okOrgIds.has(l.orgId)));
       setSaved((s) => [...s, ...okSales.map((x) => x.sale)]);
-      void reload();
     }
     const savedText =
       okSales.length > 0
@@ -491,6 +606,8 @@ function PosScreen({ orgId }: { orgId: string | null }) {
       .map((f) => (combined ? `${f.orgCode}: ${f.message}` : f.message))
       .join(' ');
     setPayError(`${failText}${savedText}`);
+    // Paket/produk bisa berubah di server: segarkan katalog agar kasir melihat data terbaru.
+    void reload();
   }
 
   if (done) {
@@ -536,13 +653,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
               cashier: done.sales[0]?.sale.created_by_name ?? null,
 
               items: done.sales.flatMap(({ orgCode, sale }) =>
-                sale.items.map((i) => ({
-                  name: i.product_name,
-                  qty: i.quantity,
-                  unitPrice: priceToMinor(i.unit_price),
-                  subtotal: priceToMinor(i.subtotal),
-                  source: done.sales.length > 1 ? orgCode : undefined,
-                })),
+                receiptItems(sale.items, sale.bundles, done.sales.length > 1 ? orgCode : undefined),
               ),
 
               total: done.sales.reduce(
@@ -658,22 +769,24 @@ function PosScreen({ orgId }: { orgId: string | null }) {
               aria-label="Kategori"
               className="tabs-scroll flex flex-wrap gap-1 max-sm:w-full"
             >
-              {['', ...categoryChips].map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  aria-pressed={category === name}
-                  onClick={() => setCategory(name)}
-                  className={cn(
-                    'h-12 rounded-full border px-4 text-body',
-                    category === name
-                      ? 'border-primary bg-primary text-primary-fg'
-                      : 'border-border-strong bg-surface hover:bg-surface-2',
-                  )}
-                >
-                  {name === '' ? 'Semua' : name}
-                </button>
-              ))}
+              {['', ...(sellableBundles.length > 0 ? [BUNDLE_FILTER] : []), ...categoryChips].map(
+                (name) => (
+                  <button
+                    key={name}
+                    type="button"
+                    aria-pressed={category === name}
+                    onClick={() => setCategory(name)}
+                    className={cn(
+                      'h-12 rounded-full border px-4 text-body',
+                      category === name
+                        ? 'border-primary bg-primary text-primary-fg'
+                        : 'border-border-strong bg-surface hover:bg-surface-2',
+                    )}
+                  >
+                    {name === '' ? 'Semua' : name === BUNDLE_FILTER ? 'Paket Bundling' : name}
+                  </button>
+                ),
+              )}
             </div>
           </div>
 
@@ -693,7 +806,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
                 Coba lagi
               </Button>
             </div>
-          ) : visible.length === 0 ? (
+          ) : visible.length === 0 && visibleBundles.length === 0 ? (
             <p className="text-ink-muted">
               {load.products.length === 0
                 ? 'Belum ada produk aktif.'
@@ -701,6 +814,47 @@ function PosScreen({ orgId }: { orgId: string | null }) {
             </p>
           ) : (
             <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:gap-3 xl:grid-cols-4">
+              {visibleBundles.map((entry) => {
+                const { bundle, components, complete, available } = entry;
+                const id = bundle.organization_id;
+                const out = available <= 0;
+                const locked = isLocked(id) || isSessionUnknownOffline(id);
+                const disabled = locked || !complete || (out && !canOversellOrg(id));
+                return (
+                  <li key={bundle.id}>
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      onClick={() => addBundle(entry)}
+                      aria-label={`Tambah ${bundle.name}`}
+                      className="flex min-h-28 w-full flex-col items-start gap-1 rounded-lg border-2 border-primary bg-surface p-3 text-left shadow-sm transition-[background-color,transform,opacity] duration-fast ease-soft hover:bg-surface-2 enabled:active:scale-[0.97] motion-reduce:enabled:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      {combined ? (
+                        <Badge tone="neutral">{orgById.get(id)?.code ?? ''}</Badge>
+                      ) : null}
+                      <Badge tone="info" icon={Package}>
+                        Paket
+                      </Badge>
+                      <span className="text-body font-medium">{bundle.name}</span>
+                      <span className="text-caption text-ink-muted">
+                        {components.map((c) => `${c.quantity}× ${c.name}`).join(' + ')}
+                      </span>
+                      <span className="tabular text-pos-price">
+                        {formatIDR(priceToMinor(bundle.price))}
+                      </span>
+                      {locked ? (
+                        <Badge tone="warning">Kas tertutup</Badge>
+                      ) : !complete ? (
+                        <Badge tone="danger">Komponen nonaktif</Badge>
+                      ) : out ? (
+                        <Badge tone="danger">HABIS</Badge>
+                      ) : (
+                        <span className="text-caption text-ink-muted">tersedia {available}</span>
+                      )}
+                    </button>
+                  </li>
+                );
+              })}
               {visible.map((p) => {
                 const id = p.organization_id!;
                 const out = p.stock_qty <= 0;
@@ -769,6 +923,14 @@ function PosScreen({ orgId }: { orgId: string | null }) {
                     </span>
                     <span className="tabular">{formatIDR(lineSubtotal(l))}</span>
                   </div>
+                  {l.kind === 'bundle' ? (
+                    <p className="text-caption text-ink-muted">
+                      {formatIDR(l.price)} · isi:{' '}
+                      {(l.components ?? [])
+                        .map((c) => `${c.name} ×${c.quantity * l.qty}`)
+                        .join(', ')}
+                    </p>
+                  ) : null}
                   <div className="mt-1 flex items-center gap-1">
                     <Button
                       variant="secondary"
@@ -803,11 +965,11 @@ function PosScreen({ orgId }: { orgId: string | null }) {
                       <Trash2 className="h-4 w-4" aria-hidden="true" />
                     </Button>
                   </div>
-                  {l.qty > l.stock ? (
+                  {short.includes(l) ? (
                     <p className="mt-1 text-caption text-warning">
                       {canOversellOrg(l.orgId)
-                        ? `Melebihi stok (${l.stock}); butuh alasan saat bayar.`
-                        : `Stok tidak cukup (${l.stock}).`}
+                        ? `Melebihi stok (${shortText(l)}); butuh alasan saat bayar.`
+                        : `Stok tidak cukup (${shortText(l)}).`}
                     </p>
                   ) : null}
                 </li>

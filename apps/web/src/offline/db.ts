@@ -1,6 +1,7 @@
 import Dexie from 'dexie';
 import type { EntityTable } from 'dexie';
 import type {
+  LocalBundle,
   LocalCategory,
   LocalPaymentRecord,
   LocalProduct,
@@ -17,6 +18,7 @@ export const OFFLINE_DB_NAME = 'wahidiyah_store_offline';
 export class WahidiyahOfflineDB extends Dexie {
   products!: EntityTable<LocalProduct, 'id'>;
   categories!: EntityTable<LocalCategory, 'id'>;
+  bundles!: EntityTable<LocalBundle, 'id'>;
   reference_data!: EntityTable<ReferenceDataRecord, 'key'>;
   sales_transactions!: EntityTable<LocalSaleTransaction, 'id'>;
   transaction_items!: EntityTable<LocalTransactionItem, 'id'>;
@@ -40,6 +42,10 @@ export class WahidiyahOfflineDB extends Dexie {
         'id, transaction_id, organization_id, user_id, status, next_retry_at, created_at, [status+next_retry_at]',
       sync_metadata: 'key',
       sync_logs: '++id, created_at, level, transaction_id',
+    });
+    // v2: master paket bundling. Tabel lama tidak berubah, antrean transaksi tetap utuh.
+    this.version(2).stores({
+      bundles: 'id, organization_id',
     });
   }
 }

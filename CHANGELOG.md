@@ -4,6 +4,12 @@ Semua perubahan penting. Versi 0.x belum dinyatakan siap produksi (lihat `docs/T
 
 ## [Belum dirilis]
 
+### Paket Bundling
+
+- Paket produk tetap: kelola di Produk > Paket Bundling, jual di Kasir (termasuk offline), struk, riwayat, void, dan laporan. Rincian: `docs/BUNDLING.md`.
+- Migrasi `20261223000100_fix_deferred_ledger_checks.sql` (perbaikan pemeriksaan ledger tertunda) dan `20261223000200_m13_product_bundles.sql`.
+- Belum diverifikasi: tes dengan vitest/PGlite asli, tes komponen React, lint, typecheck, dan build.
+
 ### Ditambahkan
 
 - Tab Pengaturan > Sesi dan Keamanan: MFA TOTP untuk Super Admin (daftar, tantangan saat masuk, nonaktifkan), sakelar wajib MFA, batas tidak aktif (keluar otomatis), dan keterangan kebijakan kata sandi.

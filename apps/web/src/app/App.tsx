@@ -13,6 +13,7 @@ import { FinanceOverviewPage } from '../features/finance/FinanceOverviewPage';
 import { FundsPage } from '../features/finance/FundsPage';
 import { IncomePage } from '../features/finance/IncomePage';
 import { PosPage } from '../features/pos/PosPage';
+import { BundlesPage } from '../features/bundles/BundlesPage';
 import { TransactionDetailPage } from '../features/transactions/TransactionDetailPage';
 import { TransactionsPage } from '../features/transactions/TransactionsPage';
 import { ReportsPage } from '../features/reports/ReportsPage';
@@ -271,6 +272,14 @@ export function App() {
             element={
               <RequireMenu menu="produk">
                 <CategoriesPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/produk/paket"
+            element={
+              <RequireMenu menu="produk">
+                <BundlesPage />
               </RequireMenu>
             }
           />

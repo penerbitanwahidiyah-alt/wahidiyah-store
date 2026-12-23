@@ -4,6 +4,7 @@ import { getOfflineDb, getOrCreateDeviceId, isIndexedDbSupported } from './db';
 import type {
   ConflictDetail,
   ConflictType,
+  LocalLineComponent,
   LocalPaymentRecord,
   LocalSaleTransaction,
   LocalTransactionItem,
@@ -94,6 +95,8 @@ export interface CreateLocalSaleInput {
     productName: string;
     unitPriceMinor: MinorUnits;
     quantity: number;
+    kind?: 'product' | 'bundle';
+    components?: LocalLineComponent[];
   }>;
   receivedMinor: MinorUnits;
   oversellReason: string | null;
@@ -159,6 +162,7 @@ export async function saveSaleAtomically(input: CreateLocalSaleInput): Promise<S
       transaction_id: transactionId,
       organization_id: input.organizationId,
       product_id: item.productId,
+      ...(item.kind === 'bundle' ? { kind: 'bundle' as const, components: item.components } : {}),
       product_name: item.productName,
       unit_price_minor: item.unitPriceMinor,
       unit_price_decimal: toDecimalString(item.unitPriceMinor),
@@ -466,7 +470,14 @@ export async function getPendingQtyByProduct(
   const items = await db.transaction_items.where('transaction_id').anyOf(txIds).toArray();
   const result: Record<string, number> = {};
   for (const item of items) {
-    result[item.product_id] = (result[item.product_id] ?? 0) + item.quantity;
+    // Paket memakai stok komponennya, bukan "stok paket".
+    const usage =
+      item.kind === 'bundle'
+        ? (item.components ?? []).map((c) => [c.product_id, c.quantity_per_bundle] as const)
+        : [[item.product_id, 1] as const];
+    for (const [productId, perUnit] of usage) {
+      result[productId] = (result[productId] ?? 0) + perUnit * item.quantity;
+    }
   }
   return result;
 }

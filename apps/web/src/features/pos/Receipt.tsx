@@ -68,6 +68,15 @@ export function Receipt({ data }: { data: ReceiptData }) {
                 </span>
                 <span className="font-bold">{formatIDR(i.subtotal)}</span>
               </div>
+              {i.components?.length ? (
+                <ul className="mt-1 pl-3">
+                  {i.components.map((c) => (
+                    <li key={c.name}>
+                      {c.name} x {c.qty}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
             </div>
           ))}
         </div>

@@ -2,6 +2,7 @@ import { createSale } from '../services/pos';
 import { getOfflineDb, isIndexedDbSupported } from './db';
 import { syncMasterDataFromServer } from './masterSync';
 import { getSyncQueueSummary } from './posStore';
+import { toSaleItem } from './saleLines';
 import {
   appendSyncLog,
   getStorageHealth,
@@ -188,6 +189,28 @@ function classifyConflict(
         code: 'PRODUCT_INACTIVE',
         message,
         inactive_product_ids: inactiveIds,
+        detected_at: nowIso,
+      },
+    };
+  }
+  if (errorCode === 'BUNDLE_CHANGED') {
+    return {
+      type: 'bundle_changed',
+      detail: {
+        code: 'BUNDLE_CHANGED',
+        message:
+          'Isi paket di server berubah sejak penjualan offline ini dibuat. Kembalikan isi paket lalu coba lagi, atau batalkan antrean lokal.',
+        detected_at: nowIso,
+      },
+    };
+  }
+  if (errorCode === 'BUNDLE_INACTIVE') {
+    return {
+      type: 'bundle_inactive',
+      detail: {
+        code: 'BUNDLE_INACTIVE',
+        message:
+          'Paket pada penjualan offline ini sudah nonaktif. Aktifkan paket lalu coba lagi, atau batalkan antrean lokal.',
         detected_at: nowIso,
       },
     };
@@ -485,11 +508,7 @@ export async function runSyncCycle(opts?: {
         const res = await createSale({
           organizationId: tx.organization_id,
           idempotencyKey: tx.idempotency_key,
-          items: items.map((item) => ({
-            product_id: item.product_id,
-            quantity: item.quantity,
-            expected_unit_price: item.unit_price_decimal,
-          })),
+          items: items.map((item) => toSaleItem(item, true)),
           amountReceived: (tx.received_minor / 100).toFixed(2),
           oversellReason: tx.oversell_reason,
           clientCreatedAt: tx.client_created_at,

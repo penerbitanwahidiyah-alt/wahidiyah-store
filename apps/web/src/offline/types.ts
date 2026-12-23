@@ -7,6 +7,8 @@ export type ConflictType =
   | 'oversell_reason_required'
   | 'price_changed'
   | 'product_inactive'
+  | 'bundle_changed'
+  | 'bundle_inactive'
   | 'session_closed'
   | 'forbidden'
   | 'other';
@@ -48,6 +50,25 @@ export interface LocalProduct {
   low_stock_threshold: number | null;
   updated_at: string;
   synced_at: string;
+}
+
+/** Master paket beserta komposisinya (disalin dari server). */
+export interface LocalBundle {
+  id: string;
+  organization_id: string;
+  name: string;
+  sku: string | null;
+  price: string;
+  is_active: boolean;
+  components: Array<{ product_id: string; product_name: string; quantity: number }>;
+  updated_at: string;
+  synced_at: string;
+}
+
+export interface LocalLineComponent {
+  product_id: string;
+  product_name: string;
+  quantity_per_bundle: number;
 }
 
 export interface LocalCategory {
@@ -109,7 +130,12 @@ export interface LocalTransactionItem {
   id: string;
   transaction_id: string;
   organization_id: string;
+  /** Id produk, atau id paket bila kind = 'bundle'. */
   product_id: string;
+  /** Kosong pada antrean lama = produk. */
+  kind?: 'product' | 'bundle';
+  /** Snapshot komposisi paket saat penjualan dibuat. */
+  components?: LocalLineComponent[];
   product_name: string;
   unit_price_minor: MinorUnits;
   unit_price_decimal: string;

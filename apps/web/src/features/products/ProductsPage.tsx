@@ -1,5 +1,5 @@
 import { formatIDR } from '@wahidiyah/shared';
-import { CircleCheck, CircleOff, ImageOff, Plus, Tags } from 'lucide-react';
+import { CircleCheck, CircleOff, ImageOff, Package, Plus, Tags } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Badge, Button, ButtonLink, Skeleton, Table, Td, Th } from '../../components/ui';
@@ -95,6 +95,10 @@ export function ProductsPage() {
           Produk {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
         </h1>
         <div className="page-actions flex gap-2">
+          <ButtonLink to="/produk/paket">
+            <Package className="h-4 w-4" aria-hidden="true" />
+            Paket Bundling
+          </ButtonLink>
           <ButtonLink to="/produk/kategori">
             <Tags className="h-4 w-4" aria-hidden="true" />
             Kategori

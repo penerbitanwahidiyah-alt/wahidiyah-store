@@ -19,6 +19,7 @@ export const ONLINE_REQUIRED_ROUTES: Array<{ prefix: string; label: string }> = 
   { prefix: '/laporan', label: 'Laporan Terpusat' },
   { prefix: '/produk/baru', label: 'Tambah Produk Baru' },
   { prefix: '/produk/kategori', label: 'Kelola Kategori Produk' },
+  { prefix: '/produk/paket', label: 'Kelola Paket Bundling' },
 ];
 
 export function isRouteBlockedOffline(pathname: string): { blocked: boolean; reason?: string } {

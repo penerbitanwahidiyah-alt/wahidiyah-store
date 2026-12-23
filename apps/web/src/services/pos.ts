@@ -32,7 +32,33 @@ export interface SaleResult {
     quantity: number;
     subtotal: number | string;
   }>;
+  /** Paket yang terjual; tidak ada pada payload lama. */
+  bundles?: SaleBundle[];
 }
+
+export interface SaleBundle {
+  bundle_id: string;
+  bundle_name: string;
+  unit_price: number | string;
+  quantity: number;
+  subtotal: number | string;
+  components: Array<{
+    product_id: string;
+    product_name: string;
+    quantity_per_bundle: number;
+    total_quantity: number;
+  }>;
+}
+
+export type SaleItemInput =
+  | { product_id: string; quantity: number; expected_unit_price?: string }
+  | {
+      bundle_id: string;
+      quantity: number;
+      expected_unit_price?: string;
+      /** Komposisi saat kasir membuat penjualan; server menolak bila sudah berubah. */
+      expected_components: Array<{ product_id: string; quantity: number }>;
+    };
 
 export interface TransactionRow {
   id: string;
@@ -115,7 +141,7 @@ export type CreateSaleResult =
 export async function createSale(input: {
   organizationId: string;
   idempotencyKey: string;
-  items: Array<{ product_id: string; quantity: number; expected_unit_price?: string }>;
+  items: SaleItemInput[];
   amountReceived: string;
   oversellReason: string | null;
   clientCreatedAt?: string;
@@ -203,9 +229,13 @@ export async function listTransactions(
   return { ok: true, rows: all.slice(0, TX_PAGE_SIZE), hasMore: all.length > TX_PAGE_SIZE };
 }
 
-export async function getTransaction(
-  id: string,
-): Promise<Loaded<{ transaction: TransactionRow | null; items: TransactionItemRow[] }>> {
+export async function getTransaction(id: string): Promise<
+  Loaded<{
+    transaction: TransactionRow | null;
+    items: TransactionItemRow[];
+    bundles?: SaleBundle[];
+  }>
+> {
   const sb = getSupabase();
   if (!sb) return { ok: false, message: NOT_CONFIGURED };
   const { data, error } = await sb
@@ -221,9 +251,18 @@ export async function getTransaction(
     .eq('transaction_id', id)
     .order('product_name');
   if (itemsError) return { ok: false, message: messageForDbError(itemsError) };
+  const { data: bundles, error: bundlesError } = await sb
+    .from('transaction_bundle_items')
+    .select(
+      'bundle_id,bundle_name,unit_price,quantity,subtotal,components:transaction_bundle_components(product_id,product_name,quantity_per_bundle,total_quantity)',
+    )
+    .eq('transaction_id', id)
+    .order('bundle_name');
+  if (bundlesError) return { ok: false, message: messageForDbError(bundlesError) };
   return {
     ok: true,
     transaction: data as TransactionRow,
     items: (items ?? []) as TransactionItemRow[],
+    bundles: (bundles ?? []) as unknown as SaleBundle[],
   };
 }

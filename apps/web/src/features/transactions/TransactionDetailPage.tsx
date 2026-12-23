@@ -21,7 +21,9 @@ import { priceToMinor } from '../../lib/price';
 import { getLocalTransactionById } from '../../offline/posStore';
 import type { LocalSaleWithItems } from '../../offline/posStore';
 import { getTransaction, voidSale } from '../../services/pos';
-import type { TransactionItemRow, TransactionRow } from '../../services/pos';
+import type { SaleBundle, TransactionItemRow, TransactionRow } from '../../services/pos';
+import { localBundles } from '../../offline/saleLines';
+import { receiptItems } from '../pos/logic';
 import { Receipt } from '../pos/Receipt';
 import { showToast } from '../../lib/toast';
 
@@ -29,7 +31,7 @@ type State =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
   | { phase: 'local'; data: LocalSaleWithItems }
-  | { phase: 'ready'; tx: TransactionRow; items: TransactionItemRow[] };
+  | { phase: 'ready'; tx: TransactionRow; items: TransactionItemRow[]; bundles: SaleBundle[] };
 
 /** W-10. Detail transaksi, struk digital, dan pembatalan (hanya pos.void), plus tampilan transaksi lokal. */
 export function TransactionDetailPage() {
@@ -53,7 +55,12 @@ export function TransactionDetailPage() {
       // Bila sudah tersinkron dan offline, tetap tampilkan data lokal bila server gagal.
       const res = await getTransaction(local.transaction.server_transaction_id);
       if (res.ok && res.transaction) {
-        setState({ phase: 'ready', tx: res.transaction, items: res.items });
+        setState({
+          phase: 'ready',
+          tx: res.transaction,
+          items: res.items,
+          bundles: res.bundles ?? [],
+        });
         return;
       }
       setState({ phase: 'local', data: local });
@@ -64,7 +71,12 @@ export function TransactionDetailPage() {
     if (!res.ok) return setState({ phase: 'error', message: res.message });
     if (!res.transaction || res.transaction.organization_id !== orgId)
       return setState({ phase: 'error', message: 'Transaksi tidak ditemukan.' });
-    setState({ phase: 'ready', tx: res.transaction, items: res.items });
+    setState({
+      phase: 'ready',
+      tx: res.transaction,
+      items: res.items,
+      bundles: res.bundles ?? [],
+    });
   }, [id, orgId]);
 
   useEffect(() => {
@@ -136,7 +148,15 @@ export function TransactionDetailPage() {
           <tbody>
             {litems.map((i) => (
               <tr key={i.id}>
-                <Td className="font-medium">{i.product_name}</Td>
+                <Td className="font-medium">
+                  {i.product_name}
+                  <BundleContents
+                    components={i.components?.map((c) => ({
+                      name: c.product_name,
+                      qty: c.quantity_per_bundle * i.quantity,
+                    }))}
+                  />
+                </Td>
                 <Td className="tabular text-right">{formatIDR(i.unit_price_minor)}</Td>
                 <Td className="tabular text-right">{i.quantity}</Td>
                 <Td className="tabular text-right">{formatIDR(i.subtotal_minor)}</Td>
@@ -165,12 +185,17 @@ export function TransactionDetailPage() {
                 receiptNo: ltx.server_receipt_no ?? ltx.local_receipt_no,
                 createdAt: formatDateTimeWIB(ltx.client_created_at),
                 cashier: ltx.cashier_name,
-                items: litems.map((i) => ({
-                  name: i.product_name,
-                  qty: i.quantity,
-                  unitPrice: i.unit_price_minor,
-                  subtotal: i.subtotal_minor,
-                })),
+                items: receiptItems(
+                  litems
+                    .filter((i) => i.kind !== 'bundle')
+                    .map((i) => ({
+                      product_name: i.product_name,
+                      quantity: i.quantity,
+                      unit_price: i.unit_price_decimal,
+                      subtotal: (i.subtotal_minor / 100).toFixed(2),
+                    })),
+                  localBundles(litems),
+                ),
                 total: ltx.total_minor,
                 received: ltx.received_minor,
                 change: ltx.change_minor,
@@ -188,7 +213,7 @@ export function TransactionDetailPage() {
     );
   }
 
-  const { tx, items } = state;
+  const { tx, items, bundles } = state;
   const voided = tx.status === 'voided';
 
   return (
@@ -251,6 +276,22 @@ export function TransactionDetailPage() {
               <Td className="tabular text-right">{formatIDR(priceToMinor(i.subtotal))}</Td>
             </tr>
           ))}
+          {bundles.map((b) => (
+            <tr key={b.bundle_id}>
+              <Td className="font-medium">
+                {b.bundle_name}
+                <BundleContents
+                  components={b.components.map((c) => ({
+                    name: c.product_name,
+                    qty: c.total_quantity,
+                  }))}
+                />
+              </Td>
+              <Td className="tabular text-right">{formatIDR(priceToMinor(b.unit_price))}</Td>
+              <Td className="tabular text-right">{b.quantity}</Td>
+              <Td className="tabular text-right">{formatIDR(priceToMinor(b.subtotal))}</Td>
+            </tr>
+          ))}
         </tbody>
       </Table>
       <dl className="tabular mt-4 grid max-w-xs grid-cols-2 gap-1 text-body">
@@ -281,12 +322,7 @@ export function TransactionDetailPage() {
               receiptNo: tx.receipt_no,
               createdAt: formatDateTimeWIB(tx.created_at),
               cashier: tx.created_by_name,
-              items: items.map((i) => ({
-                name: i.product_name,
-                qty: i.quantity,
-                unitPrice: priceToMinor(i.unit_price),
-                subtotal: priceToMinor(i.subtotal),
-              })),
+              items: receiptItems(items, bundles),
               total: priceToMinor(tx.total_amount),
               received: priceToMinor(tx.amount_received),
               change: priceToMinor(tx.change_amount),
@@ -312,6 +348,19 @@ export function TransactionDetailPage() {
         />
       ) : null}
     </div>
+  );
+}
+
+function BundleContents({ components }: { components?: Array<{ name: string; qty: number }> }) {
+  if (!components?.length) return null;
+  return (
+    <ul aria-label="Isi paket" className="text-caption font-normal text-ink-muted">
+      {components.map((c) => (
+        <li key={c.name}>
+          {c.name} x {c.qty}
+        </li>
+      ))}
+    </ul>
   );
 }
 

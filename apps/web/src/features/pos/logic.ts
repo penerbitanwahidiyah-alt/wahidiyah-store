@@ -1,10 +1,24 @@
 import type { MinorUnits } from '@wahidiyah/shared';
 import { formatIDR, multiplyMoney } from '@wahidiyah/shared';
+import { priceToMinor } from '../../lib/price';
+import type { SaleBundle } from '../../services/pos';
 
 export const MAX_LINE_QTY = 9999;
 
-export interface CartLine {
+export interface CartComponent {
   productId: string;
+  name: string;
+  /** Jumlah per satu paket. */
+  quantity: number;
+  stock: number;
+}
+
+export interface CartLine {
+  /** Id produk, atau id paket bila kind = 'bundle'. */
+  productId: string;
+  kind?: 'product' | 'bundle';
+  /** Hanya untuk paket: snapshot komposisi saat ditambahkan. */
+  components?: CartComponent[];
   /** Organisasi pemilik produk (mode Gabungan memuat produk lintas organisasi). */
   orgId: string;
   orgCode: string;
@@ -30,8 +44,39 @@ export function setQty(lines: CartLine[], productId: string, qty: number): CartL
 export const lineSubtotal = (l: CartLine): MinorUnits => multiplyMoney(l.price, l.qty);
 export const cartTotal = (lines: CartLine[]): MinorUnits =>
   lines.reduce((s, l) => s + lineSubtotal(l), 0);
-export const shortfallLines = (lines: CartLine[]): CartLine[] =>
-  lines.filter((l) => l.qty > l.stock);
+
+/** Produk stok yang dipakai satu baris keranjang (paket diurai menjadi komponennya). */
+export const stockUsage = (l: CartLine): CartComponent[] =>
+  l.kind === 'bundle'
+    ? (l.components ?? [])
+    : [{ productId: l.productId, name: l.name, quantity: 1, stock: l.stock }];
+
+/** Produk yang kebutuhannya (satuan + seluruh paket) melebihi stok. */
+export function shortProducts(
+  lines: CartLine[],
+): Map<string, { name: string; need: number; stock: number }> {
+  const demand = new Map<string, { name: string; need: number; stock: number }>();
+  for (const l of lines) {
+    for (const c of stockUsage(l)) {
+      const d = demand.get(c.productId) ?? { name: c.name, need: 0, stock: c.stock };
+      d.need += c.quantity * l.qty;
+      d.stock = Math.min(d.stock, c.stock);
+      demand.set(c.productId, d);
+    }
+  }
+  return new Map([...demand].filter(([, d]) => d.need > d.stock));
+}
+
+export function shortfallLines(lines: CartLine[]): CartLine[] {
+  const short = shortProducts(lines);
+  return lines.filter((l) => stockUsage(l).some((c) => short.has(c.productId)));
+}
+
+/** Jumlah paket yang dapat dirakit dari stok: dibatasi komponen dengan kapasitas terkecil. */
+export function availableBundles(components: Array<{ quantity: number; stock: number }>): number {
+  if (components.length === 0) return 0;
+  return Math.max(0, Math.min(...components.map((c) => Math.floor(c.stock / c.quantity))));
+}
 
 export const changeFor = (total: MinorUnits, received: MinorUnits): MinorUnits => received - total;
 
@@ -124,6 +169,8 @@ export interface ReceiptData {
     unitPrice: MinorUnits;
     subtotal: MinorUnits;
     source?: string;
+    /** Rincian isi paket (jumlah total yang diserahkan). */
+    components?: Array<{ name: string; qty: number }>;
   }>;
   total: MinorUnits;
   received: MinorUnits;
@@ -148,6 +195,7 @@ export function receiptText(r: ReceiptData): string {
     lines.push(
       `${i.name}${i.source ? ` (${i.source})` : ''}  ${i.qty} x ${formatIDR(i.unitPrice)} = ${formatIDR(i.subtotal)}`,
     );
+    for (const c of i.components ?? []) lines.push(`  ${c.name} x ${c.qty}`);
   }
 
   lines.push(
@@ -160,4 +208,36 @@ export function receiptText(r: ReceiptData): string {
   );
 
   return lines.filter((l) => l !== '').join('\n');
+}
+
+type ReceiptLine = {
+  product_name: string;
+  unit_price: number | string;
+  quantity: number;
+  subtotal: number | string;
+};
+
+/** Baris struk: produk satuan, lalu paket sebagai satu baris komersial beserta isinya. */
+export function receiptItems(
+  items: ReceiptLine[],
+  bundles: SaleBundle[] = [],
+  source?: string,
+): ReceiptData['items'] {
+  return [
+    ...items.map((i) => ({
+      name: i.product_name,
+      qty: i.quantity,
+      unitPrice: priceToMinor(i.unit_price),
+      subtotal: priceToMinor(i.subtotal),
+      source,
+    })),
+    ...bundles.map((b) => ({
+      name: b.bundle_name,
+      qty: b.quantity,
+      unitPrice: priceToMinor(b.unit_price),
+      subtotal: priceToMinor(b.subtotal),
+      source,
+      components: b.components.map((c) => ({ name: c.product_name, qty: c.total_quantity })),
+    })),
+  ];
 }

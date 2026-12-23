@@ -1,5 +1,7 @@
 import { toDecimalString } from '@wahidiyah/shared';
 import { priceToMinor } from '../lib/price';
+import { listBundles } from '../services/bundles';
+import type { BundleRow } from '../services/bundles';
 import { currentSessionStatus } from '../services/finance';
 import { listAllSaleProducts, listSaleProducts } from '../services/pos';
 import type { SaleProduct } from '../services/pos';
@@ -54,6 +56,41 @@ export async function cacheProductsForOrgs(
     if (toDeactivate.length > 0) await db.products.bulkPut(toDeactivate);
     if (mapped.length > 0) await db.products.bulkPut(mapped);
   });
+}
+
+/** Mengganti seluruh master paket organisasi tersebut (paket nonaktif ikut tersimpan sebagai nonaktif). */
+export async function cacheBundlesForOrgs(
+  organizationIds: string[],
+  bundles: BundleRow[],
+): Promise<void> {
+  if (!isIndexedDbSupported() || organizationIds.length === 0) return;
+  const db = getOfflineDb();
+  const nowIso = new Date().toISOString();
+  await db.transaction('rw', [db.bundles], async () => {
+    await db.bundles.where('organization_id').anyOf(organizationIds).delete();
+    await db.bundles.bulkPut(
+      bundles.map((b) => ({
+        id: b.id,
+        organization_id: b.organization_id,
+        name: b.name,
+        sku: b.sku,
+        price: toPriceDecimal(b.price),
+        is_active: b.is_active,
+        components: b.components,
+        updated_at: b.updated_at ?? nowIso,
+        synced_at: nowIso,
+      })),
+    );
+  });
+}
+
+export async function loadLocalBundles(organizationIds: string[]): Promise<BundleRow[]> {
+  if (!isIndexedDbSupported() || organizationIds.length === 0) return [];
+  const rows = await getOfflineDb()
+    .bundles.where('organization_id')
+    .anyOf(organizationIds)
+    .toArray();
+  return rows.filter((b) => b.is_active).sort((a, b) => a.name.localeCompare(b.name));
 }
 
 export async function cacheCategoriesForOrg(
@@ -195,6 +232,10 @@ export async function syncMasterDataFromServer(
     organization_id: p.organization_id ?? organizationIds[0]!,
   }));
   await cacheProductsForOrgs(organizationIds, normalizedProducts);
+
+  // Gagal memuat paket tidak menghapus snapshot paket sebelumnya.
+  const bundleRes = await listBundles(organizationIds);
+  if (bundleRes.ok) await cacheBundlesForOrgs(organizationIds, bundleRes.bundles);
 
   for (let i = 0; i < organizationIds.length; i++) {
     const orgId = organizationIds[i]!;
