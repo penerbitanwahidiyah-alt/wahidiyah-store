@@ -486,6 +486,7 @@ export function AppShell() {
 
         {/* Isi halaman */}
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
+        <AnimatePresence mode="wait" initial={false}>
         <motion.div
           key={pathname}
           data-page-transition=""
@@ -497,6 +498,7 @@ export function AppShell() {
         >
           {outlet}
         </motion.div>
+        </AnimatePresence>
         </main>
       </div>
 

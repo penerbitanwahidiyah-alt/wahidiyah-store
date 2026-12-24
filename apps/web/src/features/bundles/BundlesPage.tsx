@@ -101,7 +101,7 @@ function BundlesScreen() {
       </h1>
 
       <div className="flex items-center gap-2">
-        <Button variant="secondary" onClick={() => window.location.assign('/produk')}>
+      <Button variant="secondary" onClick={() => window.location.assign('/produk')}>
           Kembali ke Produk
         </Button>
 
