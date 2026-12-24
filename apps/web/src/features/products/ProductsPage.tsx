@@ -1,11 +1,14 @@
 import { formatIDR } from '@wahidiyah/shared';
 import { CircleCheck, CircleOff, ImageOff, Package, Plus, Tags } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { Badge, Button, ButtonLink, Skeleton, Table, Td, Th } from '../../components/ui';
 import { priceToMinor } from '../../lib/price';
+import { showToast } from '../../lib/toast';
 import { listCategories, listProducts, signedImageUrls } from '../../services/products';
 import type { CategoryRow, ProductRow } from '../../services/products';
+import { ProductFormDialog } from './ProductFormDialog';
+import { productsPageCache } from './productsPageCache';
 import { useCatalogAccess } from './useOrgGuard';
 
 type State =
@@ -13,24 +16,31 @@ type State =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; products: ProductRow[]; categories: CategoryRow[] };
 
-  const productsPageCache = new Map<
-  string,
-  { products: ProductRow[]; categories: CategoryRow[] }
->();
-
 /** W-04. Daftar produk per organisasi; tombol ubah hanya untuk pengguna dengan product.manage. */
 export function ProductsPage() {
   const { orgId, orgCode, canManage } = useCatalogAccess();
   const [state, setState] = useState<State>(() => {
     const cached = orgId ? productsPageCache.get(orgId) : undefined;
-  
-    return cached
-      ? { phase: 'ready', ...cached }
-      : { phase: 'loading' };
+
+    return cached ? { phase: 'ready', ...cached } : { phase: 'loading' };
   });
   const [images, setImages] = useState<Record<string, string>>({});
   const [searchParams, setSearchParams] = useSearchParams();
-  const location = useLocation();
+  // Dialog terikat ke organisasi saat dibuka, sehingga hilang bila organisasi diganti.
+  const [editor, setEditor] = useState<{ orgId: string; productId?: string } | null>(null);
+  const opener = useRef<HTMLElement | null>(null);
+
+  function openEditor(productId?: string) {
+    if (!orgId) return;
+    opener.current = document.activeElement as HTMLElement | null;
+    setEditor({ orgId, productId });
+  }
+
+  function closeEditor() {
+    setEditor(null);
+    // Kembalikan fokus ke tombol pemicu setelah dialog dilepas.
+    requestAnimationFrame(() => opener.current?.focus());
+  }
 
   const search = searchParams.get('search') ?? '';
   const categoryFilter = searchParams.get('category') ?? '';
@@ -60,46 +70,42 @@ export function ProductsPage() {
   );
 
   const load = useCallback(async () => {
-    if (!orgId) return;
-  
+    if (!orgId) return false;
+
     if (!productsPageCache.has(orgId)) {
       setState({ phase: 'loading' });
     }
-  
-    const [p, c] = await Promise.all([
-      listProducts(orgId),
-      listCategories(orgId),
-    ]);
-  
+
+    const [p, c] = await Promise.all([listProducts(orgId), listCategories(orgId)]);
+
     if (!p.ok) {
       if (!productsPageCache.has(orgId)) {
         setState({ phase: 'error', message: p.message });
       }
-      return;
+      return false;
     }
-  
+
     if (!c.ok) {
       if (!productsPageCache.has(orgId)) {
         setState({ phase: 'error', message: c.message });
       }
-      return;
+      return false;
     }
-  
+
     const cached = {
       products: p.products,
       categories: c.categories,
     };
-  
+
     productsPageCache.set(orgId, cached);
     setState({ phase: 'ready', ...cached });
-  
-    const paths = p.products
-      .map((x) => x.image_path)
-      .filter((x): x is string => x !== null);
-  
+
+    const paths = p.products.map((x) => x.image_path).filter((x): x is string => x !== null);
+
     setImages(await signedImageUrls(paths));
+    return true;
   }, [orgId]);
-  
+
   useEffect(() => {
     void load();
   }, [load]);
@@ -145,10 +151,10 @@ export function ProductsPage() {
             Kategori
           </ButtonLink>
           {canManage ? (
-            <ButtonLink to="/produk/baru" variant="primary">
+            <Button onClick={() => openEditor()}>
               <Plus className="h-4 w-4" aria-hidden="true" />
               Produk baru
-            </ButtonLink>
+            </Button>
           ) : null}
         </div>
       </div>
@@ -290,12 +296,9 @@ export function ProductsPage() {
                   </Td>
                   {canManage ? (
                     <Td>
-                      <ButtonLink
-                        to={`/produk/${p.id}`}
-                        state={{ from: `${location.pathname}${location.search}` }}
-                      >
+                      <Button variant="secondary" onClick={() => openEditor(p.id)}>
                         Ubah
-                      </ButtonLink>
+                      </Button>
                     </Td>
                   ) : null}
                 </tr>
@@ -304,6 +307,20 @@ export function ProductsPage() {
           </tbody>
         </Table>
       )}
+
+      {canManage && editor?.orgId === orgId ? (
+        <ProductFormDialog
+          key={editor.productId ?? 'baru'}
+          productId={editor.productId}
+          onClose={closeEditor}
+          onSaved={() => {
+            closeEditor();
+            void load().then((ok) => {
+              if (!ok) showToast('error', 'Tersimpan, tetapi daftar gagal dimuat ulang.');
+            });
+          }}
+        />
+      ) : null}
     </div>
   );
 }
