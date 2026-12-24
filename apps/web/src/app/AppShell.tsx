@@ -26,6 +26,16 @@ import { ToastContainer } from '../components/ui/ToastContainer';
 /** Padanan `--ease-soft` di index.css: cubic-bezier(0.2, 0, 0, 1). */
 const EASE_SOFT: [number, number, number, number] = [0.2, 0, 0, 1];
 
+/**
+ * Membekukan elemen rute saat dipasang, supaya halaman yang sedang keluar tetap menampilkan
+ * kontennya sendiri, bukan konten halaman tujuan.
+ */
+function FrozenOutlet() {
+  const outlet = useOutlet();
+  const [frozen] = useState(outlet);
+  return frozen;
+}
+
 /** Transisi ciut/lebar sidebar desktop: satu durasi dan easing untuk semua bagian. */
 const SIDEBAR_TRANSITION =
   'duration-[240ms] ease-[cubic-bezier(0.2,0,0,1)] motion-reduce:transition-none';
@@ -93,9 +103,6 @@ export function AppShell() {
 
   const { pathname } = useLocation();
   const navigate = useNavigate();
-  // Elemen halaman aktif. Disimpan sebagai elemen (bukan <Outlet />) supaya halaman lama yang
-  // sedang animasi keluar tetap menampilkan kontennya sendiri, bukan konten halaman baru.
-  const outlet = useOutlet();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -183,7 +190,7 @@ export function AppShell() {
 
   const drawerEnter = { duration: reduceMotion ? 0 : 0.2, ease: EASE_SOFT };
   const drawerExit = { duration: reduceMotion ? 0 : 0.16, ease: EASE_SOFT };
-  const pageEnter = { duration: reduceMotion ? 0 : 0.16, ease: EASE_SOFT };
+  const pageEnter = { duration: reduceMotion ? 0 : 0.18, ease: EASE_SOFT };
   const pageExit = { duration: reduceMotion ? 0 : 0.12, ease: EASE_SOFT };
 
   if (!context) return null;
@@ -486,19 +493,18 @@ export function AppShell() {
 
         {/* Isi halaman */}
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-        <AnimatePresence mode="wait" initial={false}>
-        <motion.div
-          key={pathname}
-          data-page-transition=""
-          initial={{ opacity: 0 }}
-          animate={{
-            opacity: 1,
-            transition: pageEnter,
-          }}
-        >
-          {outlet}
-        </motion.div>
-        </AnimatePresence>
+          <AnimatePresence mode="wait" initial={false}>
+            <motion.div
+              key={pathname}
+              data-page-transition=""
+              // Tanpa geser di POS: transform akan menggeser bilah "fixed" di dalam halaman.
+              initial={{ opacity: 0, y: reduceMotion || kasirMode ? 0 : 6 }}
+              animate={{ opacity: 1, y: 0, transition: pageEnter }}
+              exit={{ opacity: 0, transition: pageExit }}
+            >
+              <FrozenOutlet />
+            </motion.div>
+          </AnimatePresence>
         </main>
       </div>
 

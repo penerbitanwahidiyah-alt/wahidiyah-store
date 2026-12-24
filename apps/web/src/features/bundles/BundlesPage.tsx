@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import {
   Badge,
   Button,
+  ButtonLink,
   Dialog,
   Input,
   MoneyInput,
@@ -96,23 +97,21 @@ function BundlesScreen() {
         / Paket Bundling
       </nav>
       <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-3">
-      <h1 className="text-h1">
-        Paket Bundling {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
-      </h1>
+        <h1 className="text-h1">
+          Paket Bundling {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
+        </h1>
 
-      <div className="flex items-center gap-2">
-      <Button variant="secondary" onClick={() => window.location.assign('/produk')}>
-          Kembali ke Produk
-        </Button>
+        <div className="flex items-center gap-2">
+          <ButtonLink to="/produk">Kembali ke Produk</ButtonLink>
 
-        {canManage && state.phase === 'ready' ? (
-          <Button onClick={() => setEditing('new')}>
-            <Plus className="h-4 w-4" aria-hidden="true" />
-            Paket baru
-          </Button>
-        ) : null}
+          {canManage && state.phase === 'ready' ? (
+            <Button onClick={() => setEditing('new')}>
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              Paket baru
+            </Button>
+          ) : null}
+        </div>
       </div>
-    </div>
 
       <label className="mb-4 flex w-fit flex-col gap-1 text-caption max-sm:w-full">
         Cari paket
