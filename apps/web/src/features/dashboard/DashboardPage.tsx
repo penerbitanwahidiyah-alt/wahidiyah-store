@@ -5,7 +5,7 @@ import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
 import { MENU } from '../../app/menu';
-import { Button, MetricCard, Skeleton, Table, Td, Th } from '../../components/ui';
+import { Button, Skeleton, Table, Td, Th } from '../../components/ui';
 import MagicBento from '../../components/ui/MagicBento';
 import SplitText from '../../components/ui/SplitText';
 import type { MagicBentoItem } from '../../components/ui/MagicBento';
@@ -15,6 +15,7 @@ import { dashboardSummary } from '../../services/finance';
 import type { DashboardData } from '../../services/finance';
 import { listStock } from '../../services/inventory';
 import type { StockRow } from '../../services/inventory';
+import { GlowPanel } from './GlowPanel';
 import { RANGE_LABELS, rangeFor } from './range';
 import type { RangeKind } from './range';
 import { showToast } from '../../lib/toast';
@@ -24,7 +25,7 @@ type State =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; data: DashboardData };
 
-  type StockState =
+type StockState =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
   | { phase: 'unavailable' }
@@ -137,6 +138,44 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
   );
 }
 
+/** Kartu angka untuk MagicBento; Penjualan disorot gelap dan dua kali lebih lebar. */
+function metricItems(d: DashboardData): MagicBentoItem[] {
+  const money = (value: number) => formatIDR(priceToMinor(value));
+  const metric = (label: string, value: string, note?: string, dark = false): MagicBentoItem => ({
+    id: label,
+    colSpan: dark ? 2 : 1,
+    content: (
+      <div
+        className={
+          dark
+            ? 'kpi-dark sidebar-dark absolute inset-0 !bg-transparent p-[var(--mb-pad)]'
+            : undefined
+        }
+      >
+        <p className="text-caption text-ink-muted">{label}</p>
+        <p className="tabular mt-1 break-words text-h2 text-ink">{value}</p>
+        {note ? <p className="mt-1 text-caption text-ink-muted">{note}</p> : null}
+      </div>
+    ),
+  });
+
+  return [
+    metric('Penjualan', money(d.sales.total), 'Transaksi selesai', true),
+    metric(
+      'Transaksi',
+      String(d.sales.tx_count),
+      d.sales.voided_count > 0 ? `${d.sales.voided_count} dibatalkan` : undefined,
+    ),
+    metric('Produk terjual', String(d.sales.items_sold)),
+    ...(d.finance_visible
+      ? [
+          metric('Pengeluaran', money(d.expenses_net ?? 0), 'Bersih (setelah pembalikan)'),
+          metric('Saldo kas', money(d.cash_balance ?? 0), 'Termasuk modal dan dana tambahan'),
+        ]
+      : []),
+  ];
+}
+
 /** W-02. Penjualan terpisah dari saldo kas; modal tidak tampil sebagai pendapatan. */
 export function DashboardPage() {
   const { context, selectedOrgId: orgId } = useAuth();
@@ -175,38 +214,36 @@ export function DashboardPage() {
   const [range, setRange] = useState<RangeKind>('today');
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [stockState, setStockState] = useState<StockState>({ phase: 'loading' });
-  
+
   const beginRequest = useLatestRequest();
   const beginStockRequest = useLatestRequest();
-  
+
   const loadStock = useCallback(async () => {
     const isCurrent = beginStockRequest();
-  
+
     if (!orgId) {
       setStockState({ phase: 'unavailable' });
       return;
     }
-  
+
     setStockState({ phase: 'loading' });
-  
+
     const res = await listStock(orgId);
-  
+
     if (!isCurrent()) return;
-  
+
     if (!res.ok) {
       setStockState({ phase: 'error', message: res.message });
       return;
     }
-  
+
     const rows = res.rows.filter(
-      (row) =>
-        row.is_active &&
-        (row.status === 'low' || row.status === 'out' || row.has_deficit),
+      (row) => row.is_active && (row.status === 'low' || row.status === 'out' || row.has_deficit),
     );
-  
+
     setStockState({ phase: 'ready', rows });
   }, [orgId, beginStockRequest]);
-  
+
   useEffect(() => {
     void loadStock();
   }, [loadStock]);
@@ -248,61 +285,62 @@ export function DashboardPage() {
 
   return (
     <div>
-      <section
-        aria-label="Sambutan dashboard"
-        className="motion-rise-in sidebar-dark relative isolate overflow-hidden rounded-xl px-4 py-5 shadow-lg sm:px-8 sm:py-9"
-      >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 opacity-30"
-          style={{
-            backgroundImage:
-              'linear-gradient(135deg, transparent 48%, rgba(255,255,255,.12) 49%, transparent 50%), radial-gradient(circle at 82% 18%, rgba(255,255,255,.22), transparent 28%)',
-            backgroundSize: '34px 34px, auto',
-          }}
-        />
-
-        <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
-          <div className="max-w-2xl">
-            <p className="mb-3 text-caption uppercase tracking-[.18em] text-ink-muted">
-              Sistem kasir digital
-            </p>
-
-            <SplitText
-              tag="h1"
-              text={`Selamat datang, ${context?.profile.full_name || 'Admin'}.`}
-              className="text-h1 tracking-tight text-ink sm:text-display"
-              effect="wave"
-              splitType="chars"
-              delay={50}
-              duration={0.8}
-              trigger="click"
-              loop={false}
-              hoverEffect="wave"
-              textAlign="left"
-              onLetterAnimationComplete={handleAnimationComplete}
+      <section aria-label="Sambutan dashboard" className="motion-rise-in rounded-xl shadow-lg">
+        <GlowPanel dark>
+          <div className="relative isolate px-4 py-5 sm:px-8 sm:py-9">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 -z-10 opacity-30"
+              style={{
+                backgroundImage:
+                  'linear-gradient(135deg, transparent 48%, rgba(255,255,255,.12) 49%, transparent 50%), radial-gradient(circle at 82% 18%, rgba(255,255,255,.22), transparent 28%)',
+                backgroundSize: '34px 34px, auto',
+              }}
             />
 
-            <p className="mt-3 text-body text-ink-muted">
-              Pantau aktivitas toko, penjualan, dan persediaan dalam satu tampilan.
-            </p>
-          </div>
+            <div className="flex flex-col justify-between gap-7 lg:flex-row lg:items-end">
+              <div className="max-w-2xl">
+                <p className="mb-3 text-caption uppercase tracking-[.18em] text-ink-muted">
+                  Sistem kasir digital
+                </p>
 
-          <label className="flex flex-col gap-2 text-body text-ink-muted sm:flex-row sm:items-center">
-            Periode
-            <select
-              className="h-10 rounded-sm border border-border-strong bg-surface-2 px-3 text-ink"
-              value={range}
-              onChange={(e) => setRange(e.target.value as RangeKind)}
-            >
-              {(Object.keys(RANGE_LABELS) as RangeKind[]).map((k) => (
-                <option key={k} value={k}>
-                  {RANGE_LABELS[k]}
-                </option>
-              ))}
-            </select>
-          </label>
-        </div>
+                <SplitText
+                  tag="h1"
+                  text={`Selamat datang, ${context?.profile.full_name || 'Admin'}.`}
+                  className="text-h1 tracking-tight text-ink sm:text-display"
+                  effect="wave"
+                  splitType="chars"
+                  delay={50}
+                  duration={0.8}
+                  trigger="click"
+                  loop={false}
+                  hoverEffect="wave"
+                  textAlign="left"
+                  onLetterAnimationComplete={handleAnimationComplete}
+                />
+
+                <p className="mt-3 text-body text-ink-muted">
+                  Pantau aktivitas toko, penjualan, dan persediaan dalam satu tampilan.
+                </p>
+              </div>
+
+              <label className="flex flex-col gap-2 text-body text-ink-muted sm:flex-row sm:items-center">
+                Periode
+                <select
+                  className="h-10 rounded-sm border border-border-strong bg-surface-2 px-3 text-ink"
+                  value={range}
+                  onChange={(e) => setRange(e.target.value as RangeKind)}
+                >
+                  {(Object.keys(RANGE_LABELS) as RangeKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {RANGE_LABELS[k]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+          </div>
+        </GlowPanel>
       </section>
 
       {state.phase === 'loading' ? (
@@ -321,35 +359,21 @@ export function DashboardPage() {
             Coba lagi
           </Button>
         </div>
-) : (
-  <>
-    <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
-            <MetricCard
-              tone="dark"
-              label="Penjualan"
-              value={formatIDR(priceToMinor(d.sales.total))}
-              note="Transaksi selesai"
+      ) : (
+        <>
+          <div className="mt-4">
+            <MagicBento
+              items={metricItems(d)}
+              columns={d.finance_visible ? 6 : 4}
+              rowHeight={136}
+              gap={BENTO_GAP}
+              radius={BENTO_RADIUS}
+              theme="light"
+              enableBorderGlow={hoverCapable}
+              enableSpotlight={hoverCapable}
+              clickEffect={false}
+              style={BENTO_TOKENS}
             />
-            <MetricCard
-              label="Transaksi"
-              value={String(d.sales.tx_count)}
-              note={d.sales.voided_count > 0 ? `${d.sales.voided_count} dibatalkan` : undefined}
-            />
-            <MetricCard label="Produk terjual" value={String(d.sales.items_sold)} />
-            {d.finance_visible ? (
-              <>
-                <MetricCard
-                  label="Pengeluaran"
-                  value={formatIDR(priceToMinor(d.expenses_net ?? 0))}
-                  note="Bersih (setelah pembalikan)"
-                />
-                <MetricCard
-                  label="Saldo kas"
-                  value={formatIDR(priceToMinor(d.cash_balance ?? 0))}
-                  note="Termasuk modal dan dana tambahan"
-                />
-              </>
-            ) : null}
           </div>
 
           {quickMenus.length > 0 ? (
@@ -372,82 +396,88 @@ export function DashboardPage() {
           ) : null}
 
           <div className="mt-6 grid gap-4 lg:grid-cols-[2fr_1fr]">
-            <section
-              aria-label="Tren penjualan"
-              className="rounded-xl border border-border bg-surface p-6"
-            >
-              <h2 className="mb-3 text-h3">Tren penjualan</h2>
-              {d.daily.length === 0 ? (
-                <p className="text-ink-muted">Belum ada penjualan pada periode ini.</p>
-              ) : (
-                <SalesChart daily={d.daily} />
-              )}
+            <section aria-label="Tren penjualan" className="min-w-0">
+              <GlowPanel>
+                <div className="p-6">
+                  {' '}
+                  <h2 className="mb-3 text-h3">Tren penjualan</h2>
+                  {d.daily.length === 0 ? (
+                    <p className="text-ink-muted">Belum ada penjualan pada periode ini.</p>
+                  ) : (
+                    <SalesChart daily={d.daily} />
+                  )}
+                </div>
+              </GlowPanel>
             </section>
-            <section
-              aria-label="Produk terlaris"
-              className="rounded-xl border border-border bg-surface p-6"
-            >
-              <h2 className="mb-3 text-h3">Produk terlaris</h2>
-              {d.best_sellers.length === 0 ? (
-                <p className="text-ink-muted">Belum ada data.</p>
-              ) : (
-                <ol className="flex flex-col gap-2">
-                  {d.best_sellers.map((b, i) => (
-                    <li key={b.product_name}>
-                      <div className="flex justify-between text-body">
-                        <span>
-                          {i + 1}. {b.product_name}
-                        </span>
-                        <span className="tabular">{b.qty}</span>
-                      </div>
-                      <div className="h-2 rounded-full bg-surface-2">
-                        <div
-                          className="h-2 rounded-full bg-primary"
-                          style={{ width: `${(b.qty / best) * 100}%` }}
-                        />
-                      </div>
-                    </li>
-                  ))}
-                </ol>
-              )}
+            <section aria-label="Produk terlaris" className="min-w-0">
+              <GlowPanel>
+                <div className="p-6">
+                  {' '}
+                  <h2 className="mb-3 text-h3">Produk terlaris</h2>
+                  {d.best_sellers.length === 0 ? (
+                    <p className="text-ink-muted">Belum ada data.</p>
+                  ) : (
+                    <ol className="flex flex-col gap-2">
+                      {d.best_sellers.map((b, i) => (
+                        <li key={b.product_name}>
+                          <div className="flex justify-between text-body">
+                            <span>
+                              {i + 1}. {b.product_name}
+                            </span>
+                            <span className="tabular">{b.qty}</span>
+                          </div>
+                          <div className="h-2 rounded-full bg-surface-2">
+                            <div
+                              className="h-2 rounded-full bg-primary"
+                              style={{ width: `${(b.qty / best) * 100}%` }}
+                            />
+                          </div>
+                        </li>
+                      ))}
+                    </ol>
+                  )}
+                </div>
+              </GlowPanel>
             </section>
           </div>
 
-          <section
-            aria-label="Transaksi terbaru"
-            className="mt-6 rounded-xl border border-border bg-surface p-4 sm:p-6"
-          >
-            <h2 className="mb-3 text-h3">Transaksi terbaru</h2>
-            {d.recent.length === 0 ? (
-              <p className="text-ink-muted">Belum ada transaksi.</p>
-            ) : (
-              <Table>
-                <thead>
-                  <tr>
-                    <Th>No.</Th>
-                    <Th>Waktu (WIB)</Th>
-                    <Th className="text-right">Total</Th>
-                    <Th>Status</Th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {d.recent.map((r) => (
-                    <tr key={r.id}>
-                      <Td>
-                        <Link className="underline" to={`/transaksi/${r.id}`}>
-                          {r.receipt_no}
-                        </Link>
-                      </Td>
-                      <Td>{formatDateTimeWIB(r.created_at)}</Td>
-                      <Td className="tabular text-right">
-                        {formatIDR(priceToMinor(r.total_amount))}
-                      </Td>
-                      <Td>{r.status === 'completed' ? 'Selesai' : 'Dibatalkan'}</Td>
-                    </tr>
-                  ))}
-                </tbody>
-              </Table>
-            )}
+          <section aria-label="Transaksi terbaru" className="mt-6">
+            <GlowPanel>
+              <div className="p-4 sm:p-6">
+                {' '}
+                <h2 className="mb-3 text-h3">Transaksi terbaru</h2>
+                {d.recent.length === 0 ? (
+                  <p className="text-ink-muted">Belum ada transaksi.</p>
+                ) : (
+                  <Table>
+                    <thead>
+                      <tr>
+                        <Th>No.</Th>
+                        <Th>Waktu (WIB)</Th>
+                        <Th className="text-right">Total</Th>
+                        <Th>Status</Th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {d.recent.map((r) => (
+                        <tr key={r.id}>
+                          <Td>
+                            <Link className="underline" to={`/transaksi/${r.id}`}>
+                              {r.receipt_no}
+                            </Link>
+                          </Td>
+                          <Td>{formatDateTimeWIB(r.created_at)}</Td>
+                          <Td className="tabular text-right">
+                            {formatIDR(priceToMinor(r.total_amount))}
+                          </Td>
+                          <Td>{r.status === 'completed' ? 'Selesai' : 'Dibatalkan'}</Td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                )}
+              </div>
+            </GlowPanel>
           </section>
         </>
       )}

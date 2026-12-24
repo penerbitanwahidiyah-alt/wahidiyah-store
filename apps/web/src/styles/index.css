@@ -361,3 +361,10 @@ html.lenis body {
     animation-duration: 0.01ms;
   }
 }
+
+/* Kartu angka berdasar gelap di MagicBento terang: permukaan gelap, cahaya dibalik jadi putih. */
+.magic-bento__card:has(.kpi-dark) {
+  --mb-surface: #171717;
+  --mb-edge: transparent;
+  --mb-glow-rgb: 255, 255, 255;
+}
