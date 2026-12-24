@@ -13,6 +13,8 @@ import { formatDateOnly, formatDateTimeWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import { dashboardSummary } from '../../services/finance';
 import type { DashboardData } from '../../services/finance';
+import { listStock } from '../../services/inventory';
+import type { StockRow } from '../../services/inventory';
 import { RANGE_LABELS, rangeFor } from './range';
 import type { RangeKind } from './range';
 import { showToast } from '../../lib/toast';
@@ -21,6 +23,12 @@ type State =
   | { phase: 'loading' }
   | { phase: 'error'; message: string }
   | { phase: 'ready'; data: DashboardData };
+
+  type StockState =
+  | { phase: 'loading' }
+  | { phase: 'error'; message: string }
+  | { phase: 'unavailable' }
+  | { phase: 'ready'; rows: StockRow[] };
 
 /** Konfigurasi awal MagicBento untuk Akses cepat (kolom turun 4 → 2 → 1 mengikuti lebar kontainer). */
 const BENTO_ROW_HEIGHT = 100;
@@ -166,8 +174,42 @@ export function DashboardPage() {
   );
   const [range, setRange] = useState<RangeKind>('today');
   const [state, setState] = useState<State>({ phase: 'loading' });
-
+  const [stockState, setStockState] = useState<StockState>({ phase: 'loading' });
+  
   const beginRequest = useLatestRequest();
+  const beginStockRequest = useLatestRequest();
+  
+  const loadStock = useCallback(async () => {
+    const isCurrent = beginStockRequest();
+  
+    if (!orgId) {
+      setStockState({ phase: 'unavailable' });
+      return;
+    }
+  
+    setStockState({ phase: 'loading' });
+  
+    const res = await listStock(orgId);
+  
+    if (!isCurrent()) return;
+  
+    if (!res.ok) {
+      setStockState({ phase: 'error', message: res.message });
+      return;
+    }
+  
+    const rows = res.rows.filter(
+      (row) =>
+        row.is_active &&
+        (row.status === 'low' || row.status === 'out' || row.has_deficit),
+    );
+  
+    setStockState({ phase: 'ready', rows });
+  }, [orgId, beginStockRequest]);
+  
+  useEffect(() => {
+    void loadStock();
+  }, [loadStock]);
 
   const load = useCallback(
     async (showNotification = false) => {
@@ -279,9 +321,9 @@ export function DashboardPage() {
             Coba lagi
           </Button>
         </div>
-      ) : (
-        <>
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
+) : (
+  <>
+    <div className="mt-4 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-5">
             <MetricCard
               tone="dark"
               label="Penjualan"

@@ -486,17 +486,17 @@ export function AppShell() {
 
         {/* Isi halaman */}
         <main className="min-w-0 flex-1 p-4 sm:p-6 lg:p-8">
-          <AnimatePresence mode="wait" initial={false}>
-            <motion.div
-              key={pathname}
-              data-page-transition=""
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1, transition: pageEnter }}
-              exit={{ opacity: 0, transition: pageExit }}
-            >
-              {outlet}
-            </motion.div>
-          </AnimatePresence>
+        <motion.div
+          key={pathname}
+          data-page-transition=""
+          initial={{ opacity: 0 }}
+          animate={{
+            opacity: 1,
+            transition: pageEnter,
+          }}
+        >
+          {outlet}
+        </motion.div>
         </main>
       </div>
 

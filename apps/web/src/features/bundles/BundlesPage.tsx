@@ -96,9 +96,15 @@ function BundlesScreen() {
         / Paket Bundling
       </nav>
       <div className="page-head mb-6 flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-h1">
-          Paket Bundling {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
-        </h1>
+      <h1 className="text-h1">
+        Paket Bundling {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
+      </h1>
+
+      <div className="flex items-center gap-2">
+        <Button variant="secondary" onClick={() => window.location.assign('/produk')}>
+          Kembali ke Produk
+        </Button>
+
         {canManage && state.phase === 'ready' ? (
           <Button onClick={() => setEditing('new')}>
             <Plus className="h-4 w-4" aria-hidden="true" />
@@ -106,6 +112,7 @@ function BundlesScreen() {
           </Button>
         ) : null}
       </div>
+    </div>
 
       <label className="mb-4 flex w-fit flex-col gap-1 text-caption max-sm:w-full">
         Cari paket
@@ -125,7 +132,32 @@ function BundlesScreen() {
       ) : null}
 
       {state.phase === 'loading' ? (
-        <Skeleton className="h-24" />
+        <div className="overflow-hidden rounded-lg border border-border">
+          <div className="grid grid-cols-5 gap-4 border-b border-border bg-surface-2 p-4">
+            {['w-20', 'w-24', 'w-16', 'w-20', 'w-16'].map((width, i) => (
+              <Skeleton key={i} className={`h-4 ${width}`} />
+            ))}
+          </div>
+
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div
+              key={i}
+              className="grid grid-cols-5 gap-4 border-b border-border p-4 last:border-b-0"
+            >
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-3 w-16" />
+              </div>
+              <div className="space-y-2">
+                <Skeleton className="h-3 w-32" />
+                <Skeleton className="h-3 w-24" />
+              </div>
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-4 w-12" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+          ))}
+        </div>
       ) : state.phase === 'error' ? (
         <div
           role="alert"

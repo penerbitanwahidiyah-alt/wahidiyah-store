@@ -13,10 +13,21 @@ type State =
   | { phase: 'error'; message: string }
   | { phase: 'ready'; products: ProductRow[]; categories: CategoryRow[] };
 
+  const productsPageCache = new Map<
+  string,
+  { products: ProductRow[]; categories: CategoryRow[] }
+>();
+
 /** W-04. Daftar produk per organisasi; tombol ubah hanya untuk pengguna dengan product.manage. */
 export function ProductsPage() {
   const { orgId, orgCode, canManage } = useCatalogAccess();
-  const [state, setState] = useState<State>({ phase: 'loading' });
+  const [state, setState] = useState<State>(() => {
+    const cached = orgId ? productsPageCache.get(orgId) : undefined;
+  
+    return cached
+      ? { phase: 'ready', ...cached }
+      : { phase: 'loading' };
+  });
   const [images, setImages] = useState<Record<string, string>>({});
   const [searchParams, setSearchParams] = useSearchParams();
   const location = useLocation();
@@ -50,15 +61,45 @@ export function ProductsPage() {
 
   const load = useCallback(async () => {
     if (!orgId) return;
-    setState({ phase: 'loading' });
-    const [p, c] = await Promise.all([listProducts(orgId), listCategories(orgId)]);
-    if (!p.ok) return setState({ phase: 'error', message: p.message });
-    if (!c.ok) return setState({ phase: 'error', message: c.message });
-    setState({ phase: 'ready', products: p.products, categories: c.categories });
-    const paths = p.products.map((x) => x.image_path).filter((x): x is string => x !== null);
+  
+    if (!productsPageCache.has(orgId)) {
+      setState({ phase: 'loading' });
+    }
+  
+    const [p, c] = await Promise.all([
+      listProducts(orgId),
+      listCategories(orgId),
+    ]);
+  
+    if (!p.ok) {
+      if (!productsPageCache.has(orgId)) {
+        setState({ phase: 'error', message: p.message });
+      }
+      return;
+    }
+  
+    if (!c.ok) {
+      if (!productsPageCache.has(orgId)) {
+        setState({ phase: 'error', message: c.message });
+      }
+      return;
+    }
+  
+    const cached = {
+      products: p.products,
+      categories: c.categories,
+    };
+  
+    productsPageCache.set(orgId, cached);
+    setState({ phase: 'ready', ...cached });
+  
+    const paths = p.products
+      .map((x) => x.image_path)
+      .filter((x): x is string => x !== null);
+  
     setImages(await signedImageUrls(paths));
   }, [orgId]);
-
+  
   useEffect(() => {
     void load();
   }, [load]);
@@ -155,10 +196,29 @@ export function ProductsPage() {
       </div>
 
       {state.phase === 'loading' ? (
-        <div className="flex flex-col gap-2">
-          <Skeleton className="h-12" />
-          <Skeleton className="h-12" />
-          <Skeleton className="h-12" />
+        <div className="overflow-hidden rounded-lg border border-border">
+          <div className="grid grid-cols-6 gap-4 border-b border-border bg-surface-2 p-4 max-sm:grid-cols-3">
+            {['w-10', 'w-24', 'w-20', 'w-16', 'w-12', 'w-16'].map((width, i) => (
+              <Skeleton key={i} className={`h-4 ${width}`} />
+            ))}
+          </div>
+
+          {Array.from({ length: 6 }).map((_, i) => (
+            <div
+              key={i}
+              className="grid grid-cols-6 items-center gap-4 border-b border-border p-4 last:border-b-0 max-sm:grid-cols-3"
+            >
+              <Skeleton className="h-10 w-10 rounded-sm" />
+              <div className="space-y-2">
+                <Skeleton className="h-4 w-28" />
+                <Skeleton className="h-3 w-20" />
+              </div>
+              <Skeleton className="h-4 w-20" />
+              <Skeleton className="h-4 w-16" />
+              <Skeleton className="h-4 w-10" />
+              <Skeleton className="h-5 w-16 rounded-full" />
+            </div>
+          ))}
         </div>
       ) : state.phase === 'error' ? (
         <div
