@@ -1,4 +1,4 @@
-import { visibleMenus } from '@wahidiyah/shared';
+import { can, canUseCombined, visibleMenus } from '@wahidiyah/shared';
 import type { MenuId } from '@wahidiyah/shared';
 import type { ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
@@ -52,11 +52,18 @@ function FullPageMessage({ title, children }: { title: string; children?: ReactN
 function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) {
   const { context, selectedOrgId } = useAuth();
   const { pathname } = useLocation();
+
   if (!context) return null;
-  if (!visibleMenus(context, selectedOrgId).includes(menu)) return <ForbiddenPage />;
+
+  if (!visibleMenus(context, selectedOrgId).includes(menu)) {
+    return <ForbiddenPage />;
+  }
+
   const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
   if (offline) {
     const check = isRouteBlockedOffline(pathname);
+
     if (check.blocked) {
       return (
         <div
@@ -72,9 +79,52 @@ function RequireMenu({ menu, children }: { menu: MenuId; children: ReactNode }) 
       );
     }
   }
+
   return <>{children}</>;
 }
 
+/** Guard akses khusus halaman Sesi Penjualan. */
+function RequireSalesSessionAccess({ children }: { children: ReactNode }) {
+  const { context, selectedOrgId } = useAuth();
+  const { pathname } = useLocation();
+
+  if (!context) return null;
+
+  const allowed = selectedOrgId
+    ? visibleMenus(context, selectedOrgId).includes('keuangan')
+    : canUseCombined(context) &&
+      (context.profile.role === 'super_admin' ||
+        context.memberships.some(
+          (m) =>
+            can(context, m.organization_id, 'finance.view') ||
+            can(context, m.organization_id, 'finance.record'),
+        ));
+
+  if (!allowed) return <ForbiddenPage />;
+
+  const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+
+  if (offline) {
+    const check = isRouteBlockedOffline(pathname);
+
+    if (check.blocked) {
+      return (
+        <div
+          role="alert"
+          className="mx-auto max-w-lg rounded-xl border border-border bg-surface p-6"
+        >
+          <h1 className="text-h2">Memerlukan Koneksi Internet</h1>
+          <p className="mt-2 text-body text-ink-muted">{check.reason}</p>
+          <p className="mt-2 text-caption text-ink-muted">
+            Menu Kasir dan Transaksi Lokal tetap dapat digunakan selama offline.
+          </p>
+        </div>
+      );
+    }
+  }
+
+  return <>{children}</>;
+}
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
   const showSplash = useDelayedFlag(status === 'loading', SPLASH_DELAY_MS);
@@ -223,11 +273,11 @@ export function App() {
           />
           <Route
             path="/keuangan/sesi-penjualan"
-            element={
-              <RequireMenu menu="keuangan">
-                <SalesSessionPage />
-              </RequireMenu>
-            }
+              element={
+                <RequireSalesSessionAccess>
+                  <SalesSessionPage />
+                </RequireSalesSessionAccess>
+              }
           />
           <Route
             path="/keuangan/sumber-dana"

@@ -43,19 +43,36 @@ const NOT_CONFIGURED = 'Aplikasi belum dikonfigurasi.';
 type Loaded<T> = ({ ok: true } & T) | { ok: false; message: string };
 
 export async function listSalesSessions(
-  organizationId: string,
+  organizationIds: string | string[],
 ): Promise<Loaded<{ sessions: SalesSessionRow[] }>> {
   const sb = getSupabase();
   if (!sb) return { ok: false, message: NOT_CONFIGURED };
-  const { data, error } = await sb
+
+  const ids = Array.isArray(organizationIds)
+    ? [...new Set(organizationIds.filter(Boolean))]
+    : [organizationIds].filter(Boolean);
+
+  if (ids.length === 0) {
+    return { ok: true, sessions: [] };
+  }
+
+  let query = sb
     .from('v_sales_sessions')
     .select(
       'id,organization_id,cash_session_id,status,opened_at,opened_by_name,closed_at,closed_by_name',
-    )
-    .eq('organization_id', organizationId)
+    );
+
+  query =
+    ids.length === 1
+      ? query.eq('organization_id', ids[0])
+      : query.in('organization_id', ids);
+
+  const { data, error } = await query
     .order('opened_at', { ascending: false })
     .limit(100);
+
   if (error) return { ok: false, message: messageForDbError(error) };
+
   return { ok: true, sessions: (data ?? []) as SalesSessionRow[] };
 }
 
