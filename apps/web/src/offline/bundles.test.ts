@@ -15,7 +15,12 @@ vi.mock('../services/products', () => ({
   listCategories: vi.fn(async () => ({ ok: true, categories: [] })),
 }));
 vi.mock('../services/finance', () => ({
-  currentSessionStatus: vi.fn(async () => ({ ok: true, status: 'open', openedAt: null })),
+  currentSessionStatus: vi.fn(async () => ({
+    ok: true,
+    status: 'open',
+    openedAt: null,
+    salesSessionId: 'ss1',
+  })),
 }));
 vi.mock('../services/bundles', () => ({
   listBundles: vi.fn(async () => ({ ok: false, message: 'tidak tersedia' })),
@@ -148,6 +153,8 @@ describe('paket bundling offline', () => {
     ['BUNDLE_INACTIVE', 'bundle_inactive'],
     ['INSUFFICIENT_STOCK', 'insufficient_stock'],
     ['SESSION_CLOSED', 'session_closed'],
+    ['SALES_SESSION_CLOSED', 'sales_session_closed'],
+    ['SALES_SESSION_REQUIRED', 'sales_session_missing'],
     ['FORBIDDEN', 'forbidden'],
   ] as const) {
     it(`konflik ${errorCode}: transaksi lokal dipertahankan utuh`, async () => {

@@ -22,6 +22,11 @@ const CODE_MESSAGES: Record<string, string> = {
   OVERSELL_REASON_REQUIRED: 'Alasan penjualan melebihi stok wajib diisi (minimal 3 karakter).',
   PAYMENT_INSUFFICIENT: 'Uang diterima kurang dari total.',
   SESSION_ALREADY_OPEN: 'Kas organisasi ini sudah terbuka.',
+  SALES_SESSION_CLOSED: 'Sesi penjualan belum dibuka atau sudah ditutup. Hubungi Super Admin.',
+  SALES_SESSION_REQUIRED: 'Sesi penjualan tidak diketahui. Muat ulang halaman Kasir.',
+  SALES_SESSION_ALREADY_OPEN: 'Sesi penjualan organisasi ini sudah terbuka.',
+  SALES_SESSION_OPEN:
+    'Sesi penjualan masih terbuka. Tutup sesi penjualan dulu sebelum menutup kas.',
   ALLOCATION_MISMATCH: 'Total alokasi harus sama dengan nominal pengeluaran.',
   INSUFFICIENT_FUND: 'Saldo sumber dana tidak mencukupi.',
   FUND_NOT_ALLOWED: 'Sumber dana tidak dapat dipakai untuk transaksi ini.',
@@ -35,7 +40,7 @@ const CODE_MESSAGES: Record<string, string> = {
 export function extractAppCode(message: string | undefined): string | undefined {
   if (!message) return undefined;
   const match =
-    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|INSUFFICIENT_STOCK|PRICE_CONFLICT|SESSION_CLOSED|PRODUCT_INACTIVE|BUNDLE_INACTIVE|BUNDLE_CHANGED|OVERSELL_REASON_REQUIRED|PAYMENT_INSUFFICIENT|SESSION_ALREADY_OPEN|ALLOCATION_MISMATCH|INSUFFICIENT_FUND|FUND_NOT_ALLOWED|ALREADY_REVERSED|COUNT_REQUIRED|RATE_LIMITED|MFA_REQUIRED)/.exec(
+    /^(UNAUTHENTICATED|FORBIDDEN|ACCOUNT_INACTIVE|VALIDATION_ERROR|NOT_FOUND|CONFLICT|INSUFFICIENT_STOCK|PRICE_CONFLICT|SESSION_CLOSED|PRODUCT_INACTIVE|BUNDLE_INACTIVE|BUNDLE_CHANGED|OVERSELL_REASON_REQUIRED|PAYMENT_INSUFFICIENT|SESSION_ALREADY_OPEN|SALES_SESSION_CLOSED|SALES_SESSION_REQUIRED|SALES_SESSION_ALREADY_OPEN|SALES_SESSION_OPEN|ALLOCATION_MISMATCH|INSUFFICIENT_FUND|FUND_NOT_ALLOWED|ALREADY_REVERSED|COUNT_REQUIRED|RATE_LIMITED|MFA_REQUIRED)/.exec(
       message.trim(),
     );
   return match?.[1];

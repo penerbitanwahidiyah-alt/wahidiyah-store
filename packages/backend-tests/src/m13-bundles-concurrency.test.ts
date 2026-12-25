@@ -35,6 +35,7 @@ beforeAll(async () => {
   );
   await asUser(real.pool, SA, async (c) => {
     await c.query('select public.open_cash_session($1)', [btwp]);
+    await c.query('select public.open_sales_session($1)', [btwp]);
     const mk = async (name: string) =>
       (
         await c.query(
@@ -71,11 +72,10 @@ describe('konkurensi nyata: paket', () => {
         const key = `00000000-0000-4000-c000-${String(++seq).padStart(12, '0')}`;
         const items = [{ bundle_id: bundles[i % 2], quantity: 1 }];
         return asUser(real.pool, KAS, (c) =>
-          c.query('select public.create_sale($1,$2,$3::jsonb,100000,null)', [
-            btwp,
-            key,
-            JSON.stringify(items),
-          ]),
+          c.query(
+            "select public.create_sale($1,$2,$3::jsonb,100000,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+            [btwp, key, JSON.stringify(items)],
+          ),
         );
       }),
     );

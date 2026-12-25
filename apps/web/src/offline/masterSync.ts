@@ -118,7 +118,7 @@ export async function cacheSessionStatus(
   organizationId: string,
   status: 'open' | 'closed',
   openedAt: string | null,
-  sessionId: string | null = null,
+  salesSessionId: string | null | undefined,
 ): Promise<void> {
   if (!isIndexedDbSupported()) return;
   const db = getOfflineDb();
@@ -127,7 +127,8 @@ export async function cacheSessionStatus(
     organization_id: organizationId,
     status,
     opened_at: openedAt,
-    session_id: sessionId,
+    session_id: null,
+    sales_session_id: salesSessionId,
     synced_at: nowIso,
   };
   await db.reference_data.put({
@@ -141,6 +142,7 @@ export interface OfflineCatalogData {
   products: SaleProduct[];
   categories: CategoryRow[];
   sessionStatuses: Record<string, 'open' | 'closed' | null>;
+  salesSessions: Record<string, string | null | undefined>;
   lastSyncedAt: string | null;
 }
 
@@ -150,7 +152,13 @@ export interface OfflineCatalogData {
  */
 export async function loadLocalPosCatalog(organizationIds: string[]): Promise<OfflineCatalogData> {
   if (!isIndexedDbSupported() || organizationIds.length === 0) {
-    return { products: [], categories: [], sessionStatuses: {}, lastSyncedAt: null };
+    return {
+      products: [],
+      categories: [],
+      sessionStatuses: {},
+      salesSessions: {},
+      lastSyncedAt: null,
+    };
   }
   const db = getOfflineDb();
   const [localProducts, localCategories, pendingByProduct] = await Promise.all([
@@ -160,12 +168,14 @@ export async function loadLocalPosCatalog(organizationIds: string[]): Promise<Of
   ]);
 
   const sessionStatuses: Record<string, 'open' | 'closed' | null> = {};
+  const salesSessions: Record<string, string | null | undefined> = {};
   let latestSynced: string | null = null;
   for (const orgId of organizationIds) {
     const ref = await db.reference_data.get(`cash_session:${orgId}`);
     if (ref && ref.key.startsWith('cash_session:')) {
       const snap = ref.value as LocalCashSessionSnapshot;
       sessionStatuses[orgId] = snap.status;
+      salesSessions[orgId] = snap.sales_session_id;
       if (!latestSynced || snap.synced_at > latestSynced) latestSynced = snap.synced_at;
     } else {
       sessionStatuses[orgId] = null;
@@ -201,7 +211,7 @@ export async function loadLocalPosCatalog(organizationIds: string[]): Promise<Of
       updated_at: c.updated_at,
     }));
 
-  return { products, categories, sessionStatuses, lastSyncedAt: latestSynced };
+  return { products, categories, sessionStatuses, salesSessions, lastSyncedAt: latestSynced };
 }
 
 export type MasterSyncResult =
@@ -242,7 +252,7 @@ export async function syncMasterDataFromServer(
     const cat = catResults[i];
     if (cat?.ok) await cacheCategoriesForOrg(orgId, cat.categories);
     const sess = sessionResults[i];
-    if (sess?.ok) await cacheSessionStatus(orgId, sess.status, sess.openedAt);
+    if (sess?.ok) await cacheSessionStatus(orgId, sess.status, sess.openedAt, sess.salesSessionId);
   }
 
   const syncedAt = new Date().toISOString();

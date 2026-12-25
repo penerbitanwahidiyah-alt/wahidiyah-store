@@ -1,4 +1,6 @@
+import { can } from '@wahidiyah/shared';
 import { NavLink } from 'react-router-dom';
+import { useAuth } from '../../app/auth/AuthContext';
 import { cn } from '../../lib/cn';
 
 const TABS = [
@@ -8,15 +10,21 @@ const TABS = [
   { to: '/keuangan/sumber-dana', label: 'Sumber Dana', end: false },
   { to: '/keuangan/cash-flow', label: 'Cash Flow', end: false },
   { to: '/keuangan/sesi-kas', label: 'Sesi Kas', end: false },
+  { to: '/keuangan/sesi-penjualan', label: 'Sesi Penjualan', end: false },
 ];
+/** Pintasan ke laporan; hanya tampil bagi pemegang report.view. */
+const REPORT_TAB = { to: '/laporan/sesi-penjualan', label: 'Laporan Sesi Penjualan', end: false };
 
 export function FinanceTabs() {
+  const { context, selectedOrgId } = useAuth();
+  const canReport = Boolean(context && selectedOrgId && can(context, selectedOrgId, 'report.view'));
+  const tabs = canReport ? [...TABS, REPORT_TAB] : TABS;
   return (
     <nav
       aria-label="Bagian keuangan"
       className="tabs-scroll mb-6 flex flex-wrap gap-1 border-b border-border"
     >
-      {TABS.map((t) => (
+      {tabs.map((t) => (
         <NavLink
           key={t.to}
           to={t.to}

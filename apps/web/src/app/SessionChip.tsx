@@ -8,14 +8,16 @@ import type { LocalCashSessionSnapshot } from '../offline/types';
 import { currentSessionStatus } from '../services/finance';
 import { useAuth } from './auth/AuthContext';
 
-/** Chip status sesi kas organisasi aktif di top bar (UI/UX 1.4); hanya status, tanpa saldo. */
+/** Chip status sesi kas dan sesi penjualan organisasi aktif di top bar (UI/UX 1.4); hanya status, tanpa saldo. */
 export function SessionChip() {
   const { selectedOrgId } = useAuth();
   const { pathname } = useLocation();
   const [status, setStatus] = useState<'open' | 'closed' | null>(null);
+  const [sales, setSales] = useState<string | null | undefined>(undefined);
 
   useEffect(() => {
     let cancelled = false;
+    setSales(undefined);
     if (!selectedOrgId) {
       setStatus(null);
       return;
@@ -26,7 +28,9 @@ export function SessionChip() {
         .reference_data.get(`cash_session:${selectedOrgId}`)
         .then((row) => {
           if (!cancelled && row && row.key.startsWith('cash_session:')) {
-            setStatus((row.value as LocalCashSessionSnapshot).status);
+            const snapshot = row.value as LocalCashSessionSnapshot;
+            setStatus(snapshot.status);
+            setSales(snapshot.sales_session_id);
           } else if (!cancelled) {
             setStatus(null);
           }
@@ -43,7 +47,10 @@ export function SessionChip() {
       if (cancelled) return;
       if (res.ok) {
         setStatus(res.status);
-        await cacheSessionStatus(selectedOrgId, res.status, res.openedAt).catch(() => undefined);
+        setSales(res.salesSessionId);
+        await cacheSessionStatus(selectedOrgId, res.status, res.openedAt, res.salesSessionId).catch(
+          () => undefined,
+        );
         return;
       }
       // Fallback ke snapshot lokal bila jaringan terputus di tengah request.
@@ -52,7 +59,9 @@ export function SessionChip() {
           .reference_data.get(`cash_session:${selectedOrgId}`)
           .catch(() => undefined);
         if (!cancelled && row && row.key.startsWith('cash_session:')) {
-          setStatus((row.value as LocalCashSessionSnapshot).status);
+          const snapshot = row.value as LocalCashSessionSnapshot;
+          setStatus(snapshot.status);
+          setSales(snapshot.sales_session_id);
           return;
         }
       }
@@ -65,9 +74,20 @@ export function SessionChip() {
 
   if (status === 'open') {
     return (
-      <Badge tone="success" icon={CircleCheck}>
-        Kas Terbuka
-      </Badge>
+      <>
+        <Badge tone="success" icon={CircleCheck}>
+          Kas Terbuka
+        </Badge>
+        {sales === undefined ? null : sales ? (
+          <Badge tone="success" icon={CircleCheck}>
+            Penjualan Terbuka
+          </Badge>
+        ) : (
+          <Badge tone="warning" icon={Lock}>
+            Penjualan Tertutup
+          </Badge>
+        )}
+      </>
     );
   }
   if (status === 'closed') {

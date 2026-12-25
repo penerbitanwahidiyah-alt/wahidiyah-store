@@ -142,6 +142,8 @@ export interface KeyState {
   signature: string;
   localTxId?: string;
   queueId?: string;
+  /** Sesi penjualan antrean lokal tersebut; percobaan ulang memakai sesi yang sama. */
+  salesSessionId?: string;
 }
 export function nextKey(
   current: KeyState | null,

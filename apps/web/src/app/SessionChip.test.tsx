@@ -13,14 +13,25 @@ beforeEach(() => vi.clearAllMocks());
 
 describe('SessionChip', () => {
   it('terbuka: badge ikon+teks dan kueri memakai organisasi aktif', async () => {
-    currentSessionStatus.mockResolvedValue({ ok: true, status: 'open', openedAt: null });
+    currentSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'open',
+      openedAt: null,
+      salesSessionId: null,
+    });
     renderWithAuth(<SessionChip />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }));
     expect(await screen.findByText('Kas Terbuka')).toBeInTheDocument();
+    expect(screen.getByText('Penjualan Tertutup')).toBeInTheDocument();
     expect(currentSessionStatus).toHaveBeenCalledWith(ORG_A);
   });
 
   it('tertutup: badge peringatan', async () => {
-    currentSessionStatus.mockResolvedValue({ ok: true, status: 'closed', openedAt: null });
+    currentSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'closed',
+      openedAt: null,
+      salesSessionId: null,
+    });
     renderWithAuth(<SessionChip />, authValue({ context: kasirCtx, selectedOrgId: ORG_A }));
     expect(await screen.findByText('Kas Tertutup')).toBeInTheDocument();
   });

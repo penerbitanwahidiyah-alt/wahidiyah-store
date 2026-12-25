@@ -295,15 +295,19 @@ export function SyncStatusDialog({
                               Ikuti Harga Server & Sinkron
                             </Button>
                           ) : null}
-                          <Button
-                            size="md"
-                            variant="secondary"
-                            loading={isBusy}
-                            disabled={!state.isOnline}
-                            onClick={() => void handleRetry(tx.id)}
-                          >
-                            Coba Sinkron Ulang
-                          </Button>
+                          {/* Sesi tertutup tidak bisa dibuka lagi: mengulang pasti ditolak. */}
+                          {tx.conflict_type === 'sales_session_closed' ||
+                          tx.conflict_type === 'sales_session_missing' ? null : (
+                            <Button
+                              size="md"
+                              variant="secondary"
+                              loading={isBusy}
+                              disabled={!state.isOnline}
+                              onClick={() => void handleRetry(tx.id)}
+                            >
+                              Coba Sinkron Ulang
+                            </Button>
+                          )}
                           <Button
                             size="md"
                             variant="destructive"

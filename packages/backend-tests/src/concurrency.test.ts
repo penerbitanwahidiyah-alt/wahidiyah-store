@@ -158,6 +158,7 @@ describe('konkurensi nyata: keuangan', () => {
     otherIncome = await fund('BTWP', 'other_income');
     shared = await fund(null, 'initial_capital');
     await asUser(real.pool, SA, (c) => c.query('select public.open_cash_session($1)', [btwp]));
+    await asUser(real.pool, SA, (c) => c.query('select public.open_sales_session($1)', [btwp]));
     await asUser(real.pool, SA, (c) => c.query('select public.open_cash_session($1)', [buwp]));
     await income(FIN_AB, btwp, capital, 100_000);
     await income(FIN_AB, btwp, additional, 100_000);
@@ -317,7 +318,7 @@ describe('konkurensi nyata: penjualan (POS)', () => {
       async (c) =>
         (
           await c.query<{ r: SaleResult }>(
-            'select public.create_sale($1,$2,$3::jsonb,$4,null) as r',
+            "select public.create_sale($1,$2,$3::jsonb,$4,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid) as r",
             [btwp, key, JSON.stringify(items), received],
           )
         ).rows[0]!.r,
@@ -342,8 +343,10 @@ describe('konkurensi nyata: penjualan (POS)', () => {
       `select count(*) from public.cash_sessions where organization_id=$1 and status='open'`,
       [btwp],
     );
-    if (Number(open) === 0)
+    if (Number(open) === 0) {
       await asUser(real.pool, SA, (c) => c.query('select public.open_cash_session($1)', [btwp]));
+      await asUser(real.pool, SA, (c) => c.query('select public.open_sales_session($1)', [btwp]));
+    }
   }, 60_000);
 
   it('12 penjualan serentak pada stok 5: tepat 5 berhasil, 7 INSUFFICIENT_STOCK; stok 0; nomor struk unik', async () => {
@@ -489,8 +492,10 @@ describe('konkurensi nyata: tutup kas melawan penjualan serentak (M8)', () => {
       `select count(*) from public.cash_sessions where organization_id=$1 and status='open'`,
       [btwp],
     );
-    if (Number(open) === 0)
+    if (Number(open) === 0) {
       await asUser(real.pool, SA, (c) => c.query('select public.open_cash_session($1)', [btwp]));
+      await asUser(real.pool, SA, (c) => c.query('select public.open_sales_session($1)', [btwp]));
+    }
     const sessionId = await scalar<string>(
       `select id from public.cash_sessions where organization_id=$1 and status='open'`,
       [btwp],
@@ -503,16 +508,27 @@ describe('konkurensi nyata: tutup kas melawan penjualan serentak (M8)', () => {
     let n = 0;
     const sell = () =>
       asUser(real.pool, KAS, (c) =>
-        c.query('select public.create_sale($1,$2,$3::jsonb,1000,null)', [
-          btwp,
-          `00000000-0000-4000-9500-${String(++n).padStart(12, '0')}`,
-          JSON.stringify([{ product_id: product, quantity: 1 }]),
-        ]),
+        c.query(
+          "select public.create_sale($1,$2,$3::jsonb,1000,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+          [
+            btwp,
+            `00000000-0000-4000-9500-${String(++n).padStart(12, '0')}`,
+            JSON.stringify([{ product_id: product, quantity: 1 }]),
+          ],
+        ),
       );
-    const closing = () =>
-      asUser(real.pool, SA, (c) =>
+    const salesId = await scalar<string>(
+      `select id from public.sales_sessions where organization_id=$1 and status='open'`,
+      [btwp],
+    );
+    const closing = async () => {
+      await asUser(real.pool, SA, (c) =>
+        c.query('select public.close_sales_session($1)', [salesId]),
+      );
+      await asUser(real.pool, SA, (c) =>
         c.query('select public.close_cash_session($1, $2)', [sessionId, 'Penutupan serentak']),
       );
+    };
 
     const tasks: Array<() => Promise<unknown>> = [];
     for (let i = 0; i < 12; i++) tasks.push(sell);
@@ -565,5 +581,6 @@ describe('konkurensi nyata: tutup kas melawan penjualan serentak (M8)', () => {
     const after = await settleAll([sell]);
     expect(messages(after)[0]).toMatch(/SESSION_CLOSED/);
     await asUser(real.pool, SA, (c) => c.query('select public.open_cash_session($1)', [btwp]));
+    await asUser(real.pool, SA, (c) => c.query('select public.open_sales_session($1)', [btwp]));
   });
 });

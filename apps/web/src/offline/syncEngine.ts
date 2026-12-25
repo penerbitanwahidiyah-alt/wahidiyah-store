@@ -215,6 +215,28 @@ function classifyConflict(
       },
     };
   }
+  if (errorCode === 'SALES_SESSION_CLOSED') {
+    return {
+      type: 'sales_session_closed',
+      detail: {
+        code: errorCode,
+        message:
+          'Sesi penjualan asal transaksi ini sudah ditutup dan transaksi tidak dipindahkan ke sesi lain. Laporkan ke Super Admin, catat ulang pada sesi aktif, lalu batalkan antrean lokal.',
+        detected_at: nowIso,
+      },
+    };
+  }
+  if (errorCode === 'SALES_SESSION_REQUIRED') {
+    return {
+      type: 'sales_session_missing',
+      detail: {
+        code: errorCode,
+        message:
+          'Transaksi ini tidak memiliki sesi penjualan yang sah. Laporkan ke Super Admin, catat ulang pada sesi aktif, lalu batalkan antrean lokal.',
+        detected_at: nowIso,
+      },
+    };
+  }
   if (errorCode === 'SESSION_CLOSED') {
     return {
       type: 'session_closed',
@@ -511,6 +533,7 @@ export async function runSyncCycle(opts?: {
           items: items.map((item) => toSaleItem(item, true)),
           amountReceived: (tx.received_minor / 100).toFixed(2),
           oversellReason: tx.oversell_reason,
+          salesSessionId: tx.sales_session_id,
           clientCreatedAt: tx.client_created_at,
           deviceId: tx.device_id,
           validateExpectedPrices: true,

@@ -144,6 +144,8 @@ export async function createSale(input: {
   items: SaleItemInput[];
   amountReceived: string;
   oversellReason: string | null;
+  /** Sesi penjualan saat penjualan DIBUAT; server menolak bila sudah ditutup. */
+  salesSessionId?: string | null;
   clientCreatedAt?: string;
   deviceId?: string;
   validateExpectedPrices?: boolean;
@@ -157,6 +159,7 @@ export async function createSale(input: {
     p_amount_received: input.amountReceived,
     p_oversell_reason: input.oversellReason,
   };
+  if (input.salesSessionId) params.p_sales_session_id = input.salesSessionId;
   if (input.clientCreatedAt) params.p_client_created_at = input.clientCreatedAt;
   if (input.deviceId) params.p_device_id = input.deviceId;
   if (input.validateExpectedPrices) params.p_validate_prices = true;

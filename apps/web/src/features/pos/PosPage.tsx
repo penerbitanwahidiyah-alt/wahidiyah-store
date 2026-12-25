@@ -117,6 +117,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   const [bundles, setBundles] = useState<BundleRow[]>([]);
   const [images, setImages] = useState<Record<string, string>>({});
   const [sessionOpen, setSessionOpen] = useState<Record<string, boolean | null>>({});
+  const [salesSession, setSalesSession] = useState<Record<string, string | null | undefined>>({});
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [cart, setCart] = useState<CartLine[]>([]);
@@ -166,7 +167,9 @@ function PosScreen({ orgId }: { orgId: string | null }) {
             if (c?.ok) await cacheCategoriesForOrg(ids[i]!, c.categories).catch(() => undefined);
             const st = statuses[i];
             if (st?.ok)
-              await cacheSessionStatus(ids[i]!, st.status, st.openedAt).catch(() => undefined);
+              await cacheSessionStatus(ids[i]!, st.status, st.openedAt, st.salesSessionId).catch(
+                () => undefined,
+              );
           }
 
           const pendingByProduct = await getPendingQtyByProduct(ids).catch(
@@ -185,6 +188,11 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           setSessionOpen(
             Object.fromEntries(
               ids.map((id, i) => [id, statuses[i]!.ok ? statuses[i]!.status === 'open' : null]),
+            ),
+          );
+          setSalesSession(
+            Object.fromEntries(
+              ids.map((id, i) => [id, statuses[i]!.ok ? statuses[i]!.salesSessionId : undefined]),
             ),
           );
           const paths = normalized.map((x) => x.image_path).filter((x): x is string => x !== null);
@@ -211,6 +219,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
               ]),
             ),
           );
+          setSalesSession(local.salesSessions);
           setLoad({
             phase: 'ready',
             products: local.products,
@@ -244,6 +253,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           ]),
         ),
       );
+      setSalesSession(local.salesSessions);
       setLoad({
         phase: 'ready',
         products: local.products,
@@ -283,25 +293,45 @@ function PosScreen({ orgId }: { orgId: string | null }) {
     (id: string) => Boolean(context && can(context, id, 'pos.oversell')),
     [context],
   );
-  const isLocked = useCallback((id: string) => sessionOpen[id] === false, [sessionOpen]);
-  const isSessionUnknownOffline = useCallback(
-    (id: string) =>
-      load.phase === 'ready' && load.usingOfflineSnapshot === true && sessionOpen[id] === null,
-    [load, sessionOpen],
+  // POS hanya aktif bila Sesi Kas DAN Sesi Penjualan aktif; server tetap menegakkan aturan yang sama.
+  const lockReason = useCallback(
+    (id: string): 'cash' | 'sales' | 'unknown' | null => {
+      if (sessionOpen[id] === false) return 'cash';
+      if (salesSession[id] === null) return 'sales';
+      if (load.phase !== 'ready') return null;
+      return sessionOpen[id] === true && typeof salesSession[id] === 'string' ? null : 'unknown';
+    },
+    [load.phase, sessionOpen, salesSession],
   );
+  const isLocked = useCallback((id: string) => lockReason(id) !== null, [lockReason]);
 
   const total = cartTotal(cart);
   const short = shortfallLines(cart);
-  const lockedInCart = cart.filter((l) => isLocked(l.orgId) || isSessionUnknownOffline(l.orgId));
+  const lockedInCart = cart.filter((l) => isLocked(l.orgId));
   const blockedByStock = isOnline && short.some((l) => !canOversellOrg(l.orgId));
 
   const canPay = cart.length > 0 && lockedInCart.length === 0 && !blockedByStock;
 
-  const allLocked =
-    sellable.length > 0 &&
-    sellable.every((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
-
-  const someLocked = sellable.some((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId));
+  const allLocked = sellable.length > 0 && sellable.every((o) => isLocked(o.orgId));
+  const someLocked = sellable.some((o) => isLocked(o.orgId));
+  const lockedCodes = (reason: 'cash' | 'sales' | 'unknown') =>
+    sellable.filter((o) => lockReason(o.orgId) === reason).map((o) => o.code);
+  const allFor = (reason: 'cash' | 'sales' | 'unknown') =>
+    lockedCodes(reason).length === sellable.length;
+  const lockMessage = allFor('cash')
+    ? 'Kas belum dibuka. Hubungi Super Admin untuk membuka kas.'
+    : allFor('sales')
+      ? 'Sesi penjualan belum dibuka. Hubungi Super Admin untuk membuka sesi penjualan.'
+      : allFor('unknown')
+        ? 'Status sesi kas dan sesi penjualan belum terverifikasi. Hubungkan internet lalu muat ulang.'
+        : [
+            ['Kas belum dibuka', lockedCodes('cash')] as const,
+            ['Sesi penjualan belum dibuka', lockedCodes('sales')] as const,
+            ['Sesi belum terverifikasi', lockedCodes('unknown')] as const,
+          ]
+            .filter(([, codes]) => codes.length > 0)
+            .map(([text, codes]) => `${text} untuk: ${codes.join(', ')}.`)
+            .join(' ') + ' Produk organisasi itu tidak dapat dijual.';
 
   const shortStock = shortProducts(cart);
   // Baris produk biasa cukup menampilkan angka stok; bila terkait paket, sebutkan produknya.
@@ -389,7 +419,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   function add(p: SaleProduct) {
     const id = p.organization_id!;
     const org = orgById.get(id);
-    if (!org || isLocked(id) || isSessionUnknownOffline(id)) return;
+    if (!org || isLocked(id)) return;
     setCart((c) =>
       addToCart(c, {
         productId: p.id,
@@ -405,7 +435,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
   function addBundle({ bundle, components, available }: (typeof sellableBundles)[number]) {
     const id = bundle.organization_id;
     const org = orgById.get(id);
-    if (!org || isLocked(id) || isSessionUnknownOffline(id)) return;
+    if (!org || isLocked(id)) return;
     setCart((c) =>
       addToCart(c, {
         productId: bundle.id,
@@ -448,6 +478,13 @@ function PosScreen({ orgId }: { orgId: string | null }) {
       );
       keysRef.current[g.orgId] = key;
 
+      // Identitas sesi penjualan ditetapkan saat transaksi dibuat dan tidak pernah diganti saat sinkron.
+      const salesSessionId = key.salesSessionId ?? salesSession[g.orgId];
+      if (typeof salesSessionId !== 'string') {
+        failed.push({ orgCode: g.orgCode, message: 'Sesi penjualan belum dibuka.' });
+        continue;
+      }
+
       // Langkah 1 (Wajib Offline-First): Simpan atomik ke IndexedDB + antrean sinkronisasi terlebih dahulu.
       let localTxId = key.localTxId;
       let queueId = key.queueId;
@@ -473,6 +510,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
           orgCode: g.orgCode,
           userId: context.profile.id,
           cashierName: context.profile.full_name,
+          salesSessionId,
           items: g.lines.map((l, n) => ({
             productId: l.productId,
             productName: l.name,
@@ -493,7 +531,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
         queueId = savedLocal.queueEntry.id;
         localReceiptNo = savedLocal.transaction.local_receipt_no;
         clientCreatedAt = savedLocal.transaction.client_created_at;
-        keysRef.current[g.orgId] = { ...key, localTxId, queueId };
+        keysRef.current[g.orgId] = { ...key, localTxId, queueId, salesSessionId };
       }
 
       if (!isOnline) {
@@ -548,6 +586,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
         items: saleLines.map((l) => toSaleItem(l, false)),
         amountReceived: toDecimalString(allocation[i]!),
         oversellReason: groupReason,
+        salesSessionId,
       });
 
       if (res.ok) {
@@ -710,30 +749,13 @@ function PosScreen({ orgId }: { orgId: string | null }) {
         </div>
       ) : null}
 
-      {allLocked ? (
+      {someLocked ? (
         <div
           role="alert"
           className="mb-4 flex items-center gap-2 rounded-md bg-warning-soft px-4 py-3 text-warning"
         >
           <Lock className="h-4 w-4" aria-hidden="true" />
-          {sellable.every((o) => isSessionUnknownOffline(o.orgId))
-            ? 'Status sesi kas belum pernah dimuat. Hubungkan internet sekali untuk memverifikasi sesi kas terbuka.'
-            : 'Kas belum dibuka. Hubungi Super Admin untuk membuka kas.'}
-        </div>
-      ) : someLocked ? (
-        <div
-          role="alert"
-          className="mb-4 flex items-center gap-2 rounded-md bg-warning-soft px-4 py-3 text-warning"
-        >
-          <Lock className="h-4 w-4" aria-hidden="true" />
-          {sellable.some((o) => isSessionUnknownOffline(o.orgId))
-            ? 'Kas belum dibuka atau belum terverifikasi untuk: '
-            : 'Kas belum dibuka untuk: '}
-          {sellable
-            .filter((o) => isLocked(o.orgId) || isSessionUnknownOffline(o.orgId))
-            .map((o) => o.code)
-            .join(', ')}
-          . Produk organisasi itu tidak dapat dijual.
+          {lockMessage}
         </div>
       ) : null}
       {saved.length > 0 ? (
@@ -818,7 +840,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
                 const { bundle, components, complete, available } = entry;
                 const id = bundle.organization_id;
                 const out = available <= 0;
-                const locked = isLocked(id) || isSessionUnknownOffline(id);
+                const locked = isLocked(id);
                 const disabled = locked || !complete || (out && !canOversellOrg(id));
                 return (
                   <li key={bundle.id}>
@@ -858,7 +880,7 @@ function PosScreen({ orgId }: { orgId: string | null }) {
               {visible.map((p) => {
                 const id = p.organization_id!;
                 const out = p.stock_qty <= 0;
-                const locked = isLocked(id) || isSessionUnknownOffline(id);
+                const locked = isLocked(id);
                 const disabled = locked || (out && !canOversellOrg(id));
                 const url = p.image_path ? images[p.image_path] : undefined;
                 return (

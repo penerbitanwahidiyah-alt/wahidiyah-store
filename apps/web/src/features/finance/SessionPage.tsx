@@ -2,6 +2,7 @@ import { formatIDR, toDecimalString } from '@wahidiyah/shared';
 import { CircleCheck, Lock } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Badge,
   Button,
@@ -21,6 +22,7 @@ import { useAuth } from '../../app/auth/AuthContext';
 import {
   cashFlowSummary,
   closeCashSession,
+  currentSessionStatus,
   listCashSessions,
   openCashSession,
   submitCashCount,
@@ -49,17 +51,24 @@ export function SessionPage() {
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [salesOpen, setSalesOpen] = useState(false);
 
   const beginRequest = useLatestRequest();
 
   const load = useCallback(async () => {
     if (!orgId) return;
     const isCurrent = beginRequest();
-    const [s, f] = await Promise.all([listCashSessions(orgId), cashFlowSummary(orgId, null)]);
+    const [s, f, st] = await Promise.all([
+      listCashSessions(orgId),
+      cashFlowSummary(orgId, null),
+      currentSessionStatus(orgId),
+    ]);
     if (!isCurrent()) return;
     if (!s.ok) return setState({ phase: 'error', message: s.message });
     if (!f.ok) return setState({ phase: 'error', message: f.message });
     setState({ phase: 'ready', sessions: s.sessions, flow: f.flow });
+    // Hanya petunjuk tampilan; database tetap menolak tutup kas selama sesi penjualan aktif.
+    setSalesOpen(st.ok && Boolean(st.salesSessionId));
     const open = s.sessions.find((x) => x.status === 'open');
     setCounted(open?.counted_cash != null ? priceToMinor(open.counted_cash) : 0);
   }, [orgId, beginRequest]);
@@ -172,9 +181,18 @@ export function SessionPage() {
                 )}
                 {isSuperAdmin ? (
                   <div>
+                    {salesOpen ? (
+                      <p className="mb-2 text-caption text-warning">
+                        Sesi penjualan masih terbuka.{' '}
+                        <Link to="/keuangan/sesi-penjualan" className="underline">
+                          Tutup sesi penjualan
+                        </Link>{' '}
+                        sebelum menutup kas.
+                      </p>
+                    ) : null}
                     <Button
                       variant="destructive"
-                      disabled={!hasCount}
+                      disabled={!hasCount || salesOpen}
                       onClick={() => setConfirming(true)}
                     >
                       Mulai Tutup Kas

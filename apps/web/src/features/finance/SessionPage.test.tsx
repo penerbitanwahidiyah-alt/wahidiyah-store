@@ -15,6 +15,7 @@ const cashFlowSummary = vi.fn();
 const submitCashCount = vi.fn();
 const closeCashSession = vi.fn();
 const openCashSession = vi.fn();
+const currentSessionStatus = vi.fn();
 
 vi.mock('../../services/finance', () => ({
   listCashSessions: (...a: unknown[]) => listCashSessions(...a),
@@ -22,6 +23,7 @@ vi.mock('../../services/finance', () => ({
   submitCashCount: (...a: unknown[]) => submitCashCount(...a),
   closeCashSession: (...a: unknown[]) => closeCashSession(...a),
   openCashSession: (...a: unknown[]) => openCashSession(...a),
+  currentSessionStatus: (...a: unknown[]) => currentSessionStatus(...a),
 }));
 
 import { differenceLabel } from './difference';
@@ -54,6 +56,12 @@ beforeEach(() => {
   submitCashCount.mockResolvedValue({ ok: true });
   closeCashSession.mockResolvedValue({ ok: true });
   openCashSession.mockResolvedValue({ ok: true });
+  currentSessionStatus.mockResolvedValue({
+    ok: true,
+    status: 'open',
+    openedAt: null,
+    salesSessionId: null,
+  });
 });
 
 const render = (ctx = superAdminCtx) =>
@@ -68,6 +76,22 @@ describe('differenceLabel', () => {
 });
 
 describe('SessionPage (W-14b)', () => {
+  it('sesi penjualan masih terbuka: tutup kas nonaktif walau uang fisik sudah diinput', async () => {
+    listCashSessions.mockResolvedValue({
+      ok: true,
+      sessions: [session({ counted_cash: 965001 })],
+    });
+    currentSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'open',
+      openedAt: null,
+      salesSessionId: 'ss1',
+    });
+    render();
+    expect(await screen.findByText(/Sesi penjualan masih terbuka/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mulai Tutup Kas' })).toBeDisabled();
+  });
+
   it('sesi terbuka: saldo sistem tampil; tutup kas nonaktif sampai uang fisik diinput', async () => {
     render();
     expect(await screen.findByTestId('system-balance')).toHaveTextContent('Rp965.001');

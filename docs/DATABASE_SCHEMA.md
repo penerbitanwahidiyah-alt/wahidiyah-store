@@ -224,6 +224,21 @@ Check tanda: `stock_in`, `void_return` → delta > 0; `stock_out`, `sale` → de
 
 **Partial unique index**: satu sesi `open` per organisasi: `unique (organization_id) where status = 'open'`. Check: `status = 'closed'` ⇒ `counted_cash`, `closed_by`, `closed_at`, `system_balance_at_close`, `difference` not null. Saldo awal sesi pertama = 0; selanjutnya = `counted_cash` sesi tertutup sebelumnya `[A-2]`.
 
+### 4.7b `sales_sessions` (Milestone 14)
+
+Satu sesi kas memiliki banyak sesi penjualan.
+
+| Kolom | Tipe | Constraint |
+|---|---|---|
+| `id` | uuid | **PK** |
+| `organization_id` | uuid | FK, not null |
+| `cash_session_id` | uuid | not null; FK komposit `(cash_session_id, organization_id)` |
+| `status` | sales_session_status (`open`, `closed`) | not null default `open` |
+| `opened_by`, `opened_at` | uuid, timestamptz | not null |
+| `closed_by`, `closed_at` | uuid, timestamptz | not null hanya bila `closed` (check) |
+
+**Partial unique index** `sales_sessions_one_open_key`: satu sesi terbuka per organisasi. Trigger: hanya dibuat terbuka di bawah kas terbuka, hanya transisi `open` → `closed`, tanpa `DELETE`/`TRUNCATE`; kas tidak dapat ditutup selama sesi penjualan terbuka.
+
 ### 4.7a `receipt_counters`
 
 `(organization_id PK FK, last_no integer not null default 0)`. Dipakai fungsi pembuat nomor struk, dikunci per baris agar nomor tidak bertabrakan.
@@ -235,6 +250,7 @@ Check tanda: `stock_in`, `void_return` → delta > 0; `stock_out`, `sale` → de
 | `id` | uuid | **PK** |
 | `organization_id` | uuid | FK, not null |
 | `cash_session_id` | uuid | FK, not null |
+| `sales_session_id` | uuid | null hanya untuk data sebelum M14; wajib untuk insert baru (trigger); FK komposit `(sales_session_id, cash_session_id, organization_id)` (M14) |
 | `receipt_no` | text | not null; unique `(organization_id, receipt_no)` |
 | `idempotency_key` | uuid | not null; **unique** `(organization_id, idempotency_key)` `[POS-9]` |
 | `status` | tx_status | not null default `completed` |
@@ -341,6 +357,7 @@ Ditulis hanya oleh fungsi `SECURITY DEFINER` dan trigger. Tidak ada kebijakan `I
 | `cash_transactions` | `(organization_id, occurred_on)`; `(cash_session_id)`; unique `(reverses_id) where reverses_id is not null`; `(transaction_id)` | Laporan kas dan pembalikan |
 | `cash_transaction_allocations` | `(fund_source_id)`; `(cash_transaction_id)` | Saldo sumber dana |
 | `cash_sessions` | partial unique `(organization_id) where status='open'`; `(organization_id, opened_at desc)` | Satu sesi terbuka per organisasi |
+| `sales_sessions` | partial unique `(organization_id) where status='open'`; `(organization_id, opened_at desc)`; `(cash_session_id)`; `transactions (sales_session_id)` | Satu sesi terbuka, riwayat, laporan |
 | `audit_logs` | `(created_at desc)`; `(entity_type, entity_id)`; `(actor_id, created_at desc)` | Penelusuran |
 
 Setiap kolom FK yang dipakai RLS atau filter diberi indeks. Kebijakan RLS memakai pola `(select auth.uid())` agar dievaluasi sekali per kueri.
@@ -405,6 +422,7 @@ RLS **diaktifkan dan di-`FORCE`** pada semua tabel. Tanpa kebijakan = tanpa akse
 | `stock_movements` | `can_view_org` | Tidak (RPC) |
 | `transactions`, `transaction_items` | `can_view_org` | Tidak (RPC) |
 | `cash_sessions` | `can_see_finance(org)` atau `has_perm(org,'cash.count')`; kasir hanya mengetahui status lewat `current_session_status` (tanpa saldo) | Tidak (RPC) |
+| `sales_sessions` | `can_see_finance(org)`, `cash.count`, atau `report.view` | Tidak (RPC) |
 | `cash_transactions`, `cash_transaction_allocations` | `can_see_finance(org)` (alokasi mengikuti header yang terlihat) | Tidak (RPC); append-only |
 | `fund_sources` | dana organisasi: `can_see_finance(org)`; dana bersama: pengguna dengan `can_see_finance` di organisasi mana pun | Tidak |
 | `expense_categories` | semua pengguna terautentikasi aktif | Super Admin |

@@ -74,15 +74,26 @@ export async function listFundBalances(
 
 export async function currentSessionStatus(
   organizationId: string,
-): Promise<Loaded<{ status: 'open' | 'closed'; openedAt: string | null }>> {
+): Promise<
+  Loaded<{ status: 'open' | 'closed'; openedAt: string | null; salesSessionId: string | null }>
+> {
   const sb = getSupabase();
   if (!sb) return { ok: false, message: NOT_CONFIGURED };
   const { data, error } = await sb.rpc('current_session_status', {
     p_organization_id: organizationId,
   });
   if (error) return { ok: false, message: messageForAppError({ message: error.message }) };
-  const r = data as { status: 'open' | 'closed'; opened_at: string | null };
-  return { ok: true, status: r.status, openedAt: r.opened_at };
+  const r = data as {
+    status: 'open' | 'closed';
+    opened_at: string | null;
+    sales_session_id?: string | null;
+  };
+  return {
+    ok: true,
+    status: r.status,
+    openedAt: r.opened_at,
+    salesSessionId: r.sales_session_id ?? null,
+  };
 }
 
 export async function openCashSession(organizationId: string): Promise<ActionResult> {

@@ -42,7 +42,7 @@ const sell = (org: string, sub: string, items: unknown, received: number) =>
   call<{ r: { transaction_id: string } }>(
     db,
     sub,
-    'select public.create_sale($1,$2,$3::jsonb,$4,null) as r',
+    "select public.create_sale($1,$2,$3::jsonb,$4,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid) as r",
     [org, uid(), JSON.stringify(items), received],
   ).then((x) => x[0]!.r);
 
@@ -69,7 +69,9 @@ beforeAll(async () => {
   for (const p of [kopi, teh, kopiB])
     await call(db, users.SA, `select public.adjust_stock($1,'stock_in',50,'Stok awal')`, [p]);
   await call(db, users.SA, 'select public.open_cash_session($1)', [btwp]);
+  await call(db, users.SA, 'select public.open_sales_session($1)', [btwp]);
   await call(db, users.SA, 'select public.open_cash_session($1)', [buwp]);
+  await call(db, users.SA, 'select public.open_sales_session($1)', [buwp]);
   // BTWP: dua penjualan selesai + satu dibatalkan
   await sell(
     btwp,

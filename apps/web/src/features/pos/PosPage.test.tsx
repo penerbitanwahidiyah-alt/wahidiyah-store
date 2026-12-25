@@ -85,7 +85,12 @@ beforeEach(() => {
     ],
   });
   signedImageUrls.mockResolvedValue({});
-  currentSessionStatus.mockResolvedValue({ ok: true, status: 'open', openedAt: null });
+  currentSessionStatus.mockResolvedValue({
+    ok: true,
+    status: 'open',
+    openedAt: null,
+    salesSessionId: 'ss1',
+  });
   createSale.mockResolvedValue({ ok: true, sale: sale() });
 });
 
@@ -132,10 +137,28 @@ describe('PosPage (W-03)', () => {
   });
 
   it('kas tertutup: banner, area produk terkunci, Bayar nonaktif', async () => {
-    currentSessionStatus.mockResolvedValue({ ok: true, status: 'closed', openedAt: null });
+    currentSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'closed',
+      openedAt: null,
+      salesSessionId: null,
+    });
     render();
     expect(await screen.findByRole('alert')).toHaveTextContent('Kas belum dibuka');
     expect(screen.getByRole('button', { name: /Bayar/ })).toBeDisabled();
+  });
+
+  it('kas terbuka tetapi sesi penjualan tertutup: POS terkunci dan pesan menyebut sesi penjualan', async () => {
+    currentSessionStatus.mockResolvedValue({
+      ok: true,
+      status: 'open',
+      openedAt: null,
+      salesSessionId: null,
+    });
+    render();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Sesi penjualan belum dibuka');
+    expect(screen.getByRole('button', { name: /Bayar/ })).toBeDisabled();
+    expect(createSale).not.toHaveBeenCalled();
   });
 
   it('stok kurang: kasir biasa diblokir; yang berizin dapat membayar dengan alasan wajib', async () => {
@@ -193,6 +216,7 @@ describe('PosPage (W-03)', () => {
         items: [{ product_id: 'k', quantity: 2 }],
         amountReceived: '20000.00',
         oversellReason: null,
+        salesSessionId: 'ss1',
       }),
     );
     expect(await screen.findByText('Transaksi berhasil')).toBeInTheDocument();
@@ -402,6 +426,7 @@ describe('PosPage mode Gabungan dan pergantian organisasi', () => {
       ok: true,
       status: id === ORG_B ? 'closed' : 'open',
       openedAt: null,
+      salesSessionId: id === ORG_B ? null : 'ss1',
     }));
     renderWithAuth(<PosPage />, combinedValue());
     await screen.findByText('Kopi');

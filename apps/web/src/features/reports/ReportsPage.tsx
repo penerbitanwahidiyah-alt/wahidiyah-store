@@ -1,6 +1,7 @@
 import { can, formatIDR } from '@wahidiyah/shared';
 import { Download, Printer } from 'lucide-react';
 import { useCallback, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
 import { Button, Skeleton, Table, Td, Th } from '../../components/ui';
 import { downloadCsv, toCsv } from '../../lib/csv';
@@ -173,6 +174,11 @@ export function ReportsPage() {
           <span className="text-ink-muted">· Gabungan</span>
         )}
       </h1>
+      {orgId && context && can(context, orgId, 'report.view') ? (
+        <Link to="/laporan/sesi-penjualan" className="underline">
+          Laporan Sesi Penjualan →
+        </Link>
+      ) : null}
       <div
         role="tablist"
         aria-label="Jenis laporan"

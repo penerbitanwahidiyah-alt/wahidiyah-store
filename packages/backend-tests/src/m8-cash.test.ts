@@ -52,12 +52,23 @@ const close = async (sub: string, session: string, note: string | null = null) =
       };
     }>(sub, 'select public.close_cash_session($1,$2) as r', [session, note])
   )[0]!.r;
-const sell = (sub: string, org: string, items: unknown, received: number) =>
-  q<{ r: { transaction_id: string } }>(
-    sub,
-    'select public.create_sale($1,$2,$3::jsonb,$4,null) as r',
-    [org, key(), JSON.stringify(items), received],
-  ).then((r) => r[0]!.r);
+const sell = async (sub: string, org: string, items: unknown, received: number) => {
+  // Sesi penjualan dibuka hanya selama menjual, karena kas tidak bisa ditutup selagi ia terbuka.
+  const s = (
+    await q<{ r: { session_id: string } }>(SA, 'select public.open_sales_session($1) as r', [org])
+  )[0]!.r.session_id;
+  try {
+    return (
+      await q<{ r: { transaction_id: string } }>(
+        sub,
+        'select public.create_sale($1,$2,$3::jsonb,$4,null,p_sales_session_id => $5) as r',
+        [org, key(), JSON.stringify(items), received, s],
+      )
+    )[0]!.r;
+  } finally {
+    await q(SA, 'select public.close_sales_session($1)', [s]);
+  }
+};
 const flow = async (sub: string, org: string, session: string | null = null) =>
   (
     await q<{

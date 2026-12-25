@@ -4,6 +4,15 @@ Semua perubahan penting. Versi 0.x belum dinyatakan siap produksi (lihat `docs/T
 
 ## [Belum dirilis]
 
+### Sesi Penjualan
+
+- Sesi Penjualan per organisasi di bawah Sesi Kas: buka/tutup hanya Super Admin, satu sesi aktif, dipakai bersama semua kasir. Kasir terkunci bila kas atau sesi penjualan belum dibuka; kas tidak dapat ditutup selama sesi penjualan aktif.
+- Transaksi baru menyimpan `cash_session_id` dan `sales_session_id`. Transaksi lama tetap tanpa sesi penjualan.
+- Halaman Keuangan > Sesi Penjualan dan laporan per sesi (izin `report.view`).
+- Offline: transaksi membawa sesi asalnya. Bila sesi itu sudah ditutup saat sinkron, transaksi menjadi konflik dan tidak dipindahkan ke sesi lain.
+- Migrasi `20261225000100_m14_sales_sessions.sql`. **Sinkronkan semua antrean offline sebelum menerapkannya**, lalu rilis web bersamaan.
+- Belum diverifikasi: Vitest/PGlite asli, tes komponen React, lint, typecheck penuh, dan build.
+
 ### Paket Bundling
 
 - Paket produk tetap: kelola di Produk > Paket Bundling, jual di Kasir (termasuk offline), struk, riwayat, void, dan laporan. Rincian: `docs/BUNDLING.md`.

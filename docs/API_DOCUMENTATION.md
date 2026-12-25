@@ -25,6 +25,10 @@
 | `VALIDATION_ERROR` | Input tidak valid (`details` memuat kolom) | 400 |
 | `SESSION_CLOSED` | Sesi kas organisasi tidak terbuka `[A-3]` | 409 |
 | `SESSION_ALREADY_OPEN` | Sudah ada sesi terbuka | 409 |
+| `SALES_SESSION_CLOSED` | Sesi penjualan tidak terbuka, atau sesi asal transaksi sudah ditutup (M14) | 409 |
+| `SALES_SESSION_REQUIRED` | Penjualan tanpa id sesi penjualan yang dikenal (M14) | 409 |
+| `SALES_SESSION_ALREADY_OPEN` | Sudah ada sesi penjualan terbuka (M14) | 409 |
+| `SALES_SESSION_OPEN` | Kas tidak dapat ditutup karena sesi penjualan masih terbuka (M14) | 409 |
 | `INSUFFICIENT_STOCK` | Stok kurang dan tidak ada izin oversell | 409 |
 | `OVERSELL_REASON_REQUIRED` | Oversell tanpa alasan | 400 |
 | `PRODUCT_INACTIVE` | Produk nonaktif atau bukan milik organisasi | 409 |
@@ -56,6 +60,8 @@ Error `NOT_FOUND` dipakai juga untuk objek di organisasi tanpa akses, agar keber
 | **Urutan kunci** | sesi kas `FOR SHARE` → produk `FOR UPDATE` berurutan `id` → (FK) sumber dana. `void_sale` memakai urutan yang sama (lihat 2.2) |
 | **Nomor struk** | `{KODE}-{nomor 5 digit}` per organisasi, tanpa celah (UPSERT pada `receipt_counters` dalam transaksi yang sama) |
 | **Error** | `UNAUTHENTICATED`, `NOT_FOUND`, `FORBIDDEN`, `VALIDATION_ERROR`, `CONFLICT`, `SESSION_CLOSED`, `PRODUCT_INACTIVE` (nonaktif, bukan milik organisasi, atau tidak dikenal), `INSUFFICIENT_STOCK`, `OVERSELL_REASON_REQUIRED`, `PAYMENT_INSUFFICIENT` |
+
+**Perubahan Milestone 14 (menggantikan bagian terkait di atas):** parameter ke-9 `p_sales_session_id uuid` wajib untuk penjualan baru (default `null` ditolak); output memuat `cash_session_id` dan `sales_session_id`. Server tidak pernah memindahkan penjualan ke sesi lain. Urutan kunci: sesi kas `FOR SHARE` → sesi penjualan `FOR SHARE` → paket → produk. Kirim ulang dengan kunci idempotensi yang sudah diterima tetap berhasil walau sesi sudah ditutup. Error tambahan: `SALES_SESSION_CLOSED` (detail `original_session` bila sesi asal sudah ditutup), `SALES_SESSION_REQUIRED` (detail `unknown_session` bila id tidak dikenal).
 
 ### 2.2 `void_sale` — POS-13, BR-13 `[A-4, Q-3, D-013]` (Milestone 6)
 
@@ -167,6 +173,23 @@ Error `NOT_FOUND` dipakai juga untuk objek di organisasi tanpa akses, agar keber
 | **Otorisasi** | **Hanya Super Admin** |
 | **Perilaku** | `system_balance = opening + Σ masuk − Σ keluar`; `difference = counted − system`; bila ≠ 0, membuat header `count_adjustment` dengan alokasi ke `cash_variance` organisasi; mengisi kolom penutupan; audit log |
 | **Error** | `FORBIDDEN`, `NOT_FOUND`, `COUNT_REQUIRED` |
+
+### 2.9a Sesi Penjualan (Milestone 14)
+
+Urutan operasional: buka kas → buka sesi penjualan → jual → tutup sesi penjualan → tutup kas.
+
+| Fungsi | Input | Output | Otorisasi | Error |
+|---|---|---|---|---|
+| `open_sales_session` | `p_organization_id uuid` | `{session_id, organization_id, cash_session_id, opened_at}` | Hanya Super Admin | `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `SESSION_CLOSED`, `SALES_SESSION_ALREADY_OPEN` |
+| `close_sales_session` | `p_session_id uuid` | `{session_id, cash_session_id, closed_at}` | Hanya Super Admin | `UNAUTHENTICATED`, `FORBIDDEN`, `NOT_FOUND`, `SALES_SESSION_CLOSED` |
+| `report_sales_session` | `p_session_id uuid` | `{session, summary, transactions, cashiers}` | `report.view` | `UNAUTHENTICATED`, `NOT_FOUND`, `FORBIDDEN` |
+
+- `close_sales_session` mengambil `FOR UPDATE`, sehingga menunggu penjualan yang sedang berjalan.
+- `close_cash_session` kini juga menolak dengan `SALES_SESSION_OPEN`.
+- `current_session_status` menambah `sales_status`, `sales_session_id`, `sales_opened_at`.
+- View `v_sales_sessions` (invoker) untuk riwayat; `v_transactions` menambah `sales_session_id`.
+- `void_sale` tidak berubah: pembatalan tidak bergantung pada status sesi penjualan.
+- Aksi audit: `sales_session.open`, `sales_session.close`.
 
 ### 2.10 `set_member_access` — AUTH-3 `[D-001]`
 
@@ -284,6 +307,8 @@ Respons selalu menyertakan `updated_at` (waktu server) untuk keterangan "Diperba
 | `record_income`, `record_expense`, `reverse_cash_transaction` | Ya | `finance.record` |
 | `open_cash_session`, `close_cash_session` | Ya | Tidak |
 | `submit_cash_count` | Ya | `cash.count` |
+| `open_sales_session`, `close_sales_session` | Ya | Tidak |
+| `report_sales_session` | Ya | `report.view` |
 | `set_member_access`, `set_visibility`, `check_integrity` | Ya | Tidak |
 | `report_*` | Ya (gabungan juga) | `report.view` (+ `finance.view` untuk bagian keuangan) |
 | `public_*` | — | Tanpa login (`anon`) |

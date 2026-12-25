@@ -60,13 +60,11 @@ const sale = async (
   opts: { key?: string; reason?: string | null } = {},
 ) =>
   (
-    await q<{ r: Sale }>(sub, 'select public.create_sale($1,$2,$3::jsonb,$4,$5) as r', [
-      org,
-      opts.key ?? key(),
-      JSON.stringify(items),
-      received,
-      opts.reason ?? null,
-    ])
+    await q<{ r: Sale }>(
+      sub,
+      "select public.create_sale($1,$2,$3::jsonb,$4,$5, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid) as r",
+      [org, opts.key ?? key(), JSON.stringify(items), received, opts.reason ?? null],
+    )
   )[0]!.r;
 const voidSale = async (sub: string, id: string, reason = 'Salah input kasir') =>
   (
@@ -146,7 +144,9 @@ beforeAll(async () => {
   gratis = await mk(btwp, 'Gratisan', 0);
   kopiB = await mk(buwp, 'Kopi BUWP', 5000);
   await q(SA, 'select public.open_cash_session($1)', [btwp]);
+  await q(SA, 'select public.open_sales_session($1)', [btwp]);
   await q(SA, 'select public.open_cash_session($1)', [buwp]);
+  await q(SA, 'select public.open_sales_session($1)', [buwp]);
   await adjust(kopi, 10);
   await adjust(teh, 3);
   await adjust(mati, 5);
@@ -322,10 +322,11 @@ describe('create_sale: penjualan tunai (POS-3, POS-4, POS-5, POS-6, POS-7)', () 
     ).toMatch(/VALIDATION_ERROR/);
     expect(
       await expectDbError(
-        q(KAS, `select public.create_sale($1,null,$2::jsonb,10000,null)`, [
-          btwp,
-          JSON.stringify([{ product_id: kopi, quantity: 1 }]),
-        ]),
+        q(
+          KAS,
+          `select public.create_sale($1,null,$2::jsonb,10000,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)`,
+          [btwp, JSON.stringify([{ product_id: kopi, quantity: 1 }])],
+        ),
       ),
     ).toMatch(/VALIDATION_ERROR/);
   });
@@ -482,6 +483,10 @@ describe('idempotency (POS-9)', () => {
     const k = key();
     const a = await sale(KAS, btwp, [{ product_id: teh, quantity: 1 }], 5000, { key: k });
     await db.query(
+      `update public.sales_sessions set status='closed', closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
+      [btwp, SA],
+    );
+    await db.query(
       `update public.cash_sessions set status='closed', counted_cash=0, counted_by=$2, counted_at=now(), system_balance_at_close=0, difference=0, closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
       [btwp, SA],
     );
@@ -495,6 +500,7 @@ describe('idempotency (POS-9)', () => {
       `update public.cash_sessions set status='open', closed_by=null, closed_at=null where id=(select id from public.cash_sessions where organization_id=$1 and status='closed' order by closed_at desc limit 1)`,
       [btwp],
     );
+    await q(SA, 'select public.open_sales_session($1)', [btwp]);
   });
 });
 
@@ -514,17 +520,20 @@ describe('otorisasi dan sesi kas (POS-10)', () => {
     expect(
       await expectDbError(
         as(db, { role: 'anon' }, (tx) =>
-          tx.query('select public.create_sale($1,$2,$3::jsonb,5000,null)', [
-            btwp,
-            key(),
-            JSON.stringify(items()),
-          ]),
+          tx.query(
+            "select public.create_sale($1,$2,$3::jsonb,5000,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+            [btwp, key(), JSON.stringify(items())],
+          ),
         ),
       ),
     ).toMatch(/permission denied/i);
   });
 
   it('sesi kas tertutup menolak penjualan baru tanpa efek samping', async () => {
+    await db.query(
+      `update public.sales_sessions set status='closed', closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
+      [btwp, SA],
+    );
     await db.query(
       `update public.cash_sessions set status='closed', counted_cash=0, counted_by=$2, counted_at=now(), system_balance_at_close=0, difference=0, closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
       [btwp, SA],
@@ -536,6 +545,7 @@ describe('otorisasi dan sesi kas (POS-10)', () => {
       `update public.cash_sessions set status='open', closed_by=null, closed_at=null where id=(select id from public.cash_sessions where organization_id=$1 and status='closed' order by closed_at desc limit 1)`,
       [btwp],
     );
+    await q(SA, 'select public.open_sales_session($1)', [btwp]);
   });
 
   it('nomor struk per organisasi berdiri sendiri', async () => {
@@ -661,6 +671,10 @@ describe('void_sale (POS-13, BR-13, Q-3, D-013)', () => {
   it('sesi kas tertutup menolak pembatalan', async () => {
     const s = await sale(KAS, btwp, [{ product_id: teh, quantity: 1 }], 5000);
     await db.query(
+      `update public.sales_sessions set status='closed', closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
+      [btwp, SA],
+    );
+    await db.query(
       `update public.cash_sessions set status='closed', counted_cash=0, counted_by=$2, counted_at=now(), system_balance_at_close=0, difference=0, closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
       [btwp, SA],
     );
@@ -669,15 +683,21 @@ describe('void_sale (POS-13, BR-13, Q-3, D-013)', () => {
       `update public.cash_sessions set status='open', closed_by=null, closed_at=null where id=(select id from public.cash_sessions where organization_id=$1 and status='closed' order by closed_at desc limit 1)`,
       [btwp],
     );
+    await q(SA, 'select public.open_sales_session($1)', [btwp]);
   });
 
   it('Q-3: transaksi dari sesi yang sudah ditutup hanya dapat dibatalkan Super Admin', async () => {
     const s = await sale(KAS, btwp, [{ product_id: teh, quantity: 1 }], 5000);
     await db.query(
+      `update public.sales_sessions set status='closed', closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
+      [btwp, SA],
+    );
+    await db.query(
       `update public.cash_sessions set status='closed', counted_cash=0, counted_by=$2, counted_at=now(), system_balance_at_close=0, difference=0, closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
       [btwp, SA],
     );
     await q(SA, 'select public.open_cash_session($1)', [btwp]);
+    await q(SA, 'select public.open_sales_session($1)', [btwp]);
     expect(await expectDbError(voidSale(KAS_VOID, s.transaction_id))).toMatch(/SESSION_CLOSED/);
     const ok = await voidSale(SA, s.transaction_id, 'Koreksi oleh Super Admin');
     expect(ok.void_cash_transaction_id).toBeTruthy();
@@ -812,8 +832,8 @@ describe('integritas tabel dan hak akses', () => {
     return db.transaction(async (tx) => {
       const id = (
         await tx.query<{ id: string }>(
-          `insert into public.transactions (organization_id, cash_session_id, receipt_no, idempotency_key, status, total_amount, amount_received, change_amount, has_oversell, oversell_reason, created_by)
-         values ($1,$2,$3,gen_random_uuid(),$4::public.tx_status,$5,$6,$7,$8,$9,$10) returning id`,
+          `insert into public.transactions (organization_id, cash_session_id, sales_session_id, receipt_no, idempotency_key, status, total_amount, amount_received, change_amount, has_oversell, oversell_reason, created_by)
+         values ($1,$2,(select id from public.sales_sessions where organization_id=$1 and status='open'),$3,gen_random_uuid(),$4::public.tx_status,$5,$6,$7,$8,$9,$10) returning id`,
           [
             btwp,
             session,
@@ -896,7 +916,7 @@ describe('integritas tabel dan hak akses', () => {
     ).id;
     const ins = (session: string, idem: string, receipt: string, org = btwp) =>
       db.query(
-        `insert into public.transactions (organization_id, cash_session_id, receipt_no, idempotency_key, total_amount, amount_received, change_amount, created_by) values ($1,$2,$3,$4,1000,1000,0,$5)`,
+        `insert into public.transactions (organization_id, cash_session_id, sales_session_id, receipt_no, idempotency_key, total_amount, amount_received, change_amount, created_by) values ($1,$2,(select id from public.sales_sessions where organization_id=$1 and status='open'),$3,$4,1000,1000,0,$5)`,
         [org, session, receipt, idem, SA],
       );
     expect(await expectDbError(ins(t.cash_session_id, t.idempotency_key, 'UNIK-1'))).toMatch(

@@ -20,7 +20,12 @@ vi.mock('../../services/products', () => ({
   signedImageUrls: vi.fn(async () => ({})),
 }));
 vi.mock('../../services/finance', () => ({
-  currentSessionStatus: vi.fn(async () => ({ ok: true, status: 'open', openedAt: null })),
+  currentSessionStatus: vi.fn(async () => ({
+    ok: true,
+    status: 'open',
+    openedAt: null,
+    salesSessionId: 'ss1',
+  })),
 }));
 
 import { PosPage } from './PosPage';

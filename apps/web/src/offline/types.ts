@@ -10,6 +10,8 @@ export type ConflictType =
   | 'bundle_changed'
   | 'bundle_inactive'
   | 'session_closed'
+  | 'sales_session_closed'
+  | 'sales_session_missing'
   | 'forbidden'
   | 'other';
 
@@ -85,6 +87,8 @@ export interface LocalCashSessionSnapshot {
   status: 'open' | 'closed';
   opened_at: string | null;
   session_id: string | null;
+  /** string = terbuka, null = tertutup, undefined = snapshot lama (belum diketahui). */
+  sales_session_id?: string | null;
   synced_at: string;
 }
 
@@ -111,6 +115,8 @@ export interface LocalSaleTransaction {
   org_code: string;
   user_id: string;
   cashier_name: string | null;
+  /** Sesi penjualan saat dibuat; tidak pernah diubah. Kosong pada antrean sebelum fitur ini. */
+  sales_session_id?: string | null;
   total_minor: MinorUnits;
   received_minor: MinorUnits;
   change_minor: MinorUnits;

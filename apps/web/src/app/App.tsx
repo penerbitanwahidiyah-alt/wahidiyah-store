@@ -12,6 +12,8 @@ import { ExpensesPage } from '../features/finance/ExpensesPage';
 import { FinanceOverviewPage } from '../features/finance/FinanceOverviewPage';
 import { FundsPage } from '../features/finance/FundsPage';
 import { IncomePage } from '../features/finance/IncomePage';
+import { SalesSessionPage } from '../features/sales-sessions/SalesSessionPage';
+import { SalesSessionReportPage } from '../features/sales-sessions/SalesSessionReportPage';
 import { PosPage } from '../features/pos/PosPage';
 import { BundlesPage } from '../features/bundles/BundlesPage';
 import { TransactionDetailPage } from '../features/transactions/TransactionDetailPage';
@@ -220,6 +222,14 @@ export function App() {
             }
           />
           <Route
+            path="/keuangan/sesi-penjualan"
+            element={
+              <RequireMenu menu="keuangan">
+                <SalesSessionPage />
+              </RequireMenu>
+            }
+          />
+          <Route
             path="/keuangan/sumber-dana"
             element={
               <RequireMenu menu="keuangan">
@@ -256,6 +266,22 @@ export function App() {
             element={
               <RequireMenu menu="laporan">
                 <ReportsPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/laporan/sesi-penjualan"
+            element={
+              <RequireMenu menu="laporan">
+                <SalesSessionReportPage />
+              </RequireMenu>
+            }
+          />
+          <Route
+            path="/laporan/sesi-penjualan/:id"
+            element={
+              <RequireMenu menu="laporan">
+                <SalesSessionReportPage />
               </RequireMenu>
             }
           />

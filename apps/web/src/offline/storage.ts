@@ -90,6 +90,7 @@ export interface CreateLocalSaleInput {
   orgCode: string;
   userId: string;
   cashierName: string | null;
+  salesSessionId?: string | null;
   items: Array<{
     productId: string;
     productName: string;
@@ -189,6 +190,7 @@ export async function saveSaleAtomically(input: CreateLocalSaleInput): Promise<S
     org_code: input.orgCode,
     user_id: input.userId,
     cashier_name: input.cashierName,
+    sales_session_id: input.salesSessionId ?? null,
     total_minor: totalMinor,
     received_minor: input.receivedMinor,
     change_minor: changeMinor,

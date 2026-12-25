@@ -64,7 +64,7 @@ const sell = async (
   (
     await q<{ r: Sale }>(
       opts.sub ?? KAS,
-      'select public.create_sale($1,$2,$3::jsonb,$4,$5,null,null,$6) as r',
+      "select public.create_sale($1,$2,$3::jsonb,$4,$5,null,null,$6, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid) as r",
       [
         btwp,
         opts.key ?? nextKey(),
@@ -157,6 +157,7 @@ beforeAll(async () => {
   mati = await mk(btwp, 'Menu Lama', 5000, false);
   kopiB = await mk(buwp, 'Kopi BUWP', 5000);
   await q(SA, 'select public.open_cash_session($1)', [btwp]);
+  await q(SA, 'select public.open_sales_session($1)', [btwp]);
   await setStock(nasi, 20);
   await setStock(esteh, 8);
   await setStock(kerupuk, 50);

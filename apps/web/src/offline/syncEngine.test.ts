@@ -31,10 +31,38 @@ beforeEach(() => {
   Object.defineProperty(navigator, 'onLine', { value: true, configurable: true });
   listSaleProducts.mockResolvedValue({ ok: true, products: [] });
   listCategories.mockResolvedValue({ ok: true, categories: [] });
-  currentSessionStatus.mockResolvedValue({ ok: true, status: 'open', openedAt: null });
+  currentSessionStatus.mockResolvedValue({
+    ok: true,
+    status: 'open',
+    openedAt: null,
+    salesSessionId: 'ss-baru',
+  });
 });
 
 describe('syncEngine (Phase 4)', () => {
+  it('mengirim sesi penjualan asal transaksi, bukan sesi yang sedang aktif', async () => {
+    const saved = await saveSaleAtomically({
+      organizationId: ORG_A,
+      orgCode: 'BTWP',
+      userId: USER_1,
+      cashierName: 'Kasir Uji',
+      salesSessionId: 'ss-lama',
+      items: [{ productId: 'p1', productName: 'Kopi', unitPriceMinor: 500000, quantity: 1 }],
+      receivedMinor: 500000,
+      hasOversell: false,
+      oversellReason: null,
+    });
+    if (!saved.ok) throw new Error('gagal menyimpan');
+    createSale.mockResolvedValueOnce({
+      ok: false,
+      message: 'SALES_SESSION_CLOSED',
+      errorCode: 'SALES_SESSION_CLOSED',
+      definitive: true,
+    });
+    await runSyncCycle({ userId: USER_1, organizationIds: [ORG_A] });
+    expect(createSale).toHaveBeenCalledWith(expect.objectContaining({ salesSessionId: 'ss-lama' }));
+  });
+
   it('syncs pending offline transactions idempotently and marks them synced', async () => {
     const saved = await saveSaleAtomically({
       organizationId: ORG_A,

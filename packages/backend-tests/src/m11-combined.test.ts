@@ -56,17 +56,21 @@ beforeAll(async () => {
   for (const p of [kopi, kopiB])
     await call(db, users.SA, `select public.adjust_stock($1,'stock_in',50,'Stok awal')`, [p]);
   await call(db, users.SA, 'select public.open_cash_session($1)', [btwp]);
+  await call(db, users.SA, 'select public.open_sales_session($1)', [btwp]);
   await call(db, users.SA, 'select public.open_cash_session($1)', [buwp]);
-  await call(db, users.KAS, 'select public.create_sale($1,$2,$3::jsonb,10000,null)', [
-    btwp,
-    uid(),
-    JSON.stringify([{ product_id: kopi, quantity: 1 }]),
-  ]); // 7.500
-  await call(db, users.REP_B, 'select public.create_sale($1,$2,$3::jsonb,10000,null)', [
-    buwp,
-    uid(),
-    JSON.stringify([{ product_id: kopiB, quantity: 2 }]),
-  ]); // 10.000
+  await call(db, users.SA, 'select public.open_sales_session($1)', [buwp]);
+  await call(
+    db,
+    users.KAS,
+    "select public.create_sale($1,$2,$3::jsonb,10000,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+    [btwp, uid(), JSON.stringify([{ product_id: kopi, quantity: 1 }])],
+  ); // 7.500
+  await call(
+    db,
+    users.REP_B,
+    "select public.create_sale($1,$2,$3::jsonb,10000,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+    [buwp, uid(), JSON.stringify([{ product_id: kopiB, quantity: 2 }])],
+  ); // 10.000
 });
 
 describe('kolom can_view_combined dan can_use_combined', () => {
@@ -188,11 +192,12 @@ describe('dashboard_summary mode Gabungan', () => {
     ).toMatch(/FORBIDDEN/);
     expect(
       await expectDbError(
-        call(db, w.users.KAS, 'select public.create_sale($1,$2,$3::jsonb,10000,null)', [
-          w.buwp,
-          uid(),
-          JSON.stringify([]),
-        ]),
+        call(
+          db,
+          w.users.KAS,
+          "select public.create_sale($1,$2,$3::jsonb,10000,null, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+          [w.buwp, uid(), JSON.stringify([])],
+        ),
       ),
     ).toMatch(/NOT_FOUND/);
   });

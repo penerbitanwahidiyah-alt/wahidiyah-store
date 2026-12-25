@@ -120,8 +120,8 @@ async function mkTxn(
   const product = fixtureProducts[orgId]!;
   const id = (
     await client.query<{ id: string }>(
-      `insert into public.transactions (organization_id, cash_session_id, receipt_no, idempotency_key, total_amount, amount_received, change_amount, created_by)
-       values ($1,$2,$3,gen_random_uuid(),$4,$4,0,$5) returning id`,
+      `insert into public.transactions (organization_id, cash_session_id, sales_session_id, receipt_no, idempotency_key, total_amount, amount_received, change_amount, created_by)
+       values ($1,$2,(select id from public.sales_sessions where organization_id=$1 and status='open'),$3,gen_random_uuid(),$4,$4,0,$5) returning id`,
       [orgId, session, `FIX-${++receiptSeq}`, amount, SA],
     )
   ).rows[0]!.id;
@@ -132,26 +132,46 @@ async function mkTxn(
   );
   return id;
 }
+/** Insert transaksi butuh sesi penjualan terbuka: buka sementara bila belum ada. */
+async function withSalesSession<T>(orgId: string, fn: () => Promise<T>): Promise<T> {
+  await db.query(
+    `insert into public.sales_sessions (organization_id, cash_session_id, opened_by)
+     select c.organization_id, c.id, $2 from public.cash_sessions c
+      where c.organization_id=$1 and c.status='open'
+        and not exists (select 1 from public.sales_sessions s where s.organization_id=$1 and s.status='open')`,
+    [orgId, SA],
+  );
+  try {
+    return await fn();
+  } finally {
+    await db.query(
+      `update public.sales_sessions set status='closed', closed_by=$2, closed_at=now() where organization_id=$1 and status='open'`,
+      [orgId, SA],
+    );
+  }
+}
 /** Fixture penjualan lewat superuser: hasil penjualan masuk ke sumber dana sales_proceeds. */
 async function seedSale(orgId: string, orgCode: 'BTWP' | 'BUWP', amount: number): Promise<string> {
   const sales = await fund(orgCode, 'sales_proceeds');
   const session = await sessionId(orgId);
   await fixtureProduct(orgId);
-  return db.transaction(async (tx) => {
-    const txn = await mkTxn(tx, orgId, amount, session);
-    const ct = (
-      await tx.query<{ id: string }>(
-        `insert into public.cash_transactions (organization_id,cash_session_id,kind,direction,amount,occurred_on,transaction_id,created_by)
+  return withSalesSession(orgId, () =>
+    db.transaction(async (tx) => {
+      const txn = await mkTxn(tx, orgId, amount, session);
+      const ct = (
+        await tx.query<{ id: string }>(
+          `insert into public.cash_transactions (organization_id,cash_session_id,kind,direction,amount,occurred_on,transaction_id,created_by)
        values ($1,$2,'sale','in',$3,current_date,$4,$5) returning id`,
-        [orgId, session, amount, txn, SA],
-      )
-    ).rows[0]!.id;
-    await tx.query(
-      `insert into public.cash_transaction_allocations (cash_transaction_id,fund_source_id,amount) values ($1,$2,$3)`,
-      [ct, sales, amount],
-    );
-    return ct;
-  });
+          [orgId, session, amount, txn, SA],
+        )
+      ).rows[0]!.id;
+      await tx.query(
+        `insert into public.cash_transaction_allocations (cash_transaction_id,fund_source_id,amount) values ($1,$2,$3)`,
+        [ct, sales, amount],
+      );
+      return ct;
+    }),
+  );
 }
 const tryCommit = async (
   fn: (tx: Parameters<Parameters<PGlite['transaction']>[0]>[0]) => Promise<void>,
@@ -338,7 +358,14 @@ describe('open_cash_session (hanya Super Admin)', () => {
       )
     )[0]!.s;
     expect(st.status).toBe('open');
-    expect(Object.keys(st).sort()).toEqual(['opened_at', 'session_id', 'status']);
+    expect(Object.keys(st).sort()).toEqual([
+      'opened_at',
+      'sales_opened_at',
+      'sales_session_id',
+      'sales_status',
+      'session_id',
+      'status',
+    ]);
     expect(
       await expectDbError(q(ADM_X, 'select public.current_session_status($1)', [btwp])),
     ).toMatch(/NOT_FOUND/);
@@ -859,16 +886,19 @@ describe('integritas buku besar di tingkat tabel (melewati RPC)', () => {
       kind === 'sale' ? ', transaction_id' : kind === 'expense' ? ', expense_category_id' : '';
     await fixtureProduct(btwp);
     const btwpSession = await sessionId(btwp);
-    const msg = await tryCommit(async (tx) => {
-      const txnId = kind === 'sale' ? await mkTxn(tx, btwp, 1000, btwpSession) : null;
-      const vals = kind === 'sale' ? `, '${txnId}'` : kind === 'expense' ? `, '${categoryId}'` : '';
-      const id = (await tx.query<{ id: string }>(hdr(kind, dir, 1000, vals + extra, cols))).rows[0]!
-        .id;
-      await tx.query(
-        'insert into public.cash_transaction_allocations (cash_transaction_id, fund_source_id, amount) values ($1,$2,1000)',
-        [id, f],
-      );
-    });
+    const msg = await withSalesSession(btwp, () =>
+      tryCommit(async (tx) => {
+        const txnId = kind === 'sale' ? await mkTxn(tx, btwp, 1000, btwpSession) : null;
+        const vals =
+          kind === 'sale' ? `, '${txnId}'` : kind === 'expense' ? `, '${categoryId}'` : '';
+        const id = (await tx.query<{ id: string }>(hdr(kind, dir, 1000, vals + extra, cols)))
+          .rows[0]!.id;
+        await tx.query(
+          'insert into public.cash_transaction_allocations (cash_transaction_id, fund_source_id, amount) values ($1,$2,1000)',
+          [id, f],
+        );
+      }),
+    );
     expect(msg).toMatch(/FUND_NOT_ALLOWED/);
   });
 

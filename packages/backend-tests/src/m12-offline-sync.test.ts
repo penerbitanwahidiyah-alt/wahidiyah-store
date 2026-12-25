@@ -49,6 +49,7 @@ beforeAll(async () => {
     ['pos.sell', 'pos.oversell'],
   ]);
   await q(SA, 'select public.open_cash_session($1)', [btwp]);
+  await q(SA, 'select public.open_sales_session($1)', [btwp]);
 
   kopi = (
     await q<{ id: string }>(
@@ -72,16 +73,20 @@ describe('M12: Offline sync metadata, idempotency & conflict detection', () => {
           synced_at: string;
           replayed: boolean;
         };
-      }>(KAS_A, 'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8) as r', [
-        btwp,
-        key,
-        JSON.stringify([{ product_id: kopi, quantity: 1, expected_unit_price: '10000.00' }]),
-        10000,
-        null,
-        clientTs,
-        'pc-kasir-01',
-        true,
-      ])
+      }>(
+        KAS_A,
+        "select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid) as r",
+        [
+          btwp,
+          key,
+          JSON.stringify([{ product_id: kopi, quantity: 1, expected_unit_price: '10000.00' }]),
+          10000,
+          null,
+          clientTs,
+          'pc-kasir-01',
+          true,
+        ],
+      )
     )[0]!.r;
 
     expect(res.replayed).toBe(false);
@@ -98,7 +103,7 @@ describe('M12: Offline sync metadata, idempotency & conflict detection', () => {
     const replay = (
       await q<{ r: { transaction_id: string; replayed: boolean } }>(
         KAS_A,
-        'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8) as r',
+        "select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid) as r",
         [
           btwp,
           key,
@@ -124,44 +129,56 @@ describe('M12: Offline sync metadata, idempotency & conflict detection', () => {
 
   it('detects inventory conflicts when two devices sell remaining stock offline', async () => {
     // Device 1 sells 2 (stock becomes 0)
-    await q(KAS_A, 'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8)', [
-      btwp,
-      nextKey(),
-      JSON.stringify([{ product_id: kopi, quantity: 2 }]),
-      20000,
-      null,
-      new Date().toISOString(),
-      'pc-1',
-      true,
-    ]);
+    await q(
+      KAS_A,
+      "select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+      [
+        btwp,
+        nextKey(),
+        JSON.stringify([{ product_id: kopi, quantity: 2 }]),
+        20000,
+        null,
+        new Date().toISOString(),
+        'pc-1',
+        true,
+      ],
+    );
 
     // Device 2 (without oversell) tries to sync offline sale for 1 -> INSUFFICIENT_STOCK
     const errA = await expectDbError(
-      q(KAS_A, 'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8)', [
-        btwp,
-        nextKey(),
-        JSON.stringify([{ product_id: kopi, quantity: 1 }]),
-        10000,
-        null,
-        new Date().toISOString(),
-        'pc-2',
-        true,
-      ]),
+      q(
+        KAS_A,
+        "select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+        [
+          btwp,
+          nextKey(),
+          JSON.stringify([{ product_id: kopi, quantity: 1 }]),
+          10000,
+          null,
+          new Date().toISOString(),
+          'pc-2',
+          true,
+        ],
+      ),
     );
     expect(errA).toMatch(/INSUFFICIENT_STOCK/);
 
     // Device 2 (with pos.oversell but no oversell reason) -> OVERSELL_REASON_REQUIRED
     const errOv = await expectDbError(
-      q(KAS_OV, 'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8)', [
-        btwp,
-        nextKey(),
-        JSON.stringify([{ product_id: kopi, quantity: 1 }]),
-        10000,
-        null,
-        new Date().toISOString(),
-        'pc-2',
-        true,
-      ]),
+      q(
+        KAS_OV,
+        "select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+        [
+          btwp,
+          nextKey(),
+          JSON.stringify([{ product_id: kopi, quantity: 1 }]),
+          10000,
+          null,
+          new Date().toISOString(),
+          'pc-2',
+          true,
+        ],
+      ),
     );
     expect(errOv).toMatch(/OVERSELL_REASON_REQUIRED/);
 
@@ -179,27 +196,30 @@ describe('M12: Offline sync metadata, idempotency & conflict detection', () => {
     await q(SA, 'update public.products set price = 12000 where id = $1', [kopi]);
 
     const err = await expectDbError(
-      q(KAS_A, 'select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8)', [
-        btwp,
-        nextKey(),
-        JSON.stringify([{ product_id: kopi, quantity: 1, expected_unit_price: '10000.00' }]),
-        12000,
-        null,
-        new Date().toISOString(),
-        'pc-2',
-        true,
-      ]),
+      q(
+        KAS_A,
+        "select public.create_sale($1, $2, $3::jsonb, $4, $5, $6, $7, $8, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+        [
+          btwp,
+          nextKey(),
+          JSON.stringify([{ product_id: kopi, quantity: 1, expected_unit_price: '10000.00' }]),
+          12000,
+          null,
+          new Date().toISOString(),
+          'pc-2',
+          true,
+        ],
+      ),
     );
     expect(err).toMatch(/PRICE_CONFLICT/);
 
     // Rejects unauthorized org user
     const errUnauth = await expectDbError(
-      q(KAS_B, 'select public.create_sale($1, $2, $3::jsonb, $4)', [
-        btwp,
-        nextKey(),
-        JSON.stringify([{ product_id: kopi, quantity: 1 }]),
-        12000,
-      ]),
+      q(
+        KAS_B,
+        "select public.create_sale($1, $2, $3::jsonb, $4, p_sales_session_id => (public.current_session_status($1)->>'sales_session_id')::uuid)",
+        [btwp, nextKey(), JSON.stringify([{ product_id: kopi, quantity: 1 }]), 12000],
+      ),
     );
     expect(errUnauth).toMatch(/NOT_FOUND|FORBIDDEN/);
   });

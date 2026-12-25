@@ -8,6 +8,8 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'cash.open': 'Kas dibuka',
   'cash.count': 'Uang fisik diinput',
   'cash.close': 'Kas ditutup',
+  'sales_session.open': 'Sesi penjualan dibuka',
+  'sales_session.close': 'Sesi penjualan ditutup',
   'finance.income': 'Pemasukan dicatat',
   'finance.expense': 'Pengeluaran dicatat',
   'finance.reverse': 'Catatan keuangan dibalik',
