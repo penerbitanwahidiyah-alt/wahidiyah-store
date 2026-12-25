@@ -15,7 +15,7 @@ import type { FundType } from '../../services/finance';
 import { wibRangeToIso } from '../inventory/logic';
 import { cn } from '../../lib/cn';
 
-type Tab = 'penjualan' | 'keuangan' | 'inventori';
+type Tab = 'penjualan' | 'keuangan' | 'inventori'| 'sesi-penjualan';
 const rp = (n: number) => formatIDR(priceToMinor(n));
 const daysAgo = (n: number) =>
   new Date(Date.parse(`${todayWIB()}T00:00:00Z`) - n * 86_400_000).toISOString().slice(0, 10);
@@ -160,6 +160,7 @@ export function ReportsPage() {
     ['penjualan', 'Penjualan'],
     ...(canFinance ? ([['keuangan', 'Keuangan']] as Array<[Tab, string]>) : []),
     ['inventori', 'Inventori'],
+    ['sesi-penjualan', 'Sesi Penjualan'],
   ];
   const hasData =
     (tab === 'penjualan' && sales) || (tab === 'keuangan' && fin) || (tab === 'inventori' && inv);
