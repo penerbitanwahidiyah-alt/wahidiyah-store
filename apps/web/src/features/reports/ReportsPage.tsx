@@ -1,12 +1,12 @@
-import { can, formatIDR } from '@wahidiyah/shared';
+import { can, canUseCombined, formatIDR } from '@wahidiyah/shared';
 import { Download, Printer } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
 import { Button, Skeleton, Table, Td, Th } from '../../components/ui';
 import { downloadCsv, toCsv } from '../../lib/csv';
 import type { CsvCell } from '../../lib/csv';
-import { formatDateOnly, todayWIB } from '../../lib/format';
+import { formatDateOnly, formatDateTimeWIB, todayWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
 import { reportFinance, reportInventory, reportSales } from '../../services/reports';
 import type { FinanceReport, InventoryReport, SalesReport } from '../../services/reports';
@@ -14,6 +14,8 @@ import { FUND_TYPE_LABELS } from '../finance/logic';
 import type { FundType } from '../../services/finance';
 import { wibRangeToIso } from '../inventory/logic';
 import { cn } from '../../lib/cn';
+import { listSalesSessions } from '../../services/salesSessions';
+import type { SalesSessionRow } from '../../services/salesSessions';
 
 type Tab = 'penjualan' | 'keuangan' | 'inventori' | 'sesi-penjualan';
 const rp = (n: number) => formatIDR(priceToMinor(n));
@@ -68,6 +70,29 @@ function Simple({ head, rows }: { head: string[]; rows: Array<Array<string | num
 /** Laporan penjualan, keuangan, dan inventori (RPT-1..RPT-9). Gabungan hanya Super Admin; bagian keuangan butuh hak keuangan. */
 export function ReportsPage() {
   const { context, selectedOrgId: orgId } = useAuth();
+
+  const combined = !orgId && Boolean(context && canUseCombined(context));
+
+  const allowedSessionOrgIds = useMemo(
+    () =>
+      !context
+        ? []
+        : orgId
+          ? can(context, orgId, 'report.view')
+            ? [orgId]
+            : []
+          : combined
+            ? context.memberships
+                .filter((membership) => can(context, membership.organization_id, 'report.view'))
+                .map((membership) => membership.organization_id)
+            : [],
+    [context, orgId, combined],
+  );
+
+  const [sessions, setSessions] = useState<SalesSessionRow[]>([]);
+  const [sessionBusy, setSessionBusy] = useState(false);
+  const [sessionError, setSessionError] = useState<string>();
+
   const isSuper = context?.profile.role === 'super_admin';
   const org = context?.memberships.find((m) => m.organization_id === orgId);
   const canFinance = Boolean(
@@ -84,6 +109,41 @@ export function ReportsPage() {
   const [sales, setSales] = useState<SalesReport | null>(null);
   const [fin, setFin] = useState<FinanceReport | null>(null);
   const [inv, setInv] = useState<InventoryReport | null>(null);
+
+  useEffect(() => {
+    if (tab !== 'sesi-penjualan') return;
+
+    let active = true;
+
+    async function loadSessions() {
+      setSessionBusy(true);
+      setSessionError(undefined);
+
+      if (allowedSessionOrgIds.length === 0) {
+        setSessions([]);
+        setSessionBusy(false);
+        return;
+      }
+
+      const result = await listSalesSessions(allowedSessionOrgIds);
+
+      if (!active) return;
+
+      if (result.ok) {
+        setSessions(result.sessions);
+      } else {
+        setSessionError(result.message);
+      }
+
+      setSessionBusy(false);
+    }
+
+    void loadSessions();
+
+    return () => {
+      active = false;
+    };
+  }, [tab, allowedSessionOrgIds]);
 
   const run = useCallback(async () => {
     setBusy(true);
@@ -160,7 +220,9 @@ export function ReportsPage() {
     ['penjualan', 'Penjualan'],
     ...(canFinance ? ([['keuangan', 'Keuangan']] as Array<[Tab, string]>) : []),
     ['inventori', 'Inventori'],
-    ['sesi-penjualan', 'Sesi Penjualan'],
+    ...(allowedSessionOrgIds.length > 0
+      ? ([['sesi-penjualan', 'Sesi Penjualan']] as Array<[Tab, string]>)
+      : []),
   ];
   const hasData =
     (tab === 'penjualan' && sales) || (tab === 'keuangan' && fin) || (tab === 'inventori' && inv);
@@ -175,11 +237,6 @@ export function ReportsPage() {
           <span className="text-ink-muted">· Gabungan</span>
         )}
       </h1>
-      {orgId && context && can(context, orgId, 'report.view') ? (
-        <Link to="/laporan/sesi-penjualan" className="underline">
-          Laporan Sesi Penjualan →
-        </Link>
-      ) : null}
       <div
         role="tablist"
         aria-label="Jenis laporan"
@@ -202,43 +259,88 @@ export function ReportsPage() {
           </button>
         ))}
       </div>
-      <div className="filters mb-4 flex flex-wrap items-end gap-3">
-        <label className="flex flex-col gap-1 text-caption">
-          Dari tanggal
-          <input
-            type="date"
-            className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
-            value={from}
-            onChange={(e) => setFrom(e.target.value)}
-          />
-        </label>
-        <label className="flex flex-col gap-1 text-caption">
-          Sampai tanggal
-          <input
-            type="date"
-            className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
-            value={to}
-            onChange={(e) => setTo(e.target.value)}
-          />
-        </label>
-        <Button loading={busy} onClick={() => void run()}>
-          Tampilkan
-        </Button>
-        <Button variant="secondary" disabled={!hasData} onClick={exportCsv}>
-          <Download className="h-4 w-4" aria-hidden="true" />
-          Ekspor CSV
-        </Button>
-        <Button variant="secondary" disabled={!hasData} onClick={() => window.print()}>
-          <Printer className="h-4 w-4" aria-hidden="true" />
-          Cetak / PDF
-        </Button>
-      </div>
+      {tab !== 'sesi-penjualan' ? (
+        <div className="filters mb-4 flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-caption">
+            Dari tanggal
+            <input
+              type="date"
+              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+              value={from}
+              onChange={(e) => setFrom(e.target.value)}
+            />
+          </label>
+          <label className="flex flex-col gap-1 text-caption">
+            Sampai tanggal
+            <input
+              type="date"
+              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </label>
+          <Button loading={busy} onClick={() => void run()}>
+            Tampilkan
+          </Button>
+          <Button variant="secondary" disabled={!hasData} onClick={exportCsv}>
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Ekspor CSV
+          </Button>
+          <Button variant="secondary" disabled={!hasData} onClick={() => window.print()}>
+            <Printer className="h-4 w-4" aria-hidden="true" />
+            Cetak / PDF
+          </Button>
+        </div>
+      ) : null}
       {error ? (
         <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-2 text-danger">
           {error}
         </p>
       ) : null}
       {busy ? <Skeleton className="h-40" /> : null}
+
+      {tab === 'sesi-penjualan' ? (
+        sessionBusy ? (
+          <Skeleton className="h-40" />
+        ) : sessionError ? (
+          <div
+            role="alert"
+            className="rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger"
+          >
+            {sessionError}
+            <Button variant="secondary" onClick={() => setTab('penjualan')}>
+              Kembali
+            </Button>
+          </div>
+        ) : sessions.length === 0 ? (
+          <p className="text-ink-muted">Belum ada sesi penjualan.</p>
+        ) : (
+          <Table>
+            <thead>
+              <tr>
+                <Th>Dibuka</Th>
+                <Th>Ditutup</Th>
+                <Th>Laporan</Th>
+              </tr>
+            </thead>
+            <tbody>
+              {sessions.map((session) => (
+                <tr key={session.id}>
+                  <Td className="whitespace-nowrap">{formatDateTimeWIB(session.opened_at)}</Td>
+                  <Td className="whitespace-nowrap">
+                    {session.closed_at ? formatDateTimeWIB(session.closed_at) : 'Masih terbuka'}
+                  </Td>
+                  <Td>
+                    <Link to={`/laporan/sesi-penjualan/${session.id}`} className="underline">
+                      Lihat laporan
+                    </Link>
+                  </Td>
+                </tr>
+              ))}
+            </tbody>
+          </Table>
+        )
+      ) : null}
 
       {!busy && tab === 'penjualan' && sales ? (
         <div className="print-area">

@@ -87,7 +87,7 @@ export function SalesSessionReportPage() {
       <h1 className="mb-2 text-h1">Laporan Sesi Penjualan</h1>
       <p className="mb-4">
         {id ? (
-          <Link to="/laporan/sesi-penjualan" className="underline">
+          <Link to="/laporan" className="underline">
             ← Semua sesi
           </Link>
         ) : (

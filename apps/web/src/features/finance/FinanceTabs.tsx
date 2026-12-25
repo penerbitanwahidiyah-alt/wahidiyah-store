@@ -13,7 +13,16 @@ const TABS = [
 /** Pintasan ke laporan; hanya tampil bagi pemegang report.view. */
 
 export function FinanceTabs({ combined = false }: { combined?: boolean }) {
-  const tabs = combined ? TABS.filter((tab) => tab.to === '/keuangan/sesi-penjualan') : TABS;
+  const tabs = combined
+    ? [
+        ...TABS.filter((tab) => tab.to === '/keuangan/sesi-penjualan'),
+        {
+          to: '/laporan/sesi-penjualan',
+          label: 'Laporan Sesi Penjualan',
+          end: false,
+        },
+      ]
+    : TABS;
 
   return (
     <nav
