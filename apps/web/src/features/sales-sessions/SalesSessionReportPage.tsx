@@ -1,5 +1,5 @@
-import { formatIDR } from '@wahidiyah/shared';
-import { useCallback, useEffect, useState } from 'react';
+import { can, canUseCombined, formatIDR } from '@wahidiyah/shared';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
 import { Badge, Button, Card, Skeleton, Table, Td, Th } from '../../components/ui';
@@ -26,31 +26,57 @@ type State =
 /** Laporan per sesi penjualan (izin report.view). Tanpa id: pilih sesi. */
 export function SalesSessionReportPage() {
   const { id } = useParams();
-  const { selectedOrgId: orgId } = useAuth();
+  const { context, selectedOrgId: orgId } = useAuth();
   const navigate = useNavigate();
+  const combined = !orgId && Boolean(context && canUseCombined(context));
+  const allowedOrganizationIds = useMemo(
+    () =>
+      !context
+        ? []
+        : orgId
+          ? [orgId]
+          : combined
+            ? context.memberships
+                .filter((membership) => can(context, membership.organization_id, 'report.view'))
+                .map((membership) => membership.organization_id)
+            : [],
+    [context, orgId, combined],
+  );
   const [state, setState] = useState<State>({ phase: 'loading' });
   const beginRequest = useLatestRequest();
 
   const load = useCallback(async () => {
     const isCurrent = beginRequest();
     setState({ phase: 'loading' });
-    if (!orgId) return;
+
+    if (allowedOrganizationIds.length === 0) return;
+
     if (id) {
       const r = await salesSessionReport(id);
+
       if (!isCurrent()) return;
-      if (!r.ok) return setState({ phase: 'error', message: r.message });
-      // Organisasi berganti saat melihat laporan: kembali ke daftar organisasi yang dipilih.
-      if (r.report.session.organization_id !== orgId) {
+
+      if (!r.ok) {
+        return setState({ phase: 'error', message: r.message });
+      }
+
+      const reportOrganizationId = r.report.session.organization_id;
+
+      if (!allowedOrganizationIds.includes(reportOrganizationId)) {
         return navigate('/laporan/sesi-penjualan', { replace: true });
       }
+
       return setState({ phase: 'report', report: r.report });
     }
-    const r = await listSalesSessions(orgId);
+
+    const r = await listSalesSessions(allowedOrganizationIds);
+
     if (!isCurrent()) return;
+
     setState(
       r.ok ? { phase: 'list', sessions: r.sessions } : { phase: 'error', message: r.message },
     );
-  }, [id, orgId, navigate, beginRequest]);
+  }, [id, allowedOrganizationIds, navigate, beginRequest]);
 
   useEffect(() => {
     void load();
@@ -65,13 +91,15 @@ export function SalesSessionReportPage() {
             ← Semua sesi
           </Link>
         ) : (
-          <Link to="/laporan" className="underline">
-            ← Laporan
+          <Link to={combined ? '/keuangan/sesi-penjualan' : '/laporan'} className="underline">
+            ← {combined ? 'Sesi Penjualan' : 'Laporan'}
           </Link>
         )}
       </p>
-      {!orgId ? (
-        <p className="text-ink-muted">Pilih salah satu organisasi di bagian atas.</p>
+      {allowedOrganizationIds.length === 0 ? (
+        <p className="text-ink-muted">
+          Tidak ada organisasi dengan izin melihat laporan sesi penjualan.
+        </p>
       ) : state.phase === 'loading' ? (
         <Skeleton className="h-48" />
       ) : state.phase === 'error' ? (

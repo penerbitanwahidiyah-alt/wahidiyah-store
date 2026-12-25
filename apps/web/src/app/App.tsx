@@ -125,6 +125,22 @@ function RequireSalesSessionAccess({ children }: { children: ReactNode }) {
 
   return <>{children}</>;
 }
+/** Guard khusus laporan sesi penjualan. */
+function RequireSalesSessionReportAccess({ children }: { children: ReactNode }) {
+  const { context, selectedOrgId } = useAuth();
+
+  if (!context) return null;
+
+  const allowed = selectedOrgId
+    ? can(context, selectedOrgId, 'report.view')
+    : canUseCombined(context) &&
+      (context.profile.role === 'super_admin' ||
+        context.memberships.some((m) => can(context, m.organization_id, 'report.view')));
+
+  if (!allowed) return <ForbiddenPage />;
+
+  return <>{children}</>;
+}
 export function App() {
   const { status, mustChangePassword, signOut } = useAuth();
   const showSplash = useDelayedFlag(status === 'loading', SPLASH_DELAY_MS);
@@ -273,11 +289,11 @@ export function App() {
           />
           <Route
             path="/keuangan/sesi-penjualan"
-              element={
-                <RequireSalesSessionAccess>
-                  <SalesSessionPage />
-                </RequireSalesSessionAccess>
-              }
+            element={
+              <RequireSalesSessionAccess>
+                <SalesSessionPage />
+              </RequireSalesSessionAccess>
+            }
           />
           <Route
             path="/keuangan/sumber-dana"
@@ -322,17 +338,17 @@ export function App() {
           <Route
             path="/laporan/sesi-penjualan"
             element={
-              <RequireMenu menu="laporan">
+              <RequireSalesSessionReportAccess>
                 <SalesSessionReportPage />
-              </RequireMenu>
+              </RequireSalesSessionReportAccess>
             }
           />
           <Route
             path="/laporan/sesi-penjualan/:id"
             element={
-              <RequireMenu menu="laporan">
+              <RequireSalesSessionReportAccess>
                 <SalesSessionReportPage />
-              </RequireMenu>
+              </RequireSalesSessionReportAccess>
             }
           />
           <Route

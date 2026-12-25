@@ -1,19 +1,9 @@
-
 import { can, canUseCombined } from '@wahidiyah/shared';
 import { CircleCheck, Lock } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
-import {
-  Badge,
-  Button,
-  Card,
-  Dialog,
-  Skeleton,
-  Table,
-  Td,
-  Th,
-} from '../../components/ui';
+import { Badge, Button, Card, Dialog, Skeleton, Table, Td, Th } from '../../components/ui';
 import { formatDateTimeWIB } from '../../lib/format';
 import { showToast } from '../../lib/toast';
 import { useLatestRequest } from '../../lib/useLatestRequest';
@@ -63,15 +53,11 @@ export function SalesSessionPage() {
     [context, orgId, combined, isSuperAdmin],
   );
 
-  const orgCode =
-    !combined && organizations.length === 1
-      ? organizations[0]?.code
-      : undefined;
+  const orgCode = !combined && organizations.length === 1 ? organizations[0]?.code : undefined;
 
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [confirming, setConfirming] = useState(false);
-  const [closingSession, setClosingSession] =
-    useState<SalesSessionRow | null>(null);
+  const [closingSession, setClosingSession] = useState<SalesSessionRow | null>(null);
   const [unsynced, setUnsynced] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -85,9 +71,7 @@ export function SalesSessionPage() {
     const isCurrent = beginRequest();
 
     const [list, statusResults] = await Promise.all([
-      listSalesSessions(
-        organizations.map((membership) => membership.organization_id),
-      ),
+      listSalesSessions(organizations.map((membership) => membership.organization_id)),
       Promise.all(
         organizations.map(async (membership) => ({
           organizationId: membership.organization_id,
@@ -103,9 +87,7 @@ export function SalesSessionPage() {
       return;
     }
 
-    const failedStatus = statusResults.find(
-      (item) => !item.result.ok,
-    );
+    const failedStatus = statusResults.find((item) => !item.result.ok);
 
     if (failedStatus && !failedStatus.result.ok) {
       setState({
@@ -120,10 +102,8 @@ export function SalesSessionPage() {
       sessions: list.sessions,
       organizationStatuses: statusResults.map((item) => ({
         organizationId: item.organizationId,
-        cashOpen:
-          item.result.ok && item.result.status === 'open',
-        cashOpenedAt:
-          item.result.ok ? item.result.openedAt : null,
+        cashOpen: item.result.ok && item.result.status === 'open',
+        cashOpenedAt: item.result.ok ? item.result.openedAt : null,
       })),
     });
   }, [context, organizations, beginRequest]);
@@ -173,32 +153,23 @@ export function SalesSessionPage() {
   }
 
   const getOrganization = (organizationId: string) =>
-    organizations.find(
-      (membership) => membership.organization_id === organizationId,
-    );
+    organizations.find((membership) => membership.organization_id === organizationId);
 
   const getStatus = (organizationId: string) =>
     state.phase === 'ready'
-      ? state.organizationStatuses.find(
-          (item) => item.organizationId === organizationId,
-        )
+      ? state.organizationStatuses.find((item) => item.organizationId === organizationId)
       : undefined;
 
   const getOpenSession = (organizationId: string) =>
     state.phase === 'ready'
       ? state.sessions.find(
-          (session) =>
-            session.organization_id === organizationId &&
-            session.status === 'open',
+          (session) => session.organization_id === organizationId && session.status === 'open',
         )
       : undefined;
 
   const reportLink = (id: string, organizationId: string) =>
     context && can(context, organizationId, 'report.view') ? (
-      <Link
-        to={`/laporan/sesi-penjualan/${id}`}
-        className="underline"
-      >
+      <Link to={`/laporan/sesi-penjualan/${id}`} className="underline">
         Lihat laporan
       </Link>
     ) : null;
@@ -222,13 +193,10 @@ export function SalesSessionPage() {
         ) : null}
       </h1>
 
-      <FinanceTabs />
+      <FinanceTabs combined={combined} />
 
       {error ? (
-        <p
-          role="alert"
-          className="mb-4 rounded-md bg-danger-soft px-4 py-2 text-danger"
-        >
+        <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-2 text-danger">
           {error}
         </p>
       ) : null}
@@ -241,10 +209,7 @@ export function SalesSessionPage() {
           className="rounded-lg border border-danger/40 bg-danger-soft p-4 text-danger"
         >
           {state.message}{' '}
-          <Button
-            variant="secondary"
-            onClick={() => void load()}
-          >
+          <Button variant="secondary" onClick={() => void load()}>
             Coba lagi
           </Button>
         </div>
@@ -262,12 +227,8 @@ export function SalesSessionPage() {
                   <Card key={organizationId}>
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h2 className="text-h3">
-                          {organization.name}
-                        </h2>
-                        <p className="text-caption text-ink-muted">
-                          {organization.code}
-                        </p>
+                        <h2 className="text-h3">{organization.name}</h2>
+                        <p className="text-caption text-ink-muted">{organization.code}</p>
                       </div>
 
                       {open ? (
@@ -285,13 +246,9 @@ export function SalesSessionPage() {
                       <div className="flex flex-col gap-2">
                         <dl className="grid gap-x-4 gap-y-1 text-body sm:grid-cols-[max-content_1fr]">
                           <dt className="text-ink-muted">ID sesi</dt>
-                          <dd className="break-all tabular">
-                            {open.id}
-                          </dd>
+                          <dd className="break-all tabular">{open.id}</dd>
 
-                          <dt className="text-ink-muted">
-                            Sesi kas induk
-                          </dt>
+                          <dt className="text-ink-muted">Sesi kas induk</dt>
                           <dd className="break-all tabular">
                             {open.cash_session_id}
                             {status?.cashOpenedAt
@@ -300,13 +257,9 @@ export function SalesSessionPage() {
                           </dd>
 
                           <dt className="text-ink-muted">Dibuka</dt>
-                          <dd>
-                            {formatDateTimeWIB(open.opened_at)}
-                          </dd>
+                          <dd>{formatDateTimeWIB(open.opened_at)}</dd>
 
-                          <dt className="text-ink-muted">
-                            Dibuka oleh
-                          </dt>
+                          <dt className="text-ink-muted">Dibuka oleh</dt>
                           <dd>{open.opened_by_name ?? '—'}</dd>
                         </dl>
 
@@ -336,9 +289,7 @@ export function SalesSessionPage() {
 
                   <dl className="grid gap-x-4 gap-y-1 text-body sm:grid-cols-[max-content_1fr]">
                     <dt className="text-ink-muted">ID sesi</dt>
-                    <dd className="break-all tabular">
-                      {singleOpen.id}
-                    </dd>
+                    <dd className="break-all tabular">{singleOpen.id}</dd>
 
                     <dt className="text-ink-muted">Sesi kas induk</dt>
                     <dd className="break-all tabular">
@@ -349,9 +300,7 @@ export function SalesSessionPage() {
                     </dd>
 
                     <dt className="text-ink-muted">Dibuka</dt>
-                    <dd>
-                      {formatDateTimeWIB(singleOpen.opened_at)}
-                    </dd>
+                    <dd>{formatDateTimeWIB(singleOpen.opened_at)}</dd>
 
                     <dt className="text-ink-muted">Dibuka oleh</dt>
                     <dd>{singleOpen.opened_by_name ?? '—'}</dd>
@@ -367,9 +316,7 @@ export function SalesSessionPage() {
                         Tutup Sesi Penjualan
                       </Button>
                     ) : null}
-                    {singleOrganizationId
-                      ? reportLink(singleOpen.id, singleOrganizationId)
-                      : null}
+                    {singleOrganizationId ? reportLink(singleOpen.id, singleOrganizationId) : null}
                   </div>
                 </div>
               ) : (
@@ -393,10 +340,7 @@ export function SalesSessionPage() {
                       onClick={() => {
                         if (!orgId) return;
 
-                        void act(
-                          () => openSalesSession(orgId),
-                          'Sesi penjualan dibuka.',
-                        );
+                        void act(() => openSalesSession(orgId), 'Sesi penjualan dibuka.');
                       }}
                     >
                       Buka Sesi Penjualan
@@ -408,14 +352,10 @@ export function SalesSessionPage() {
           )}
 
           {/* RIWAYAT SESI */}
-          <h2 className="mb-3 text-h3">
-            Riwayat sesi penjualan
-          </h2>
+          <h2 className="mb-3 text-h3">Riwayat sesi penjualan</h2>
 
           {state.sessions.length === 0 ? (
-            <p className="text-ink-muted">
-              Belum ada sesi penjualan.
-            </p>
+            <p className="text-ink-muted">Belum ada sesi penjualan.</p>
           ) : (
             <Table>
               <thead>
@@ -431,9 +371,7 @@ export function SalesSessionPage() {
 
               <tbody>
                 {state.sessions.map((session) => {
-                  const organization = getOrganization(
-                    session.organization_id,
-                  );
+                  const organization = getOrganization(session.organization_id);
 
                   return (
                     <tr key={session.id}>
@@ -446,9 +384,7 @@ export function SalesSessionPage() {
                         </Td>
                       ) : null}
 
-                      <Td className="whitespace-nowrap">
-                        {formatDateTimeWIB(session.opened_at)}
-                      </Td>
+                      <Td className="whitespace-nowrap">{formatDateTimeWIB(session.opened_at)}</Td>
 
                       <Td className="whitespace-nowrap">
                         {session.closed_at ? (
@@ -461,12 +397,7 @@ export function SalesSessionPage() {
                       <Td>{session.opened_by_name ?? '—'}</Td>
                       <Td>{session.closed_by_name ?? '—'}</Td>
 
-                      <Td>
-                        {reportLink(
-                          session.id,
-                          session.organization_id,
-                        ) ?? '—'}
-                      </Td>
+                      <Td>{reportLink(session.id, session.organization_id) ?? '—'}</Td>
                     </tr>
                   );
                 })}
@@ -493,16 +424,12 @@ export function SalesSessionPage() {
             </p>
 
             <p className="text-caption text-warning">
-              Penjualan offline yang belum tersinkron dari sesi ini akan
-              DITOLAK. Pastikan semua perangkat kasir sudah online dan
-              tersinkron.
+              Penjualan offline yang belum tersinkron dari sesi ini akan DITOLAK. Pastikan semua
+              perangkat kasir sudah online dan tersinkron.
             </p>
 
             {unsynced > 0 ? (
-              <p
-                role="alert"
-                className="rounded-md bg-danger-soft p-2 text-caption text-danger"
-              >
+              <p role="alert" className="rounded-md bg-danger-soft p-2 text-caption text-danger">
                 Perangkat ini masih punya {unsynced} transaksi belum tersinkron.
               </p>
             ) : null}
@@ -522,10 +449,7 @@ export function SalesSessionPage() {
                 variant="destructive"
                 loading={busy}
                 onClick={() =>
-                  void act(
-                    () => closeSalesSession(closingSession.id),
-                    'Sesi penjualan ditutup.',
-                  )
+                  void act(() => closeSalesSession(closingSession.id), 'Sesi penjualan ditutup.')
                 }
               >
                 Ya, Tutup Sesi

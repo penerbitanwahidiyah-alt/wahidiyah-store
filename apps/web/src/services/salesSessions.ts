@@ -62,14 +62,9 @@ export async function listSalesSessions(
       'id,organization_id,cash_session_id,status,opened_at,opened_by_name,closed_at,closed_by_name',
     );
 
-  query =
-    ids.length === 1
-      ? query.eq('organization_id', ids[0])
-      : query.in('organization_id', ids);
+  query = ids.length === 1 ? query.eq('organization_id', ids[0]) : query.in('organization_id', ids);
 
-  const { data, error } = await query
-    .order('opened_at', { ascending: false })
-    .limit(100);
+  const { data, error } = await query.order('opened_at', { ascending: false }).limit(100);
 
   if (error) return { ok: false, message: messageForDbError(error) };
 

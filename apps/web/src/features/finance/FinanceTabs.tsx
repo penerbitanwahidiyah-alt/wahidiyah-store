@@ -12,14 +12,15 @@ const TABS = [
 ];
 /** Pintasan ke laporan; hanya tampil bagi pemegang report.view. */
 
+export function FinanceTabs({ combined = false }: { combined?: boolean }) {
+  const tabs = combined ? TABS.filter((tab) => tab.to === '/keuangan/sesi-penjualan') : TABS;
 
-export function FinanceTabs() {
   return (
     <nav
       aria-label="Bagian keuangan"
       className="tabs-scroll mb-6 flex flex-wrap gap-1 border-b border-border"
     >
-      {TABS.map((t) => (
+      {tabs.map((t) => (
         <NavLink
           key={t.to}
           to={t.to}
