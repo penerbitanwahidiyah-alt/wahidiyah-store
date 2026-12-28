@@ -1,5 +1,13 @@
 import { formatIDR, visibleMenus } from '@wahidiyah/shared';
-import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import {
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
@@ -62,7 +70,7 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
     <div>
       <div role="img" aria-label="Grafik penjualan harian" className="h-64 w-full">
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={chartData} margin={{ top: 12, right: 12, left: 12, bottom: 8 }}>
+          <LineChart data={chartData} margin={{ top: 12, right: 12, left: 12, bottom: 8 }}>
             <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="var(--border)" />
 
             <XAxis
@@ -88,7 +96,7 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
             <Tooltip
               formatter={(value) => [formatIDR(priceToMinor(Number(value))), 'Penjualan']}
               labelFormatter={(label) => String(label)}
-              cursor={{ fill: 'var(--surface-2)' }}
+              cursor={{ stroke: 'var(--border)', strokeDasharray: '4 4' }}
               contentStyle={{
                 borderRadius: 12,
                 border: '1px solid var(--border)',
@@ -98,14 +106,26 @@ function SalesChart({ daily }: { daily: DashboardData['daily'] }) {
               labelStyle={{ color: 'var(--text)' }}
             />
 
-            <Bar
+            <Line
+              type="monotone"
               dataKey="sales"
               name="Penjualan"
-              fill="var(--primary)"
-              radius={[5, 5, 0, 0]}
-              maxBarSize={42}
+              stroke="var(--primary)"
+              strokeWidth={3}
+              dot={{
+                r: 3,
+                fill: 'var(--primary)',
+                strokeWidth: 0,
+              }}
+              activeDot={{
+                r: 6,
+                fill: 'var(--primary)',
+                stroke: 'var(--surface)',
+                strokeWidth: 2,
+              }}
+              connectNulls={false}
             />
-          </BarChart>
+          </LineChart>
         </ResponsiveContainer>
       </div>
 
