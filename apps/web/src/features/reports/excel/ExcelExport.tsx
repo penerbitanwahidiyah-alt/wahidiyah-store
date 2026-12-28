@@ -7,7 +7,9 @@ import { showToast } from '../../../lib/toast';
 import { listAllTransactions } from '../../../services/reportExport';
 import { wibRangeToIso } from '../../inventory/logic';
 
-const field = 'h-10 rounded-sm border border-border-strong bg-surface px-3 text-body';
+const field =
+  'h-10 w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-body text-ink';
+const label = 'flex min-w-0 flex-col gap-1.5 text-caption font-medium text-ink-muted';
 
 /** Ekspor Excel: periode dari halaman Laporan, ditambah filter khusus ekspor. */
 export function ExcelExport({ from, to }: { from: string; to: string }) {
@@ -78,13 +80,24 @@ export function ExcelExport({ from, to }: { from: string; to: string }) {
   }
 
   return (
-    <fieldset className="mb-4 flex flex-wrap items-end gap-3 rounded-md border border-border p-3">
-      <legend className="px-1 text-caption text-ink-muted">Ekspor Excel</legend>
-      {combined
-        ? accessible.map((o) => (
-            <label key={o.id} className="flex h-10 items-center gap-2 text-caption">
+    <section
+      aria-labelledby="excel-export-title"
+      className="mb-5 rounded-xl border border-border bg-surface p-4"
+    >
+      <h2 id="excel-export-title" className="text-h3">
+        Ekspor Excel
+      </h2>
+      <p className="mb-4 mt-1 text-caption text-ink-muted">
+        Memakai periode di atas. Filter berikut hanya berlaku untuk file Excel.
+      </p>
+      {combined ? (
+        <fieldset className="mb-4 flex flex-wrap gap-x-5 gap-y-2">
+          <legend className="mb-1.5 text-caption font-medium text-ink-muted">Organisasi</legend>
+          {accessible.map((o) => (
+            <label key={o.id} className="flex min-h-8 items-center gap-2 text-body">
               <input
                 type="checkbox"
+                className="h-4 w-4 accent-[var(--primary)]"
                 checked={!excluded.includes(o.id)}
                 onChange={(e) =>
                   setExcluded(
@@ -94,44 +107,53 @@ export function ExcelExport({ from, to }: { from: string; to: string }) {
               />
               {o.name}
             </label>
-          ))
-        : null}
-      <label className="flex flex-col gap-1 text-caption">
-        Status
-        <select className={field} value={status} onChange={(e) => setStatus(e.target.value)}>
-          <option value="">Semua</option>
-          <option value="completed">Selesai</option>
-          <option value="voided">Void</option>
-        </select>
-      </label>
-      {isSuper ? (
-        <label className="flex flex-col gap-1 text-caption">
-          Gender kasir
-          <select
-            className={field}
-            value={gender}
-            onChange={(e) => setGender(e.target.value as Gender | '')}
-          >
+          ))}
+        </fieldset>
+      ) : null}
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
+        <label className={`${label} sm:w-44`}>
+          Status
+          <select className={field} value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">Semua</option>
-            <option value="male">Laki-laki</option>
-            <option value="female">Perempuan</option>
-            <option value="unset">Belum diisi</option>
+            <option value="completed">Selesai</option>
+            <option value="voided">Void</option>
           </select>
         </label>
-      ) : null}
-      <label className="flex flex-col gap-1 text-caption">
-        Nomor struk
-        <input className={field} value={receipt} onChange={(e) => setReceipt(e.target.value)} />
-      </label>
-      <Button
-        variant="secondary"
-        loading={busy}
-        disabled={!selected.length}
-        onClick={() => void run()}
-      >
-        <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
-        Unduh Excel
-      </Button>
-    </fieldset>
+        {isSuper ? (
+          <label className={`${label} sm:w-44`}>
+            Gender kasir
+            <select
+              className={field}
+              value={gender}
+              onChange={(e) => setGender(e.target.value as Gender | '')}
+            >
+              <option value="">Semua</option>
+              <option value="male">Laki-laki</option>
+              <option value="female">Perempuan</option>
+              <option value="unset">Belum diisi</option>
+            </select>
+          </label>
+        ) : null}
+        <label className={`${label} sm:min-w-48 sm:max-w-sm sm:flex-1`}>
+          Nomor struk
+          <input
+            className={field}
+            placeholder="Semua struk"
+            value={receipt}
+            onChange={(e) => setReceipt(e.target.value)}
+          />
+        </label>
+        <Button
+          variant="secondary"
+          className="border-primary sm:ml-auto"
+          loading={busy}
+          disabled={!selected.length}
+          onClick={() => void run()}
+        >
+          <FileSpreadsheet className="h-4 w-4" aria-hidden="true" />
+          Unduh Excel
+        </Button>
+      </div>
+    </section>
   );
 }

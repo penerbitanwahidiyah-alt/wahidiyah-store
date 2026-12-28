@@ -231,18 +231,16 @@ export function ReportsPage() {
 
   return (
     <div>
-      <h1 className="mb-4 text-h1">
-        Laporan{' '}
-        {org ? (
-          <span className="text-ink-muted">· {org.code}</span>
-        ) : (
-          <span className="text-ink-muted">· Gabungan</span>
-        )}
-      </h1>
+      <header className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="text-h2">Laporan</h1>
+        <span className="rounded-full border border-border bg-surface px-3 py-1 text-caption font-medium text-ink-muted">
+          {org ? org.code : 'Gabungan'}
+        </span>
+      </header>
       <div
         role="tablist"
         aria-label="Jenis laporan"
-        className="tabs-scroll mb-4 flex gap-1 border-b border-border"
+        className="tabs-scroll mb-5 flex gap-2 border-b border-border"
       >
         {tabs.map(([id, label]) => (
           <button
@@ -251,10 +249,11 @@ export function ReportsPage() {
             aria-selected={tab === id}
             onClick={() => setTab(id)}
             className={cn(
-              'h-10 px-4 text-body',
+              'h-11 border-b-2 px-4 text-body transition-colors',
+              'focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2',
               tab === id
-                ? 'border-b-2 border-primary font-medium'
-                : 'text-ink-muted hover:bg-surface-2',
+                ? 'border-primary font-semibold text-ink'
+                : 'border-transparent text-ink-muted hover:border-border-strong hover:text-ink',
             )}
           >
             {label}
@@ -262,38 +261,56 @@ export function ReportsPage() {
         ))}
       </div>
       {tab !== 'sesi-penjualan' ? (
-        <div className="filters mb-4 flex flex-wrap items-end gap-3">
-          <label className="flex flex-col gap-1 text-caption">
-            Dari tanggal
-            <input
-              type="date"
-              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
-              value={from}
-              onChange={(e) => setFrom(e.target.value)}
-            />
-          </label>
-          <label className="flex flex-col gap-1 text-caption">
-            Sampai tanggal
-            <input
-              type="date"
-              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
-              value={to}
-              onChange={(e) => setTo(e.target.value)}
-            />
-          </label>
-          <Button loading={busy} onClick={() => void run()}>
-            Tampilkan
-          </Button>
-          <Button variant="secondary" disabled={!hasData} onClick={exportCsv}>
-            <Download className="h-4 w-4" aria-hidden="true" />
-            Ekspor CSV
-          </Button>
-          <Button variant="secondary" disabled={!hasData} onClick={() => window.print()}>
-            <Printer className="h-4 w-4" aria-hidden="true" />
-            Cetak / PDF
-          </Button>
-          <PdfExport from={from} to={to} canFinance={canFinance} />
-        </div>
+        <section
+          aria-label="Periode laporan"
+          className="mb-4 rounded-xl border border-border bg-surface p-4"
+        >
+          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
+            <div className="grid grid-cols-2 items-end gap-3 sm:flex">
+              <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-ink-muted">
+                Dari tanggal
+                <input
+                  type="date"
+                  className="h-10 w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-body text-ink"
+                  value={from}
+                  onChange={(e) => setFrom(e.target.value)}
+                />
+              </label>
+              <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-ink-muted">
+                Sampai tanggal
+                <input
+                  type="date"
+                  className="h-10 w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-body text-ink"
+                  value={to}
+                  onChange={(e) => setTo(e.target.value)}
+                />
+              </label>
+              <Button
+                className="col-span-2 sm:col-span-1"
+                loading={busy}
+                onClick={() => void run()}
+              >
+                Tampilkan
+              </Button>
+            </div>
+            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3 sm:flex sm:flex-wrap">
+              <Button variant="secondary" disabled={!hasData} onClick={exportCsv}>
+                <Download className="h-4 w-4" aria-hidden="true" />
+                Ekspor CSV
+              </Button>
+              <Button variant="secondary" disabled={!hasData} onClick={() => window.print()}>
+                <Printer className="h-4 w-4" aria-hidden="true" />
+                Cetak / PDF
+              </Button>
+              <PdfExport from={from} to={to} canFinance={canFinance} />
+            </div>
+          </div>
+          {!hasData ? (
+            <p className="mt-3 text-caption text-ink-muted">
+              Tekan Tampilkan untuk mengaktifkan Ekspor CSV dan Cetak / PDF.
+            </p>
+          ) : null}
+        </section>
       ) : null}
       {tab === 'penjualan' ? <ExcelExport from={from} to={to} /> : null}
       {error ? (
