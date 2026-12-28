@@ -1,50 +1,39 @@
-import { can, canUseCombined } from '@wahidiyah/shared';
 import { BookOpen } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../../../app/auth/AuthContext';
 import { Button } from '../../../components/ui';
 import { showToast } from '../../../lib/toast';
-import {
-  reportFinance,
-  reportSales,
-  type FinanceReport,
-  type SalesReport,
-} from '../../../services/reports';
+import { reportFinance, type FinanceReport } from '../../../services/reports';
 import { listAllTransactions } from '../../../services/reportExport';
-import { wibRangeToIso } from '../../inventory/logic';
+import {
+  filterLabel,
+  isCustom,
+  loadSales,
+  transactionQuery,
+  type ReportFilters,
+} from '../../../services/reportFilters';
 
-export function PdfExport({
-  from,
-  to,
-  canFinance,
-}: {
-  from: string;
-  to: string;
+interface Props {
+  filters: ReportFilters;
+  orgs: Array<{ id: string; code: string; name: string }>;
   canFinance: boolean;
-}) {
-  const { context, selectedOrgId } = useAuth();
+  disabled: boolean;
+}
+
+export function PdfExport({ filters, orgs: accessible, canFinance, disabled }: Props) {
+  const { context } = useAuth();
   const [busy, setBusy] = useState(false);
   if (!context) return null;
-  const combined = !selectedOrgId && canUseCombined(context);
-  const orgs = context.memberships
-    .filter((m) => can(context, m.organization_id, 'report.view'))
-    .filter((m) => (selectedOrgId ? m.organization_id === selectedOrgId : combined))
-    .map((m) => ({ id: m.organization_id, code: m.code, name: m.name }));
+  const orgs = accessible.filter((o) => filters.orgIds.includes(o.id));
+  const { from, to, orgId: selectedOrgId } = filters;
 
   async function run() {
-    const range = wibRangeToIso(from, to);
-    if (!range.fromIso || !range.toIso || from > to)
-      return showToast('error', 'Periksa tanggal dari dan sampai.');
     setBusy(true);
     try {
       const [sales, finance, tx] = await Promise.all([
-        reportSales(selectedOrgId, range.fromIso, range.toIso),
+        loadSales(filters),
         canFinance ? reportFinance(selectedOrgId, from, to) : null,
-        listAllTransactions({
-          orgIds: orgs.map((o) => o.id),
-          fromIso: range.fromIso,
-          toIso: range.toIso,
-        }),
+        listAllTransactions(transactionQuery(filters)),
       ]);
       if (!sales.ok) return showToast('error', `PDF gagal: ${sales.message}`);
       if (finance && !finance.ok) return showToast('error', `PDF gagal: ${finance.message}`);
@@ -54,7 +43,7 @@ export function PdfExport({
         import('./sections'),
       ]);
       const sections = buildSections({
-        sales: sales.report as SalesReport,
+        sales: sales.report,
         finance: finance ? (finance.report as FinanceReport) : null,
         rows: tx.rows,
         orgs,
@@ -64,6 +53,10 @@ export function PdfExport({
       buildPdf(sections, [
         `Periode: ${from} s.d. ${to} (WIB)`,
         `Organisasi: ${orgs.map((o) => o.name).join(', ')}`,
+        `Filter: ${filterLabel(filters)}`,
+        ...(finance && isCustom(filters)
+          ? ['Bagian keuangan tidak memakai filter transaksi maupun pilihan organisasi.']
+          : []),
         `Dibuat: ${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })} WIB`,
       ]).save(`Laporan_${name}_${from}_${to}.pdf`);
     } catch {
@@ -74,7 +67,12 @@ export function PdfExport({
   }
 
   return (
-    <Button variant="secondary" loading={busy} disabled={!orgs.length} onClick={() => void run()}>
+    <Button
+      variant="secondary"
+      loading={busy}
+      disabled={disabled || !orgs.length}
+      onClick={() => void run()}
+    >
       <BookOpen className="h-4 w-4" aria-hidden="true" />
       Unduh PDF
     </Button>

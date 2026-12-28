@@ -1,6 +1,6 @@
 import { can, canUseCombined, formatIDR } from '@wahidiyah/shared';
 import { Download, Printer } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExcelExport } from './excel/ExcelExport';
 import { PdfExport } from './pdf/PdfExport';
@@ -10,12 +10,13 @@ import { downloadCsv, toCsv } from '../../lib/csv';
 import type { CsvCell } from '../../lib/csv';
 import { formatDateOnly, formatDateTimeWIB, todayWIB } from '../../lib/format';
 import { priceToMinor } from '../../lib/price';
-import { reportFinance, reportInventory, reportSales } from '../../services/reports';
+import { reportFinance, reportInventory } from '../../services/reports';
 import type { FinanceReport, InventoryReport, SalesReport } from '../../services/reports';
 import { FUND_TYPE_LABELS } from '../finance/logic';
 import type { FundType } from '../../services/finance';
 import { wibRangeToIso } from '../inventory/logic';
 import { cn } from '../../lib/cn';
+import { loadSales, type ReportFilters } from '../../services/reportFilters';
 import { listSalesSessions } from '../../services/salesSessions';
 import type { SalesSessionRow } from '../../services/salesSessions';
 
@@ -106,6 +107,32 @@ export function ReportsPage() {
   const [tab, setTab] = useState<Tab>('penjualan');
   const [from, setFrom] = useState(daysAgo(6));
   const [to, setTo] = useState(todayWIB());
+  const [status, setStatus] = useState<ReportFilters['status']>('');
+  const [gender, setGender] = useState<ReportFilters['gender']>('');
+  const [receipt, setReceipt] = useState('');
+  const [excluded, setExcluded] = useState<string[]>([]);
+  /** Filter yang sudah diterapkan per tab; ekspor hanya membaca dari sini. */
+  const [applied, setApplied] = useState<Partial<Record<Tab, ReportFilters>>>({});
+
+  const orgs = (context?.memberships ?? [])
+    .filter((m) => context && can(context, m.organization_id, 'report.view'))
+    .map((m) => ({ id: m.organization_id, code: m.code, name: m.name }));
+  const onSales = tab === 'penjualan';
+  const included = orgs.filter((o) =>
+    orgId ? o.id === orgId : combined && !(onSales && excluded.includes(o.id)),
+  );
+  const current: ReportFilters = {
+    orgId,
+    orgIds: included.map((o) => o.id),
+    allOrgs: Boolean(orgId) || !onSales || included.length === orgs.length,
+    from,
+    to,
+    status: onSales ? status : '',
+    gender: onSales && isSuper ? gender : '',
+    receipt: onSales ? receipt : '',
+  };
+  const fresh = JSON.stringify(applied[tab]) === JSON.stringify(current);
+
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const [sales, setSales] = useState<SalesReport | null>(null);
@@ -147,7 +174,8 @@ export function ReportsPage() {
     };
   }, [tab, allowedSessionOrgIds]);
 
-  const run = useCallback(async () => {
+  async function run() {
+    const snapshot = current;
     setBusy(true);
     setError(undefined);
     const range = wibRangeToIso(from, to);
@@ -155,21 +183,19 @@ export function ReportsPage() {
       setBusy(false);
       return setError('Isi tanggal dari dan sampai.');
     }
-    if (tab === 'penjualan') {
-      const r = await reportSales(orgId, range.fromIso, range.toIso);
-      if (r.ok) setSales(r.report as SalesReport);
-      else setError(r.message);
-    } else if (tab === 'keuangan') {
-      const r = await reportFinance(orgId, from, to);
-      if (r.ok) setFin(r.report as FinanceReport);
-      else setError(r.message);
-    } else {
-      const r = await reportInventory(orgId, range.fromIso, range.toIso);
-      if (r.ok) setInv(r.report as InventoryReport);
-      else setError(r.message);
-    }
+    const r =
+      tab === 'penjualan'
+        ? await loadSales(snapshot)
+        : tab === 'keuangan'
+          ? await reportFinance(orgId, from, to)
+          : await reportInventory(orgId, range.fromIso, range.toIso);
     setBusy(false);
-  }, [tab, from, to, orgId]);
+    if (!r.ok) return setError(r.message);
+    if (tab === 'penjualan') setSales(r.report as SalesReport);
+    else if (tab === 'keuangan') setFin(r.report as FinanceReport);
+    else setInv(r.report as InventoryReport);
+    setApplied((a) => ({ ...a, [tab]: snapshot }));
+  }
 
   function exportCsv() {
     const rows: CsvCell[][] = [];
@@ -262,11 +288,34 @@ export function ReportsPage() {
       </div>
       {tab !== 'sesi-penjualan' ? (
         <section
-          aria-label="Periode laporan"
+          aria-labelledby="report-filter-title"
           className="mb-4 rounded-xl border border-border bg-surface p-4"
         >
-          <div className="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
-            <div className="grid grid-cols-2 items-end gap-3 sm:flex">
+          <h2 id="report-filter-title" className="mb-3 text-h3">
+            Filter Laporan
+          </h2>
+          {onSales && !orgId && combined ? (
+            <fieldset className="mb-3 flex flex-wrap gap-x-5 gap-y-2">
+              <legend className="mb-1.5 text-caption font-medium text-ink-muted">Organisasi</legend>
+              {orgs.map((o) => (
+                <label key={o.id} className="flex min-h-8 items-center gap-2 text-body">
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 accent-[var(--primary)]"
+                    checked={!excluded.includes(o.id)}
+                    onChange={(e) =>
+                      setExcluded((x) =>
+                        e.target.checked ? x.filter((id) => id !== o.id) : [...x, o.id],
+                      )
+                    }
+                  />
+                  {o.name}
+                </label>
+              ))}
+            </fieldset>
+          ) : null}
+          <div className="flex flex-col gap-4">
+            <div className="grid grid-cols-2 items-end gap-3 sm:flex sm:flex-wrap">
               <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-ink-muted">
                 Dari tanggal
                 <input
@@ -285,34 +334,90 @@ export function ReportsPage() {
                   onChange={(e) => setTo(e.target.value)}
                 />
               </label>
+              {onSales ? (
+                <>
+                  <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-ink-muted sm:w-40">
+                    Status transaksi
+                    <select
+                      className="h-10 w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-body text-ink"
+                      value={status}
+                      onChange={(e) => setStatus(e.target.value as ReportFilters['status'])}
+                    >
+                      <option value="">Semua</option>
+                      <option value="completed">Selesai</option>
+                      <option value="voided">Void</option>
+                    </select>
+                  </label>
+                  {isSuper ? (
+                    <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-ink-muted sm:w-40">
+                      Gender kasir
+                      <select
+                        className="h-10 w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-body text-ink"
+                        value={gender}
+                        onChange={(e) => setGender(e.target.value as ReportFilters['gender'])}
+                      >
+                        <option value="">Semua</option>
+                        <option value="male">Laki-laki</option>
+                        <option value="female">Perempuan</option>
+                        <option value="unset">Belum diisi</option>
+                      </select>
+                    </label>
+                  ) : null}
+                  <label className="flex min-w-0 flex-col gap-1.5 text-caption font-medium text-ink-muted col-span-2 sm:min-w-44 sm:max-w-xs sm:flex-1">
+                    Nomor struk
+                    <input
+                      className="h-10 w-full min-w-0 rounded-md border border-border-strong bg-surface px-3 text-body text-ink"
+                      placeholder="Semua struk"
+                      value={receipt}
+                      onChange={(e) => setReceipt(e.target.value)}
+                    />
+                  </label>
+                </>
+              ) : null}
               <Button
                 className="col-span-2 sm:col-span-1"
                 loading={busy}
+                disabled={!included.length && onSales}
                 onClick={() => void run()}
               >
                 Tampilkan
               </Button>
             </div>
-            <div className="grid grid-cols-1 gap-2 min-[420px]:grid-cols-3 sm:flex sm:flex-wrap">
-              <Button variant="secondary" disabled={!hasData} onClick={exportCsv}>
+            <div className="grid grid-cols-1 gap-2 border-t border-border pt-4 min-[420px]:grid-cols-2 sm:flex sm:flex-wrap">
+              <Button variant="secondary" disabled={!hasData || !fresh} onClick={exportCsv}>
                 <Download className="h-4 w-4" aria-hidden="true" />
                 Ekspor CSV
               </Button>
-              <Button variant="secondary" disabled={!hasData} onClick={() => window.print()}>
+              <Button
+                variant="secondary"
+                disabled={!hasData || !fresh}
+                onClick={() => window.print()}
+              >
                 <Printer className="h-4 w-4" aria-hidden="true" />
                 Cetak / PDF
               </Button>
-              <PdfExport from={from} to={to} canFinance={canFinance} />
+              <PdfExport
+                filters={applied[tab] ?? current}
+                orgs={orgs}
+                canFinance={canFinance}
+                disabled={!fresh || busy}
+              />
+              {onSales ? (
+                <ExcelExport
+                  filters={applied[tab] ?? current}
+                  orgs={orgs}
+                  disabled={!fresh || busy}
+                />
+              ) : null}
             </div>
           </div>
-          {!hasData ? (
-            <p className="mt-3 text-caption text-ink-muted">
-              Tekan Tampilkan untuk mengaktifkan Ekspor CSV dan Cetak / PDF.
+          {!fresh ? (
+            <p role="status" className="mt-3 text-caption text-ink-muted">
+              Tekan Tampilkan untuk menerapkan filter dan mengaktifkan ekspor.
             </p>
           ) : null}
         </section>
       ) : null}
-      {tab === 'penjualan' ? <ExcelExport from={from} to={to} /> : null}
       {error ? (
         <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-2 text-danger">
           {error}
