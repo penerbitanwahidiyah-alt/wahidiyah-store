@@ -2,6 +2,7 @@ import { can, canUseCombined, formatIDR } from '@wahidiyah/shared';
 import { Download, Printer } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { ExcelExport } from './excel/ExcelExport';
 import { useAuth } from '../../app/auth/AuthContext';
 import { Button, Skeleton, Table, Td, Th } from '../../components/ui';
 import { downloadCsv, toCsv } from '../../lib/csv';
@@ -292,6 +293,7 @@ export function ReportsPage() {
           </Button>
         </div>
       ) : null}
+      {tab === 'penjualan' ? <ExcelExport from={from} to={to} /> : null}
       {error ? (
         <p role="alert" className="mb-4 rounded-md bg-danger-soft px-4 py-2 text-danger">
           {error}
