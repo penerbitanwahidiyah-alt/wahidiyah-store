@@ -3,6 +3,7 @@ import { Download, Printer } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ExcelExport } from './excel/ExcelExport';
+import { PdfExport } from './pdf/PdfExport';
 import { useAuth } from '../../app/auth/AuthContext';
 import { Button, Skeleton, Table, Td, Th } from '../../components/ui';
 import { downloadCsv, toCsv } from '../../lib/csv';
@@ -291,6 +292,7 @@ export function ReportsPage() {
             <Printer className="h-4 w-4" aria-hidden="true" />
             Cetak / PDF
           </Button>
+          <PdfExport from={from} to={to} canFinance={canFinance} />
         </div>
       ) : null}
       {tab === 'penjualan' ? <ExcelExport from={from} to={to} /> : null}
