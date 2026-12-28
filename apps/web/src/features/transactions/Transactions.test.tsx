@@ -2,7 +2,15 @@ import { act, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { ORG_A, ORG_B, authValue, posCtx, renderWithAuth, voidCtx } from '../../test/helpers';
+import {
+  ORG_A,
+  ORG_B,
+  authValue,
+  posCtx,
+  renderWithAuth,
+  superAdminCtx,
+  voidCtx,
+} from '../../test/helpers';
 
 const listTransactions = vi.fn();
 const getTransaction = vi.fn();
@@ -127,6 +135,60 @@ describe('TransactionsPage (W-09)', () => {
     listTransactions.mockResolvedValueOnce({ ok: true, rows: [], hasMore: false });
     await userEvent.click(screen.getByRole('button', { name: 'Coba lagi' }));
     expect(await screen.findByText(/Belum ada transaksi/)).toBeInTheDocument();
+  });
+});
+
+describe('TransactionsPage mode Gabungan', () => {
+  const ids = superAdminCtx.memberships.map((m) => m.organization_id);
+  const render = () =>
+    renderWithAuth(
+      <TransactionsPage />,
+      authValue({ context: superAdminCtx, selectedOrgId: null }),
+    );
+
+  it('memuat semua organisasi, menampilkan organisasi asal, filter, dan urutan', async () => {
+    listTransactions.mockResolvedValue({
+      ok: true,
+      rows: [tx(), tx({ id: 'b1', organization_id: ORG_B, receipt_no: 'BUWP-00001' })],
+      hasMore: false,
+    });
+    render();
+    const row = (await screen.findByRole('link', { name: 'BUWP-00001' })).closest('tr')!;
+    expect(within(row).getByText('BUWP')).toBeInTheDocument();
+    expect(listTransactions).toHaveBeenLastCalledWith(
+      expect.objectContaining({ organizationId: ids, ascending: false, page: 0 }),
+    );
+
+    await userEvent.selectOptions(screen.getByLabelText('Organisasi'), ORG_B);
+    await waitFor(() =>
+      expect(listTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ organizationId: [ORG_B] }),
+      ),
+    );
+    await userEvent.click(await screen.findByRole('button', { name: /Urutkan tanggal/ }));
+    await waitFor(() =>
+      expect(listTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ ascending: true }),
+      ),
+    );
+  });
+
+  it('detail transaksi organisasi mana pun dapat dibuka dan menampilkan asalnya', async () => {
+    getTransaction.mockResolvedValue({
+      ok: true,
+      transaction: tx({ organization_id: ORG_B, receipt_no: 'BUWP-00001' }),
+      items,
+    });
+    renderWithAuth(
+      <Routes>
+        <Route path="/transaksi/:id" element={<TransactionDetailPage />} />
+      </Routes>,
+      authValue({ context: superAdminCtx, selectedOrgId: null }),
+      '/transaksi/t1',
+    );
+    expect(await screen.findByRole('heading', { name: 'BUWP-00001' })).toBeInTheDocument();
+    expect(screen.getByText(/BUWP \(/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Batalkan transaksi' })).toBeInTheDocument();
   });
 });
 

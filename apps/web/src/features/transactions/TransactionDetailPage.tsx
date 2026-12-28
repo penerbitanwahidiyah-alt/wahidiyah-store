@@ -1,4 +1,4 @@
-import { can, formatIDR } from '@wahidiyah/shared';
+import { can, formatIDR, isSuperAdmin } from '@wahidiyah/shared';
 import { Clock, Receipt as ReceiptIcon, TriangleAlert, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
@@ -37,17 +37,21 @@ type State =
 export function TransactionDetailPage() {
   const { id } = useParams();
   const { context, selectedOrgId: orgId } = useAuth();
-  const org = context?.memberships.find((m) => m.organization_id === orgId) ?? null;
-  const canVoid = Boolean(context && orgId && can(context, orgId, 'pos.void'));
+  const combined = orgId === null && Boolean(context && isSuperAdmin(context));
+  // Organisasi yang transaksinya boleh ditampilkan pada mode saat ini.
+  const scopeKey = combined
+    ? (context?.memberships.map((m) => m.organization_id).join(',') ?? '')
+    : (orgId ?? '');
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [showReceipt, setShowReceipt] = useState(false);
   const [voiding, setVoiding] = useState(false);
 
   const load = useCallback(async () => {
     if (!id) return;
+    const inScope = (organizationId: string) => scopeKey.split(',').includes(organizationId);
     // Periksa apakah id merujuk pada transaksi lokal yang belum/sedang disinkronkan.
     const local = await getLocalTransactionById(id).catch(() => null);
-    if (local && local.transaction.organization_id === orgId) {
+    if (local && inScope(local.transaction.organization_id)) {
       if (local.transaction.sync_status !== 'synced' || !local.transaction.server_transaction_id) {
         setState({ phase: 'local', data: local });
         return;
@@ -69,7 +73,7 @@ export function TransactionDetailPage() {
 
     const res = await getTransaction(id);
     if (!res.ok) return setState({ phase: 'error', message: res.message });
-    if (!res.transaction || res.transaction.organization_id !== orgId)
+    if (!res.transaction || !inScope(res.transaction.organization_id))
       return setState({ phase: 'error', message: 'Transaksi tidak ditemukan.' });
     setState({
       phase: 'ready',
@@ -77,7 +81,7 @@ export function TransactionDetailPage() {
       items: res.items,
       bundles: res.bundles ?? [],
     });
-  }, [id, orgId]);
+  }, [id, scopeKey]);
 
   useEffect(() => {
     void load();
@@ -215,6 +219,9 @@ export function TransactionDetailPage() {
 
   const { tx, items, bundles } = state;
   const voided = tx.status === 'voided';
+  // Izin dan label selalu mengikuti organisasi asal transaksi.
+  const org = context?.memberships.find((m) => m.organization_id === tx.organization_id);
+  const canVoid = Boolean(context && can(context, tx.organization_id, 'pos.void'));
 
   return (
     <div className="max-w-3xl">
@@ -242,7 +249,8 @@ export function TransactionDetailPage() {
 
       <Card className="mb-4">
         <p className="text-body">
-          {formatDateTimeWIB(tx.created_at)} · Penginput: {tx.created_by_name ?? '—'} · {org?.code}
+          {formatDateTimeWIB(tx.created_at)} · Penginput: {tx.created_by_name ?? '—'} ·{' '}
+          {combined && org ? `${org.code} (${org.name})` : org?.code}
         </p>
         {tx.has_oversell ? (
           <p className="mt-2 text-caption text-warning">

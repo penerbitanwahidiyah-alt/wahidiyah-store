@@ -54,7 +54,8 @@ Aturan yang berlaku di seluruh aplikasi:
 
 - Pilih **BTWP** atau **BUWP** sesuai akses akun. Pilihan ini memengaruhi Dashboard, Kasir, Produk, Inventori, Keuangan, dan Laporan.
 - **Gabungan** menampilkan lintas organisasi. Tersedia untuk Super Admin dan untuk Admin yang diizinkan Super Admin (Pengguna, **Izinkan Gabungan**).
-- Admin yang diizinkan mendapat Dashboard dan Kasir di mode Gabungan, hanya untuk organisasi tempat ia menjadi anggota. Laporan dan keuangan gabungan tetap khusus Super Admin.
+- Admin yang diizinkan mendapat Dashboard dan Kasir di mode Gabungan, hanya untuk organisasi tempat ia menjadi anggota. Transaksi, Laporan, dan keuangan gabungan tetap khusus Super Admin.
+- **Transaksi** gabungan (Super Admin): riwayat semua organisasi aktif dalam satu daftar, dengan filter organisasi, tanggal, status, nomor struk, urutan tanggal, dan halaman.
 - Persetujuan Gabungan hanya mengubah cakupan tampilan. RLS dan izin per organisasi tidak berubah.
 
 ## 4. Dashboard

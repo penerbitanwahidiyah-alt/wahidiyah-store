@@ -69,10 +69,11 @@ describe('visibleMenus', () => {
     ]);
   });
 
-  it('mode Gabungan: Dashboard, Kasir, dan Laporan (+ administrasi) untuk Super Admin', () => {
+  it('mode Gabungan: Dashboard, Kasir, Transaksi, dan Laporan (+ administrasi) untuk Super Admin', () => {
     expect(visibleMenus(superAdmin, null)).toEqual([
       'dashboard',
       'kasir',
+      'transaksi',
       'laporan',
       'pengguna',
       'organisasi',

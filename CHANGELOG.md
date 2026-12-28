@@ -4,6 +4,10 @@ Semua perubahan penting. Versi 0.x belum dinyatakan siap produksi (lihat `docs/T
 
 ## [Belum dirilis]
 
+### Transaksi Gabungan
+
+- Menu Transaksi pada mode Gabungan (Super Admin): daftar lintas organisasi dan detail memakai halaman yang sama. Tanpa perubahan database.
+
 ### Sesi Penjualan
 
 - Sesi Penjualan per organisasi di bawah Sesi Kas: buka/tutup hanya Super Admin, satu sesi aktif, dipakai bersama semua kasir. Kasir terkunci bila kas atau sesi penjualan belum dibuka; kas tidak dapat ditutup selama sesi penjualan aktif.

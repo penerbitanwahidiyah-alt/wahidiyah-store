@@ -1,6 +1,6 @@
-import { formatIDR } from '@wahidiyah/shared';
+import { formatIDR, isSuperAdmin } from '@wahidiyah/shared';
 import { CircleAlert, CircleCheck, Clock, CloudOff, TriangleAlert, Undo2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../app/auth/AuthContext';
 import { Badge, Button, Card, Skeleton, Table, Td, Th } from '../../components/ui';
@@ -61,9 +61,26 @@ function syncStatusBadge(status: SyncStatus) {
 
 const SEARCH_DEBOUNCE_MS = 300;
 
-/** W-09. Riwayat penjualan; pembatalan tampil sebagai status, plus antrean lokal offline. */
+/**
+ * W-09. Riwayat penjualan; pembatalan tampil sebagai status, plus antrean lokal offline.
+ * Dipasang ulang saat berpindah antara mode Gabungan dan satu organisasi agar filter tidak terbawa.
+ */
 export function TransactionsPage() {
+  const { selectedOrgId } = useAuth();
+  return <TransactionsScreen key={selectedOrgId === null ? 'gabungan' : 'organisasi'} />;
+}
+
+function TransactionsScreen() {
   const { context, selectedOrgId: orgId } = useAuth();
+  const combined = orgId === null && Boolean(context && isSuperAdmin(context));
+  const organizations = useMemo(() => context?.memberships ?? [], [context]);
+  const codeOf = (id: string) => organizations.find((m) => m.organization_id === id)?.code ?? '—';
+  const [orgFilter, setOrgFilter] = useState('');
+  const [ascending, setAscending] = useState(false);
+  // String agar efek tidak berjalan ulang hanya karena objek konteks diperbarui.
+  const scopeKey = combined
+    ? orgFilter || organizations.map((m) => m.organization_id).join(',')
+    : (orgId ?? '');
   const orgCode = context?.memberships.find((m) => m.organization_id === orgId)?.code;
   const [state, setState] = useState<State>({ phase: 'loading' });
   const [localQueue, setLocalQueue] = useState<LocalSaleTransaction[]>([]);
@@ -84,47 +101,69 @@ export function TransactionsPage() {
   const beginRequest = useLatestRequest();
 
   const load = useCallback(async () => {
-    if (!orgId) return;
+    const ids = scopeKey ? scopeKey.split(',') : [];
+    if (ids.length === 0) {
+      if (combined) setState({ phase: 'ready', rows: [], hasMore: false });
+      return;
+    }
     const isCurrent = beginRequest();
     setState({ phase: 'loading' });
 
-    const localUnsynced = await listLocalTransactions(orgId, false).catch(() => []);
+    const listLocal = async (includeSynced: boolean) =>
+      (await Promise.all(ids.map((id) => listLocalTransactions(id, includeSynced).catch(() => []))))
+        .flat()
+        .sort((a, b) => b.client_created_at.localeCompare(a.client_created_at));
+
+    const localUnsynced = await listLocal(false);
     if (!isCurrent()) return;
     setLocalQueue(localUnsynced);
 
     const isOffline = typeof navigator !== 'undefined' && navigator.onLine === false;
     if (isOffline) {
-      const localAll = await listLocalTransactions(orgId, true).catch(() => []);
+      const localAll = await listLocal(true);
       if (!isCurrent()) return;
-      setState({
-        phase: 'ready',
-        offlineFallback: true,
-        hasMore: false,
-        rows: localAll
-          .filter((t) => t.sync_status === 'synced' && t.server_transaction_id)
-          .map((t) => ({
-            id: t.server_transaction_id!,
-            organization_id: t.organization_id,
-            receipt_no: t.server_receipt_no ?? t.local_receipt_no,
-            status: 'completed',
-            total_amount: (t.total_minor / 100).toFixed(2),
-            amount_received: (t.received_minor / 100).toFixed(2),
-            change_amount: (t.change_minor / 100).toFixed(2),
-            has_oversell: t.has_oversell,
-            oversell_reason: t.oversell_reason,
-            created_by_name: t.cashier_name,
-            created_at: t.client_created_at,
-            voided_by_name: null,
-            voided_at: null,
-            void_reason: null,
-            item_count: 1,
-          })),
-      });
+      let rows: TransactionRow[] = localAll
+        .filter((t) => t.sync_status === 'synced' && t.server_transaction_id)
+        .map((t) => ({
+          id: t.server_transaction_id!,
+          organization_id: t.organization_id,
+          receipt_no: t.server_receipt_no ?? t.local_receipt_no,
+          status: 'completed',
+          total_amount: (t.total_minor / 100).toFixed(2),
+          amount_received: (t.received_minor / 100).toFixed(2),
+          change_amount: (t.change_minor / 100).toFixed(2),
+          has_oversell: t.has_oversell,
+          oversell_reason: t.oversell_reason,
+          created_by_name: t.cashier_name,
+          created_at: t.client_created_at,
+          voided_by_name: null,
+          voided_at: null,
+          void_reason: null,
+          item_count: 1,
+        }));
+      if (combined) {
+        // Snapshot perangkat: filter yang sama diterapkan secara lokal.
+        const term = debouncedQuery.trim().toLowerCase();
+        const { fromIso, toIso } = wibRangeToIso(from, to);
+        rows = rows.filter((r) => {
+          const at = new Date(r.created_at).toISOString();
+          return (
+            (!status || r.status === status) &&
+            (!oversell || r.has_oversell) &&
+            r.receipt_no.toLowerCase().includes(term) &&
+            (!fromIso || at >= fromIso) &&
+            (!toIso || at < toIso)
+          );
+        });
+        if (ascending) rows.reverse();
+      }
+      setState({ phase: 'ready', offlineFallback: true, hasMore: false, rows });
       return;
     }
 
     const res = await listTransactions({
-      organizationId: orgId,
+      organizationId: combined ? ids : ids[0]!,
+      ascending: combined ? ascending : undefined,
       status: status || undefined,
       oversellOnly: oversell,
       receiptQuery: debouncedQuery.trim() || undefined,
@@ -137,7 +176,18 @@ export function TransactionsPage() {
         ? { phase: 'ready', rows: res.rows, hasMore: res.hasMore }
         : { phase: 'error', message: res.message },
     );
-  }, [orgId, status, oversell, debouncedQuery, from, to, page, beginRequest]);
+  }, [
+    scopeKey,
+    combined,
+    ascending,
+    status,
+    oversell,
+    debouncedQuery,
+    from,
+    to,
+    page,
+    beginRequest,
+  ]);
 
   useEffect(() => {
     void load();
@@ -150,7 +200,7 @@ export function TransactionsPage() {
     };
   }, [load]);
 
-  if (!orgId) {
+  if (!orgId && !combined) {
     return (
       <div>
         <h1 className="text-h1">Transaksi</h1>
@@ -168,7 +218,12 @@ export function TransactionsPage() {
   return (
     <div>
       <h1 className="mb-6 text-h1">
-        Transaksi {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
+        Transaksi{' '}
+        {combined ? (
+          <span className="text-ink-muted">· Gabungan</span>
+        ) : orgCode ? (
+          <span className="text-ink-muted">· {orgCode}</span>
+        ) : null}
       </h1>
 
       {localQueue.length > 0 ? (
@@ -183,6 +238,7 @@ export function TransactionsPage() {
             <thead>
               <tr>
                 <Th>Ref. Lokal</Th>
+                {combined ? <Th>Organisasi</Th> : null}
                 <Th>Waktu (WIB)</Th>
                 <Th>Kasir</Th>
                 <Th className="text-right">Total</Th>
@@ -197,6 +253,7 @@ export function TransactionsPage() {
                       {t.local_receipt_no}
                     </Link>
                   </Td>
+                  {combined ? <Td>{codeOf(t.organization_id)}</Td> : null}
                   <Td className="whitespace-nowrap">{formatDateTimeWIB(t.client_created_at)}</Td>
                   <Td>{t.cashier_name ?? '—'}</Td>
                   <Td className="tabular text-right">{formatIDR(t.total_minor)}</Td>
@@ -226,6 +283,23 @@ export function TransactionsPage() {
             placeholder="BTWP-00012"
           />
         </label>
+        {combined ? (
+          <label className="flex flex-col gap-1 text-caption">
+            Organisasi
+            <select
+              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+              value={orgFilter}
+              onChange={(e) => reset(() => setOrgFilter(e.target.value))()}
+            >
+              <option value="">Semua organisasi</option>
+              {organizations.map((m) => (
+                <option key={m.organization_id} value={m.organization_id}>
+                  {m.code}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
         <label className="flex flex-col gap-1 text-caption">
           Status
           <select
@@ -296,12 +370,27 @@ export function TransactionsPage() {
           <Table>
             <thead>
               <tr>
-                <Th>No.</Th>
-                <Th>Waktu (WIB)</Th>
-                <Th>Penginput</Th>
-                <Th className="text-right">Item</Th>
+                <Th>{combined ? 'Nomor struk' : 'No.'}</Th>
+                {combined ? <Th>Organisasi</Th> : null}
+                <Th>
+                  {combined ? (
+                    <button
+                      type="button"
+                      className="underline"
+                      aria-label={`Urutkan tanggal, saat ini ${ascending ? 'terlama' : 'terbaru'} lebih dulu`}
+                      onClick={reset(() => setAscending((v) => !v))}
+                    >
+                      Waktu (WIB) {ascending ? '↑' : '↓'}
+                    </button>
+                  ) : (
+                    'Waktu (WIB)'
+                  )}
+                </Th>
+                <Th>{combined ? 'Kasir' : 'Penginput'}</Th>
+                {combined ? null : <Th className="text-right">Item</Th>}
                 <Th className="text-right">Total</Th>
                 <Th>Status</Th>
+                {combined ? <Th>Aksi</Th> : null}
               </tr>
             </thead>
             <tbody>
@@ -312,9 +401,10 @@ export function TransactionsPage() {
                       {r.receipt_no}
                     </Link>
                   </Td>
+                  {combined ? <Td>{codeOf(r.organization_id)}</Td> : null}
                   <Td className="whitespace-nowrap">{formatDateTimeWIB(r.created_at)}</Td>
                   <Td>{r.created_by_name ?? '—'}</Td>
-                  <Td className="tabular text-right">{r.item_count}</Td>
+                  {combined ? null : <Td className="tabular text-right">{r.item_count}</Td>}
                   <Td className="tabular text-right">{formatIDR(priceToMinor(r.total_amount))}</Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
@@ -334,6 +424,17 @@ export function TransactionsPage() {
                       ) : null}
                     </div>
                   </Td>
+                  {combined ? (
+                    <Td>
+                      <Link
+                        className="underline"
+                        to={`/transaksi/${r.id}`}
+                        aria-label={`Detail ${r.receipt_no}`}
+                      >
+                        Detail
+                      </Link>
+                    </Td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -345,6 +446,9 @@ export function TransactionsPage() {
             <Button variant="secondary" disabled={!state.hasMore} onClick={() => setPage(page + 1)}>
               Berikutnya
             </Button>
+            {combined ? (
+              <span className="self-center text-caption text-ink-muted">Halaman {page + 1}</span>
+            ) : null}
           </div>
         </>
       )}

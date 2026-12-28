@@ -197,7 +197,10 @@ export async function voidSale(
 }
 
 export interface TransactionFilter {
-  organizationId: string;
+  /** Satu organisasi, atau beberapa untuk mode Gabungan. RLS tetap membatasi baris di server. */
+  organizationId: string | string[];
+  /** Urutan tanggal transaksi; default terbaru lebih dulu. */
+  ascending?: boolean;
   status?: string;
   oversellOnly?: boolean;
   receiptQuery?: string;
@@ -217,9 +220,14 @@ export async function listTransactions(
   let query = sb
     .from('v_transactions')
     .select(TX_COLUMNS)
-    .eq('organization_id', f.organizationId)
-    .order('created_at', { ascending: false })
+    .order('created_at', { ascending: f.ascending ?? false })
     .range(f.page * TX_PAGE_SIZE, f.page * TX_PAGE_SIZE + TX_PAGE_SIZE);
+  if (Array.isArray(f.organizationId)) {
+    // Pemecah seri agar pagination lintas organisasi stabil.
+    query = query.in('organization_id', f.organizationId).order('id');
+  } else {
+    query = query.eq('organization_id', f.organizationId);
+  }
   if (f.status) query = query.eq('status', f.status);
   if (f.oversellOnly) query = query.eq('has_oversell', true);
   if (f.receiptQuery)

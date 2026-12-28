@@ -16,7 +16,8 @@ export type MenuId =
 /**
  * Menu yang terlihat (UI/UX 1.4, navigasi sadar izin).
  * `organizationId = null` berarti mode Gabungan: hanya Super Admin atau akun yang disetujui (`can_view_combined`).
- * Gabungan memuat Dashboard dan Kasir (Kasir bila ada organisasi dengan izin pos.sell); Laporan hanya Super Admin.
+ * Gabungan memuat Dashboard dan Kasir (Kasir bila ada organisasi dengan izin pos.sell); Transaksi dan Laporan
+ * gabungan hanya Super Admin.
  */
 export function visibleMenus(ctx: MyContext, organizationId: string | null): MenuId[] {
   const superAdmin = isSuperAdmin(ctx);
@@ -28,7 +29,7 @@ export function visibleMenus(ctx: MyContext, organizationId: string | null): Men
       if (superAdmin || ctx.memberships.some((m) => can(ctx, m.organization_id, 'pos.sell'))) {
         menus.push('kasir');
       }
-      if (superAdmin) menus.push('laporan');
+      if (superAdmin) menus.push('transaksi', 'laporan');
     }
   } else if (superAdmin || membershipFor(ctx, organizationId)) {
     menus.push('dashboard');
