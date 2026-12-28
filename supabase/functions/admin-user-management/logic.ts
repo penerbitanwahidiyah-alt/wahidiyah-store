@@ -13,8 +13,10 @@ export class FunctionError extends Error {
   }
 }
 
+export type Gender = 'male' | 'female';
+
 export type AdminRequest =
-  | { action: 'create'; email: string; full_name: string; password: string }
+  | { action: 'create'; email: string; full_name: string; password: string; gender?: Gender }
   | { action: 'set_active'; user_id: string; is_active: boolean }
   | { action: 'reset_password'; user_id: string; password: string };
 
@@ -46,6 +48,13 @@ function uuid(value: unknown, field: string): string {
   return value;
 }
 
+/** Opsional; kosong berarti belum diisi. Hanya dua nilai yang diterima. */
+function optionalGender(value: unknown): Gender | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (value !== 'male' && value !== 'female') bad('gender');
+  return value;
+}
+
 /** Validasi dan normalisasi isi permintaan. Kata sandi tidak pernah dicatat atau dikembalikan. */
 export function parseRequest(body: unknown): AdminRequest {
   if (typeof body !== 'object' || body === null) bad('body');
@@ -55,11 +64,13 @@ export function parseRequest(body: unknown): AdminRequest {
     case 'create': {
       const email = str(b.email, 'email', 254).toLowerCase();
       if (!EMAIL_RE.test(email)) bad('email');
+      const gender = optionalGender(b.gender);
       return {
         action: 'create',
         email,
         full_name: str(b.full_name, 'full_name', 120),
         password: validatePassword(b.password),
+        ...(gender ? { gender } : {}),
       };
     }
     case 'set_active': {
@@ -124,7 +135,12 @@ export function buildAuditEntry(
         ...base,
         action: 'user.create',
         old_values: null,
-        new_values: { email: request.email, full_name: request.full_name, role: 'admin' },
+        new_values: {
+          email: request.email,
+          full_name: request.full_name,
+          role: 'admin',
+          ...(request.gender ? { gender: request.gender } : {}),
+        },
       };
     case 'set_active':
       return {

@@ -46,6 +46,22 @@ describe('parseRequest', () => {
     expect(() => parseRequest(body)).toThrow(FunctionError);
   });
 
+  it('create: gender opsional, hanya male atau female', () => {
+    const base = {
+      action: 'create',
+      email: 'a@b.test',
+      full_name: 'A',
+      password: 'kata-sandi-aman',
+    };
+    for (const gender of ['male', 'female']) {
+      expect(parseRequest({ ...base, gender })).toMatchObject({ gender });
+    }
+    expect(parseRequest({ ...base, gender: null })).not.toHaveProperty('gender');
+    for (const gender of ['', 'lainnya', 'Male', 1]) {
+      expect(() => parseRequest({ ...base, gender })).toThrow(FunctionError);
+    }
+  });
+
   it('set_active dan reset_password valid', () => {
     expect(parseRequest({ action: 'set_active', user_id: ID, is_active: false })).toEqual({
       action: 'set_active',

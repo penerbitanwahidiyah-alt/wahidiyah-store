@@ -4,6 +4,11 @@ Semua perubahan penting. Versi 0.x belum dinyatakan siap produksi (lihat `docs/T
 
 ## [Belum dirilis]
 
+### Gender pengguna
+
+- Gender opsional (Laki-laki, Perempuan) pada profil; hanya Super Admin yang mengubah. Filter "Gender kasir" di Transaksi (Super Admin).
+- Migrasi `20261228000100_m15_user_gender.sql`, lalu deploy ulang Edge Function `admin-user-management`, baru rilis web.
+
 ### Transaksi Gabungan
 
 - Menu Transaksi pada mode Gabungan (Super Admin): daftar lintas organisasi dan detail memakai halaman yang sama. Tanpa perubahan database.

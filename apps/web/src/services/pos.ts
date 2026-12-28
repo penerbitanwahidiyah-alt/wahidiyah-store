@@ -1,3 +1,4 @@
+import type { Gender } from '@wahidiyah/shared';
 import { extractAppCode, messageForAppError, messageForDbError } from '../lib/errors';
 import { getSupabase } from './supabase';
 
@@ -201,6 +202,8 @@ export interface TransactionFilter {
   organizationId: string | string[];
   /** Urutan tanggal transaksi; default terbaru lebih dulu. */
   ascending?: boolean;
+  /** Gender pembuat transaksi; 'unset' = belum diisi. Hanya bermakna bagi Super Admin (RLS profiles). */
+  gender?: Gender | 'unset';
   status?: string;
   oversellOnly?: boolean;
   receiptQuery?: string;
@@ -229,6 +232,8 @@ export async function listTransactions(
     query = query.eq('organization_id', f.organizationId);
   }
   if (f.status) query = query.eq('status', f.status);
+  if (f.gender === 'unset') query = query.is('created_by_gender', null);
+  else if (f.gender) query = query.eq('created_by_gender', f.gender);
   if (f.oversellOnly) query = query.eq('has_oversell', true);
   if (f.receiptQuery)
     query = query.ilike('receipt_no', `%${f.receiptQuery.replace(/[%_,()]/g, '')}%`);

@@ -102,7 +102,7 @@ Aturan yang berlaku di seluruh aplikasi:
 
 **Cara pakai**
 
-- **Daftar transaksi:** cari dan filter riwayat.
+- **Daftar transaksi:** cari dan filter riwayat. Super Admin juga dapat menyaring menurut gender kasir (pembuat transaksi), termasuk yang belum diisi. Gender mengikuti profil saat ini.
 - **Detail transaksi:** item, harga saat itu, pembayaran, penginput, nomor struk, dan status.
 - **Batalkan:** Transaksi, pilih transaksi, **Batalkan**, isi alasan.
 
@@ -212,6 +212,7 @@ Salah catat? Gunakan **Balik** pada pemasukan atau pengeluaran. Catatan tidak pe
 - **Buat akun Admin** dengan kata sandi sementara; pengguna wajib menggantinya saat masuk pertama.
 - **Atur akses per organisasi:** Tidak ada, Lihat, atau Kelola, lalu centang izin fitur.
 - **Izinkan Gabungan** atau cabut kapan saja.
+- **Detail** dan gender (Laki-laki atau Perempuan, opsional). Hanya Super Admin yang dapat mengisi atau mengubahnya; gender tidak memengaruhi hak akses.
 - **Reset kata sandi** dan **nonaktifkan** akun.
 
 **Aturan penting**

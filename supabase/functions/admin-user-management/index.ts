@@ -103,6 +103,7 @@ Deno.serve(async (req) => {
         email: request.email,
         full_name: request.full_name,
         role: 'admin',
+        ...(request.gender ? { gender: request.gender } : {}),
       });
       if (profileErr) {
         // Kompensasi: jangan tinggalkan akun auth tanpa profil.

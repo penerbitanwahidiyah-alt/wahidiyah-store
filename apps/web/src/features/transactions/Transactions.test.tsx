@@ -108,6 +108,12 @@ describe('TransactionsPage (W-09)', () => {
     );
   });
 
+  it('filter gender tidak tersedia bagi non-Super Admin', async () => {
+    render();
+    await screen.findByRole('link', { name: 'BTWP-00001' });
+    expect(screen.queryByLabelText('Gender kasir')).not.toBeInTheDocument();
+  });
+
   it('pencarian nomor ditunda: satu permintaan, bukan satu per ketukan', async () => {
     render();
     await screen.findByRole('link', { name: 'BTWP-00001' });
@@ -169,6 +175,17 @@ describe('TransactionsPage mode Gabungan', () => {
     await waitFor(() =>
       expect(listTransactions).toHaveBeenLastCalledWith(
         expect.objectContaining({ ascending: true }),
+      ),
+    );
+  });
+
+  it('filter gender diteruskan bersama filter organisasi', async () => {
+    render();
+    await userEvent.selectOptions(await screen.findByLabelText('Organisasi'), ORG_B);
+    await userEvent.selectOptions(screen.getByLabelText('Gender kasir'), 'unset');
+    await waitFor(() =>
+      expect(listTransactions).toHaveBeenLastCalledWith(
+        expect.objectContaining({ organizationId: [ORG_B], gender: 'unset', page: 0 }),
       ),
     );
   });

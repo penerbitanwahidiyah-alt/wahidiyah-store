@@ -7,12 +7,14 @@ const loadUsers = vi.fn();
 const adminAction = vi.fn();
 const setMemberAccess = vi.fn();
 const setCombinedAccess = vi.fn();
+const setUserGender = vi.fn();
 
 vi.mock('../../services/users', () => ({
   loadUsers: (...a: unknown[]) => loadUsers(...a),
   adminAction: (...a: unknown[]) => adminAction(...a),
   setMemberAccess: (...a: unknown[]) => setMemberAccess(...a),
   setCombinedAccess: (...a: unknown[]) => setCombinedAccess(...a),
+  setUserGender: (...a: unknown[]) => setUserGender(...a),
 }));
 
 import { UsersPage } from './UsersPage';
@@ -49,6 +51,7 @@ beforeEach(() => {
   adminAction.mockResolvedValue({ ok: true });
   setMemberAccess.mockResolvedValue({ ok: true });
   setCombinedAccess.mockResolvedValue({ ok: true });
+  setUserGender.mockResolvedValue({ ok: true });
 });
 
 const render = () =>
@@ -86,6 +89,19 @@ describe('UsersPage (W-17)', () => {
         password: 'sandi-sementara-1',
       }),
     );
+  });
+
+  it('gender: profil lama tampil Belum diisi; detail menyimpan lewat setUserGender', async () => {
+    render();
+    await screen.findByText('Budi');
+    expect(screen.getByText('Belum diisi')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Detail' }));
+    const dialog = screen.getByRole('dialog');
+    const select = within(dialog).getByLabelText('Gender');
+    expect(within(select).getAllByRole('option')).toHaveLength(3); // placeholder + 2 pilihan
+    await userEvent.selectOptions(select, 'female');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Simpan' }));
+    await waitFor(() => expect(setUserGender).toHaveBeenCalledWith(USER_ID, 'female'));
   });
 
   it('atur akses: hanya organisasi yang berubah dikirim ke set_member_access', async () => {

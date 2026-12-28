@@ -1,4 +1,5 @@
-import { formatIDR, isSuperAdmin } from '@wahidiyah/shared';
+import { GENDERS, GENDER_LABELS, formatIDR, isSuperAdmin } from '@wahidiyah/shared';
+import type { Gender } from '@wahidiyah/shared';
 import { CircleAlert, CircleCheck, Clock, CloudOff, TriangleAlert, Undo2 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -76,6 +77,9 @@ function TransactionsScreen() {
   const organizations = useMemo(() => context?.memberships ?? [], [context]);
   const codeOf = (id: string) => organizations.find((m) => m.organization_id === id)?.code ?? '—';
   const [orgFilter, setOrgFilter] = useState('');
+  // Gender orang lain hanya terbaca Super Admin, jadi filternya hanya untuk Super Admin.
+  const canFilterGender = Boolean(context && isSuperAdmin(context));
+  const [gender, setGender] = useState<Gender | 'unset' | ''>('');
   const [ascending, setAscending] = useState(false);
   // String agar efek tidak berjalan ulang hanya karena objek konteks diperbarui.
   const scopeKey = combined
@@ -157,7 +161,13 @@ function TransactionsScreen() {
         });
         if (ascending) rows.reverse();
       }
-      setState({ phase: 'ready', offlineFallback: true, hasMore: false, rows });
+      // Gender tidak disimpan di perangkat: jangan tampilkan hasil yang tidak tersaring.
+      setState({
+        phase: 'ready',
+        offlineFallback: true,
+        hasMore: false,
+        rows: gender ? [] : rows,
+      });
       return;
     }
 
@@ -165,6 +175,7 @@ function TransactionsScreen() {
       organizationId: combined ? ids : ids[0]!,
       ascending: combined ? ascending : undefined,
       status: status || undefined,
+      gender: gender || undefined,
       oversellOnly: oversell,
       receiptQuery: debouncedQuery.trim() || undefined,
       ...wibRangeToIso(from, to),
@@ -181,6 +192,7 @@ function TransactionsScreen() {
     combined,
     ascending,
     status,
+    gender,
     oversell,
     debouncedQuery,
     from,
@@ -312,6 +324,24 @@ function TransactionsScreen() {
             <option value="voided">Dibatalkan</option>
           </select>
         </label>
+        {canFilterGender ? (
+          <label className="flex flex-col gap-1 text-caption">
+            Gender kasir
+            <select
+              className="h-10 rounded-sm border border-border-strong bg-surface px-3 text-body"
+              value={gender}
+              onChange={(e) => reset(() => setGender(e.target.value as Gender | 'unset' | ''))()}
+            >
+              <option value="">Semua Gender</option>
+              {GENDERS.map((g) => (
+                <option key={g} value={g}>
+                  {GENDER_LABELS[g]}
+                </option>
+              ))}
+              <option value="unset">Belum Diisi</option>
+            </select>
+          </label>
+        ) : null}
         <label className="flex h-10 items-center gap-2 text-body">
           <input
             type="checkbox"
@@ -348,6 +378,7 @@ function TransactionsScreen() {
           <CloudOff className="h-4 w-4 text-warning" aria-hidden="true" />
           Mode offline: menampilkan transaksi tersimpan di perangkat ini. Riwayat lengkap dari
           server tersedia saat online.
+          {gender ? ' Filter gender memerlukan koneksi internet.' : ''}
         </div>
       ) : null}
 

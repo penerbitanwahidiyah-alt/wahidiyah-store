@@ -1,10 +1,16 @@
-import { PERMISSIONS } from '@wahidiyah/shared';
-import type { Permission } from '@wahidiyah/shared';
+import { GENDERS, GENDER_LABELS, PERMISSIONS, genderLabel } from '@wahidiyah/shared';
+import type { Gender, Permission } from '@wahidiyah/shared';
 import { CircleCheck, CircleOff, Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import type { FormEvent } from 'react';
 import { Badge, Button, Dialog, Input, Skeleton, Table, Td, Th } from '../../components/ui';
-import { adminAction, loadUsers, setCombinedAccess, setMemberAccess } from '../../services/users';
+import {
+  adminAction,
+  loadUsers,
+  setCombinedAccess,
+  setMemberAccess,
+  setUserGender,
+} from '../../services/users';
 import type { AdminRow, UsersData } from '../../services/users';
 import {
   PERMISSION_LABELS,
@@ -23,6 +29,7 @@ type Loaded =
 export function UsersPage() {
   const [data, setData] = useState<Loaded>({ state: 'loading' });
   const [creating, setCreating] = useState(false);
+  const [detail, setDetail] = useState<AdminRow | null>(null);
   const [editing, setEditing] = useState<AdminRow | null>(null);
   const [resetting, setResetting] = useState<AdminRow | null>(null);
   const [toggling, setToggling] = useState<AdminRow | null>(null);
@@ -52,7 +59,13 @@ export function UsersPage() {
     const res = await loadUsers();
     setData(
       res.ok
-        ? { state: 'ready', admins: res.admins, members: res.members, orgs: res.orgs }
+        ? {
+            state: 'ready',
+            admins: res.admins,
+            members: res.members,
+            orgs: res.orgs,
+            superAdmins: res.superAdmins,
+          }
         : { state: 'error', message: res.message },
     );
   }, []);
@@ -102,6 +115,7 @@ export function UsersPage() {
             <tr>
               <Th>Nama</Th>
               <Th>Email</Th>
+              <Th>Gender</Th>
               <Th>Akses organisasi</Th>
               <Th>Status</Th>
               <Th>Aksi</Th>
@@ -114,6 +128,7 @@ export function UsersPage() {
                 <tr key={admin.id}>
                   <Td>{admin.full_name}</Td>
                   <Td>{admin.email}</Td>
+                  <Td>{genderLabel(admin.gender)}</Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
                       {rows.length === 0 ? <span className="text-ink-muted">Tidak ada</span> : null}
@@ -144,6 +159,9 @@ export function UsersPage() {
                   </Td>
                   <Td>
                     <div className="flex flex-wrap gap-1">
+                      <Button variant="secondary" onClick={() => setDetail(admin)}>
+                        Detail
+                      </Button>
                       <Button variant="secondary" onClick={() => setEditing(admin)}>
                         Atur akses
                       </Button>
@@ -173,6 +191,39 @@ export function UsersPage() {
         </Table>
       )}
 
+      {data.state === 'ready' && data.superAdmins?.length ? (
+        <section className="mt-8">
+          <h2 className="mb-3 text-h3">Super Admin</h2>
+          <ul className="flex flex-col gap-2">
+            {data.superAdmins.map((user) => (
+              <li
+                key={user.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-border px-4 py-2"
+              >
+                <span>
+                  {user.full_name}{' '}
+                  <span className="text-ink-muted">· {genderLabel(user.gender)}</span>
+                </span>
+                <Button variant="secondary" onClick={() => setDetail(user)}>
+                  Detail {user.full_name}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      {detail ? (
+        <UserDetailDialog
+          user={detail}
+          onClose={() => setDetail(null)}
+          onDone={() => {
+            setDetail(null);
+            showToast('success', 'Gender diperbarui.');
+            void reload();
+          }}
+        />
+      ) : null}
       {creating ? (
         <CreateAdminDialog
           onClose={() => setCreating(false)}
@@ -233,6 +284,7 @@ function CreateAdminDialog({
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
   const [password, setPassword] = useState('');
+  const [gender, setGender] = useState<Gender | ''>('');
   const [errors, setErrors] = useState<{
     email?: string;
     name?: string;
@@ -252,7 +304,13 @@ function CreateAdminDialog({
     setErrors(next);
     if (Object.keys(next).length > 0) return;
     setBusy(true);
-    const res = await adminAction({ action: 'create', email, full_name: name, password });
+    const res = await adminAction({
+      action: 'create',
+      email,
+      full_name: name,
+      password,
+      ...(gender ? { gender } : {}),
+    });
     setBusy(false);
     if (res.ok)
       onDone(
@@ -277,6 +335,7 @@ function CreateAdminDialog({
           onChange={(e) => setEmail(e.target.value)}
           error={errors.email}
         />
+        <GenderSelect value={gender} onChange={setGender} emptyLabel="Tidak diisi" />
         <Input
           label="Kata sandi sementara"
           type="password"
@@ -300,6 +359,93 @@ function CreateAdminDialog({
           </Button>
         </div>
       </form>
+    </Dialog>
+  );
+}
+
+function GenderSelect({
+  value,
+  onChange,
+  emptyLabel,
+  emptyDisabled,
+}: {
+  value: Gender | '';
+  onChange: (value: Gender | '') => void;
+  emptyLabel: string;
+  emptyDisabled?: boolean;
+}) {
+  return (
+    <label className="flex flex-col gap-1 text-body">
+      Gender
+      <select
+        className="h-10 rounded-sm border border-border-strong bg-surface px-3"
+        value={value}
+        onChange={(e) => onChange(e.target.value as Gender | '')}
+      >
+        <option value="" disabled={emptyDisabled}>
+          {emptyLabel}
+        </option>
+        {GENDERS.map((g) => (
+          <option key={g} value={g}>
+            {GENDER_LABELS[g]}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+/** Detail profil sekaligus ubah gender (halaman ini hanya untuk Super Admin). */
+function UserDetailDialog({
+  user,
+  onClose,
+  onDone,
+}: {
+  user: AdminRow;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const [gender, setGender] = useState<Gender | ''>(user.gender ?? '');
+  const [error, setError] = useState<string>();
+  const [busy, setBusy] = useState(false);
+
+  async function save() {
+    if (busy) return;
+    if (!gender || gender === user.gender) return onClose();
+    setBusy(true);
+    setError(undefined);
+    const res = await setUserGender(user.id, gender);
+    setBusy(false);
+    if (res.ok) onDone();
+    else setError(res.message);
+  }
+
+  return (
+    <Dialog open title={`Detail pengguna: ${user.full_name}`} onClose={onClose}>
+      <div className="flex flex-col gap-3">
+        <dl className="grid grid-cols-[max-content_1fr] gap-x-4 gap-y-1 text-body">
+          <dt className="text-ink-muted">Nama</dt>
+          <dd>{user.full_name}</dd>
+          <dt className="text-ink-muted">Email</dt>
+          <dd className="break-all">{user.email}</dd>
+          <dt className="text-ink-muted">Status</dt>
+          <dd>{user.is_active ? 'Aktif' : 'Nonaktif'}</dd>
+        </dl>
+        <GenderSelect value={gender} onChange={setGender} emptyLabel="Belum diisi" emptyDisabled />
+        {error ? (
+          <p role="alert" className="text-caption text-danger">
+            {error}
+          </p>
+        ) : null}
+        <div className="flex justify-end gap-2">
+          <Button variant="secondary" onClick={onClose}>
+            Batal
+          </Button>
+          <Button loading={busy} onClick={() => void save()}>
+            Simpan
+          </Button>
+        </div>
+      </div>
     </Dialog>
   );
 }

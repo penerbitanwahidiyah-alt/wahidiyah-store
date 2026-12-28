@@ -26,6 +26,7 @@ export const AUDIT_ACTION_LABELS: Record<string, string> = {
   'setting.update': 'Pengaturan diubah',
   'user.create': 'Akun Admin dibuat',
   'user.set_active': 'Status akun diubah',
+  'user.gender': 'Gender pengguna diubah',
   'user.reset_password': 'Kata sandi direset',
 };
 
