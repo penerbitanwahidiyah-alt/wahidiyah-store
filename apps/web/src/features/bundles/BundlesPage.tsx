@@ -101,7 +101,7 @@ function BundlesScreen() {
           Paket Bundling {orgCode ? <span className="text-ink-muted">· {orgCode}</span> : null}
         </h1>
 
-        <div className="flex items-center gap-2">
+        <div className="page-actions flex items-center gap-2">
           <ButtonLink to="/produk">Kembali ke Produk</ButtonLink>
 
           {canManage && state.phase === 'ready' ? (
@@ -132,7 +132,7 @@ function BundlesScreen() {
 
       {state.phase === 'loading' ? (
         <div className="overflow-hidden rounded-lg border border-border">
-          <div className="grid grid-cols-5 gap-4 border-b border-border bg-surface-2 p-4">
+          <div className="hidden grid-cols-5 gap-4 border-b border-border bg-surface-2 p-4 sm:grid">
             {['w-20', 'w-24', 'w-16', 'w-20', 'w-16'].map((width, i) => (
               <Skeleton key={i} className={`h-4 ${width}`} />
             ))}
@@ -141,7 +141,7 @@ function BundlesScreen() {
           {Array.from({ length: 5 }).map((_, i) => (
             <div
               key={i}
-              className="grid grid-cols-5 gap-4 border-b border-border p-4 last:border-b-0"
+              className="grid grid-cols-2 gap-3 border-b border-border p-4 last:border-b-0 sm:grid-cols-5 sm:gap-4"
             >
               <div className="space-y-2">
                 <Skeleton className="h-4 w-28" />

@@ -14,11 +14,13 @@ import { useLocation, useNavigate, useOutlet } from 'react-router-dom';
 import { Button } from '../components/ui';
 import RubberSegment from '../components/ui/RubberSegment';
 import { cn } from '../lib/cn';
+import { useIsMobile } from '../lib/useIsMobile';
 import { useLenis } from '../lib/useLenis';
 import { SyncStatusChip } from '../offline/SyncStatusChip';
 import { startSyncEngine } from '../offline/syncEngine';
 import { useAuth } from './auth/AuthContext';
 import { MENU } from './menu';
+import { MobileDock } from './MobileNav';
 import { SessionChip } from './SessionChip';
 import storeLogo from '../assets/logo-wahidiyah-store.png';
 import { ToastContainer } from '../components/ui/ToastContainer';
@@ -106,6 +108,7 @@ export function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [desktopSidebarCollapsed, setDesktopSidebarCollapsed] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
+  const isMobile = useIsMobile();
   const reduceMotion = useReducedMotion();
   const orgIdsKey = context?.memberships.map((m) => m.organization_id).join(',') ?? '';
   const orgIds = useMemo(() => (orgIdsKey ? orgIdsKey.split(',') : []), [orgIdsKey]);
@@ -245,7 +248,9 @@ export function AppShell() {
       <aside
         className={cn(
           'flex h-full shrink-0 flex-col overflow-hidden bg-neutral-950 text-white',
-          mobile ? 'w-72 shadow-2xl' : 'sticky top-0 h-screen w-full',
+          mobile
+            ? 'w-[84vw] max-w-xs rounded-r-3xl pb-[env(safe-area-inset-bottom)] pt-[env(safe-area-inset-top)] shadow-2xl'
+            : 'sticky top-0 h-screen w-full',
         )}
       >
         {/* Identitas toko */}
@@ -384,7 +389,17 @@ export function AppShell() {
       {/* Area utama */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar */}
-        <header className="sticky top-0 z-30 flex h-20 min-h-20 shrink-0 items-center justify-between gap-2 border-b border-border bg-bg px-4 pt-0 sm:gap-3 sm:px-6">
+
+        <header
+          className={cn(
+            'sticky top-0 z-30 flex shrink-0 flex-wrap items-center',
+            'gap-x-2 gap-y-2 border-b border-border bg-bg px-4',
+            'pt-[env(safe-area-inset-top)] pb-2',
+            'sm:px-6 sm:py-2',
+            'lg:h-20 lg:min-h-20 lg:flex-nowrap lg:gap-3 lg:py-0',
+          )}
+        >
+          {/* Baris pertama: navigasi dan akun */}
           <div className="flex min-w-0 flex-1 items-center gap-3">
             {!kasirMode && (
               <Button
@@ -411,8 +426,37 @@ export function AppShell() {
             </div>
           </div>
 
-          {/* Informasi organisasi dan akun */}
-          <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+          {/* Identitas akun */}
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="hidden max-w-36 truncate text-sm font-medium text-ink md:block">
+              {fullName}
+            </span>
+
+            <div
+              aria-hidden="true"
+              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-neutral-950 text-sm font-semibold text-white sm:hidden"
+            >
+              {initial}
+            </div>
+
+            <Button
+              variant="ghost"
+              aria-label="Keluar"
+              onClick={() => void signOut()}
+              className="shrink-0 max-sm:h-[44px] max-sm:w-[44px] max-sm:p-0"
+            >
+              <LogOut className="h-4 w-4" aria-hidden="true" />
+              <span className="hidden sm:inline">Keluar</span>
+            </Button>
+          </div>
+
+          {/* Status dan informasi organisasi */}
+          <div
+            className={cn(
+              'flex w-full min-w-0 flex-wrap items-center gap-2',
+              'lg:ml-auto lg:w-auto lg:flex-nowrap lg:justify-end',
+            )}
+          >
             <div className="hidden sm:block">
               {context.memberships.length > 1 || combinedAllowed ? (
                 <label className="flex items-center gap-2 text-xs text-ink-muted">
@@ -443,27 +487,6 @@ export function AppShell() {
             <SyncStatusChip />
 
             <SessionChip />
-
-            <span className="hidden max-w-36 truncate text-sm font-medium text-ink md:block">
-              {fullName}
-            </span>
-
-            <div
-              aria-hidden="true"
-              className="flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full bg-neutral-950 text-sm font-semibold text-white max-[380px]:hidden sm:hidden"
-            >
-              {initial}
-            </div>
-
-            <Button
-              variant="ghost"
-              aria-label="Keluar"
-              onClick={() => void signOut()}
-              className="shrink-0 max-sm:h-[44px] max-sm:w-[44px] max-sm:p-0"
-            >
-              <LogOut className="h-4 w-4" aria-hidden="true" />
-              <span className="hidden sm:inline">Keluar</span>
-            </Button>
           </div>
         </header>
 
@@ -505,6 +528,11 @@ export function AppShell() {
               <FrozenOutlet />
             </motion.div>
           </AnimatePresence>
+
+          {/* Ruang kosong agar isi paling bawah tidak tertutup dock melayang. */}
+          {!kasirMode && isMobile ? (
+            <div aria-hidden="true" className="h-[calc(5rem+env(safe-area-inset-bottom))]" />
+          ) : null}
         </main>
       </div>
 
@@ -547,6 +575,9 @@ export function AppShell() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Dock menu melayang (khusus ponsel); di Kasir disembunyikan karena layar penuh */}
+      {!kasirMode && isMobile && <MobileDock menus={menus} />}
 
       <ToastContainer />
     </div>
