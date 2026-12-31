@@ -1,12 +1,13 @@
 import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Filters } from '../components/Filters';
-import { Card, Empty, Metric, Screen } from '../components/ui';
+import { LineChart } from '../components/LineChart';
+import { Card, Empty, Hero, Metric, Screen } from '../components/ui';
 import { usePublicData } from '../hooks/usePublicData';
 import { formatIDR } from '../lib/format';
 import { useOrg } from '../OrgContext';
-import { api } from '../services/api';
-import { colors, space } from '../theme';
+import { api, type BestSellers, type StockStatus } from '../services/api';
+import { colors, font, radius, space } from '../theme';
 
 const hidden = (d: { available: boolean }) => d.available === false;
 
@@ -30,36 +31,30 @@ export function HomeScreen() {
       }}
       onRetry={() => void sum.retry()}
       updatedAt={(d) => (d.available ? d.updated_at : undefined)}
-      header={<Filters />}
+      header={
+        <>
+          <Hero />
+          <Filters />
+        </>
+      }
     >
       {(d) => (
         <>
           {!hidden(d) && d.available ? (
             <View style={styles.row}>
-              <Metric label="Total penjualan" value={formatIDR(d.total_sales)} />
+              <Metric dark label="Penjualan" value={formatIDR(d.total_sales)} />
               <Metric label="Transaksi" value={String(d.tx_count)} />
               <Metric label="Produk terjual" value={String(d.items_sold)} />
             </View>
           ) : null}
           {chart.state.phase === 'ready' && chart.state.data.available ? (
-            <Card title="Grafik penjualan">
-              <Bars points={chart.state.data.points} />
+            <Card title="Tren penjualan">
+              <Trend points={chart.state.data.points} />
             </Card>
           ) : null}
           {best.state.phase === 'ready' && best.state.data.available ? (
             <Card title="Produk terlaris">
-              {best.state.data.items.length === 0 ? (
-                <Empty text="Belum ada data." />
-              ) : (
-                best.state.data.items.map((i) => (
-                  <View key={i.rank} style={styles.line}>
-                    <Text style={styles.text}>
-                      {i.rank}. {i.product_name}
-                    </Text>
-                    <Text style={styles.text}>{i.qty_sold}</Text>
-                  </View>
-                ))
-              )}
+              <BestList items={best.state.data.items} />
             </Card>
           ) : null}
           {fin.state.phase === 'ready' && fin.state.data.available ? (
@@ -84,25 +79,39 @@ export function HomeScreen() {
   );
 }
 
-/** Grafik batang sederhana dengan label aksesibilitas; daftar nilai di bawahnya berfungsi sebagai tabel alternatif. */
-function Bars({ points }: { points: Array<{ t: string; total: number }> }) {
+/** Grafik garis; daftar nilai di bawahnya berfungsi sebagai tabel alternatif. */
+function Trend({ points }: { points: Array<{ t: string; total: number }> }) {
   if (points.length === 0) return <Empty text="Belum ada penjualan pada periode ini." />;
-  const max = Math.max(1, ...points.map((p) => p.total));
   return (
     <View>
-      <View style={styles.bars} accessibilityLabel="Grafik penjualan" accessibilityRole="image">
-        {points.map((p) => (
-          <View
-            key={p.t}
-            style={[styles.bar, { height: Math.max(4, (p.total / max) * 100) }]}
-            accessibilityLabel={`${p.t}: ${formatIDR(p.total)}`}
-          />
-        ))}
-      </View>
+      <LineChart points={points} />
       {points.slice(-6).map((p) => (
         <View key={p.t} style={styles.line}>
           <Text style={styles.muted}>{p.t}</Text>
           <Text style={styles.muted}>{formatIDR(p.total)}</Text>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Produk terlaris dengan batang proporsi seperti di web. */
+function BestList({ items }: { items: BestSellers['items'] }) {
+  if (items.length === 0) return <Empty text="Belum ada data." />;
+  const max = Math.max(1, ...items.map((i) => i.qty_sold));
+  return (
+    <View style={{ gap: space.sm }}>
+      {items.map((i) => (
+        <View key={i.rank} style={{ gap: 2 }}>
+          <View style={styles.line}>
+            <Text style={[styles.text, styles.grow]}>
+              {i.rank}. {i.product_name}
+            </Text>
+            <Text style={styles.text}>{i.qty_sold}</Text>
+          </View>
+          <View style={styles.track}>
+            <View style={[styles.fill, { width: `${(i.qty_sold / max) * 100}%` }]} />
+          </View>
         </View>
       ))}
     </View>
@@ -190,28 +199,17 @@ export function SalesScreen() {
         ) : (
           <>
             <View style={styles.row}>
-              <Metric label="Total penjualan" value={formatIDR(d.total_sales)} />
+              <Metric dark label="Total penjualan" value={formatIDR(d.total_sales)} />
               <Metric label="Rata-rata per transaksi" value={formatIDR(d.avg_per_tx)} />
             </View>
             {chart.state.phase === 'ready' && chart.state.data.available ? (
-              <Card title="Grafik penjualan">
-                <Bars points={chart.state.data.points} />
+              <Card title="Tren penjualan">
+                <Trend points={chart.state.data.points} />
               </Card>
             ) : null}
             {best.state.phase === 'ready' && best.state.data.available ? (
               <Card title="Produk terlaris">
-                {best.state.data.items.length === 0 ? (
-                  <Empty text="Belum ada data." />
-                ) : (
-                  best.state.data.items.map((i) => (
-                    <View key={i.rank} style={styles.line}>
-                      <Text style={styles.text}>
-                        {i.rank}. {i.product_name}
-                      </Text>
-                      <Text style={styles.text}>{i.qty_sold}</Text>
-                    </View>
-                  ))
-                )}
+                <BestList items={best.state.data.items} />
               </Card>
             ) : null}
           </>
@@ -223,6 +221,11 @@ export function SalesScreen() {
 
 const STATUS = { available: 'Tersedia', low: 'Menipis', out: 'Habis' } as const;
 const STATUS_ICON = { available: '✓', low: '!', out: '✕' } as const;
+const TONE = {
+  available: { color: colors.success, soft: colors.successSoft },
+  low: { color: colors.warning, soft: colors.warningSoft },
+  out: { color: colors.danger, soft: colors.dangerSoft },
+} as const;
 
 /** M-06 Stok: hanya status (ikon + teks), tanpa angka stok [A-5]. */
 export function StockScreen() {
@@ -243,33 +246,34 @@ export function StockScreen() {
         ) : d.items.length === 0 ? (
           <Empty text="Belum ada produk." />
         ) : (
-          <Card>
+          <View style={styles.list}>
             {d.items.map((i) => (
-              <View
-                key={i.product_name}
-                style={styles.line}
-                accessible
-                accessibilityLabel={`${i.product_name}: ${STATUS[i.status]}`}
-              >
-                <Text style={styles.text}>
-                  {i.product_name}
-                  {i.category ? ` · ${i.category}` : ''}
-                </Text>
-                <Text
-                  style={[
-                    styles.text,
-                    i.status === 'out' && { color: colors.danger },
-                    i.status === 'low' && { color: colors.warning },
-                  ]}
-                >
-                  {STATUS_ICON[i.status]} {STATUS[i.status]}
-                </Text>
-              </View>
+              <StockCard key={i.product_name} item={i} />
             ))}
-          </Card>
+          </View>
         )
       }
     </Screen>
+  );
+}
+
+/** Kartu stok seperti daftar kartu web: garis aksen di kiri dan badge status (ikon + teks). */
+function StockCard({ item }: { item: StockStatus['items'][number] }) {
+  const tone = TONE[item.status];
+  return (
+    <View
+      style={[styles.itemCard, { borderLeftColor: tone.color }]}
+      accessible
+      accessibilityLabel={`${item.product_name}: ${STATUS[item.status]}`}
+    >
+      <View style={styles.grow}>
+        <Text style={styles.itemTitle}>{item.product_name}</Text>
+        {item.category ? <Text style={styles.muted}>{item.category}</Text> : null}
+      </View>
+      <Text style={[styles.badge, { color: tone.color, backgroundColor: tone.soft }]}>
+        {STATUS_ICON[item.status]} {STATUS[item.status]}
+      </Text>
+    </View>
   );
 }
 
@@ -303,10 +307,37 @@ export function InfoScreen() {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', flexWrap: 'wrap', gap: space.md },
-  line: { flexDirection: 'row', justifyContent: 'space-between', paddingVertical: 6 },
-  text: { color: colors.text, fontSize: 14 },
-  muted: { color: colors.muted, fontSize: 12 },
-  bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 3, height: 110 },
-  bar: { flex: 1, backgroundColor: colors.primary, borderRadius: 2 },
+  row: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  line: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: space.sm,
+    paddingVertical: 4,
+  },
+  grow: { flex: 1 },
+  text: { color: colors.text, fontSize: font.body },
+  muted: { color: colors.muted, fontSize: font.caption },
+  track: { height: 7, borderRadius: radius.pill, backgroundColor: colors.surface2 },
+  fill: { height: 7, borderRadius: radius.pill, backgroundColor: colors.primary },
+  list: { gap: space.md },
+  itemCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.md,
+    padding: 14,
+    backgroundColor: colors.surface,
+    borderRadius: radius.lg,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderLeftWidth: 4,
+  },
+  itemTitle: { color: colors.text, fontSize: font.h3, fontWeight: '600' },
+  badge: {
+    overflow: 'hidden',
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    fontSize: font.caption,
+    fontWeight: '600',
+  },
 });

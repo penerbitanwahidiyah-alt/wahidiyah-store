@@ -9,7 +9,7 @@ import {
   View,
 } from 'react-native';
 import type { ReactNode } from 'react';
-import { colors, radius, space } from '../theme';
+import { colors, font, radius, space } from '../theme';
 import type { PublicState } from '../hooks/usePublicData';
 import { formatTime } from '../lib/format';
 
@@ -26,40 +26,42 @@ export function Card({ children, title }: { children: ReactNode; title?: string 
   );
 }
 
-export function Metric({ label, value, note }: { label: string; value: string; note?: string }) {
+/** Kartu angka; `dark` = sorotan penjualan selebar layar seperti di web. */
+export function Metric({
+  label,
+  value,
+  note,
+  dark = false,
+}: {
+  label: string;
+  value: string;
+  note?: string;
+  dark?: boolean;
+}) {
   return (
-    <View style={styles.metric} accessible accessibilityLabel={`${label}: ${value}`}>
-      <Text style={styles.metricLabel}>{label}</Text>
-      <Text style={styles.metricValue}>{value}</Text>
-      {note ? <Text style={styles.metricNote}>{note}</Text> : null}
+    <View
+      style={[styles.metric, dark && styles.metricDark]}
+      accessible
+      accessibilityLabel={`${label}: ${value}`}
+    >
+      <Text style={[styles.metricLabel, dark && styles.onDarkMuted]}>{label}</Text>
+      <Text style={[styles.metricValue, dark && styles.onDark]}>{value}</Text>
+      {note ? <Text style={[styles.metricLabel, dark && styles.onDarkMuted]}>{note}</Text> : null}
     </View>
   );
 }
 
-export function Segmented<T extends string>({
-  value,
-  options,
-  onChange,
-}: {
-  value: T;
-  options: Array<{ id: T; label: string }>;
-  onChange: (v: T) => void;
-}) {
+/** Banner gelap seperti sambutan dashboard web. */
+export function Hero() {
   return (
-    <View style={styles.segmented} accessibilityRole="tablist">
-      {options.map((o) => (
-        <Pressable
-          key={o.id}
-          accessibilityRole="tab"
-          accessibilityState={{ selected: value === o.id }}
-          onPress={() => onChange(o.id)}
-          style={[styles.segment, value === o.id && styles.segmentActive]}
-        >
-          <Text style={[styles.segmentText, value === o.id && styles.segmentTextActive]}>
-            {o.label}
-          </Text>
-        </Pressable>
-      ))}
+    <View style={styles.hero}>
+      <Text style={styles.eyebrow}>SISTEM KASIR DIGITAL</Text>
+      <Text style={styles.heroTitle} accessibilityRole="header">
+        Selamat datang.
+      </Text>
+      <Text style={[styles.heroText, styles.onDarkMuted]}>
+        Pantau aktivitas toko, penjualan, dan persediaan dalam satu tampilan.
+      </Text>
     </View>
   );
 }
@@ -83,18 +85,11 @@ export function Screen<T>({
   header?: ReactNode;
 }) {
   return (
-<ScrollView
-  style={styles.screen}
-  contentContainerStyle={{
-    paddingHorizontal: space.lg,
-    paddingTop: space.lg,
-    paddingBottom: 120,
-    gap: space.md,
-  }}
-  refreshControl={
-    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
-  }
->
+    <ScrollView
+      style={styles.screen}
+      contentContainerStyle={styles.content}
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
       {header}
       {state.phase === 'loading' ? (
         <View accessibilityLabel="Memuat" style={{ gap: space.md }}>
@@ -136,55 +131,61 @@ export function Empty({ text }: { text: string }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.bg },
+  content: { padding: 14, paddingBottom: 110, gap: space.md },
   card: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: radius.md,
     padding: space.lg,
     borderWidth: 1,
     borderColor: colors.border,
     gap: space.sm,
   },
-  cardTitle: { fontSize: 16, fontWeight: '600', color: colors.text },
+  cardTitle: { fontSize: font.h3, fontWeight: '600', color: colors.text },
   metric: {
     backgroundColor: colors.surface,
-    borderRadius: radius.lg,
+    borderRadius: 10,
     padding: space.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    flex: 1,
-    minWidth: 140,
+    flexGrow: 1,
+    flexBasis: '45%',
+    gap: space.xs,
   },
-  metricLabel: { fontSize: 12, color: colors.muted },
-  metricValue: { fontSize: 24, fontWeight: '600', color: colors.text, marginTop: 2 },
-  metricNote: { fontSize: 12, color: colors.muted, marginTop: 2 },
-  segmented: {
-    flexDirection: 'row',
-    backgroundColor: colors.surface2,
+  metricDark: { backgroundColor: colors.dark, borderColor: colors.dark, flexBasis: '100%' },
+  metricLabel: { fontSize: font.caption, color: colors.muted },
+  metricValue: { fontSize: font.h2, fontWeight: '600', color: colors.text },
+  onDark: { color: '#FFFFFF' },
+  onDarkMuted: { color: colors.darkMuted },
+  hero: {
+    backgroundColor: colors.dark,
     borderRadius: radius.md,
-    padding: 4,
+    paddingHorizontal: space.lg,
+    paddingVertical: 20,
+    gap: space.sm,
   },
-  segment: { flex: 1, paddingVertical: 10, alignItems: 'center', borderRadius: radius.sm },
-  segmentActive: { backgroundColor: colors.surface },
-  segmentText: { color: colors.muted, fontSize: 14 },
-  segmentTextActive: { color: colors.text, fontWeight: '600' },
-  skeleton: { height: 90, borderRadius: radius.lg, backgroundColor: colors.surface2 },
+  eyebrow: { color: colors.darkMuted, fontSize: font.caption, letterSpacing: 2 },
+  heroTitle: { color: '#FFFFFF', fontSize: font.h1, fontWeight: '600' },
+  heroText: { fontSize: font.body },
+  skeleton: { height: 90, borderRadius: radius.md, backgroundColor: colors.surface2 },
   errorBox: {
     backgroundColor: colors.dangerSoft,
+    borderWidth: 1,
+    borderColor: colors.danger,
     borderRadius: radius.lg,
     padding: space.lg,
     gap: space.md,
   },
   errorText: { color: colors.danger },
   banner: { backgroundColor: colors.warningSoft, borderRadius: radius.md, padding: space.md },
-  bannerText: { color: colors.warning, fontSize: 13 },
+  bannerText: { color: colors.warning, fontSize: font.body },
   button: {
     backgroundColor: colors.primary,
-    borderRadius: radius.md,
-    paddingVertical: 12,
+    borderRadius: radius.pill,
     alignItems: 'center',
+    justifyContent: 'center',
     minHeight: 44,
   },
   buttonText: { color: colors.primaryFg, fontWeight: '600' },
-  updated: { textAlign: 'center', color: colors.muted, fontSize: 12 },
-  empty: { color: colors.muted },
+  updated: { textAlign: 'center', color: colors.muted, fontSize: font.caption },
+  empty: { color: colors.muted, fontSize: font.body },
 });
