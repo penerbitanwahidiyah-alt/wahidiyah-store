@@ -265,7 +265,7 @@ export function ProductsPage() {
               const url = p.image_path ? images[p.image_path] : undefined;
               return (
                 <tr key={p.id}>
-                  <Td>
+                  <Td m="hide">
                     {url ? (
                       <img
                         src={url}
@@ -279,11 +279,21 @@ export function ProductsPage() {
                       </span>
                     )}
                   </Td>
-                  <Td className="font-medium">{p.name}</Td>
-                  <Td>{categoryName(p.category_id)}</Td>
-                  <Td className="tabular text-right">{formatIDR(priceToMinor(p.price))}</Td>
-                  <Td className="tabular text-right">{p.stock_qty}</Td>
-                  <Td>
+                  <Td
+                    className="font-medium"
+                    m="title"
+                    tone={!p.is_active ? 'neutral' : p.stock_qty <= 0 ? 'danger' : 'success'}
+                  >
+                    {p.name}
+                  </Td>
+                  <Td m="stat">{categoryName(p.category_id)}</Td>
+                  <Td className="tabular text-right" m="lead">
+                    {formatIDR(priceToMinor(p.price))}
+                  </Td>
+                  <Td className="tabular text-right" m="sub">
+                    {p.stock_qty}
+                  </Td>
+                  <Td m="stat">
                     {p.is_active ? (
                       <Badge tone="success" icon={CircleCheck}>
                         Aktif

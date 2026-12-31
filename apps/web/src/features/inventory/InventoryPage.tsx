@@ -163,7 +163,7 @@ export function InventoryPage() {
       ) : visible.length === 0 ? (
         <p className="text-ink-muted">Tidak ada produk yang cocok dengan filter.</p>
       ) : (
-        <Card className="overflow-hidden p-0">
+        <Card className="overflow-hidden p-0 max-sm:border-0 max-sm:bg-transparent max-sm:shadow-none">
           <Table bare>
             <thead>
               <tr>
@@ -177,10 +177,24 @@ export function InventoryPage() {
             <tbody>
               {visible.map((r) => (
                 <tr key={r.product_id}>
-                  <Td className="font-medium">{r.name}</Td>
-                  <Td>{categoryName(r.category_id)}</Td>
-                  <Td className="tabular text-right">{r.stock_qty}</Td>
-                  <Td>
+                  <Td
+                    className="font-medium"
+                    m="title"
+                    tone={
+                      r.status === 'available'
+                        ? 'success'
+                        : r.status === 'low'
+                          ? 'warning'
+                          : 'danger'
+                    }
+                  >
+                    {r.name}
+                  </Td>
+                  <Td m="stat">{categoryName(r.category_id)}</Td>
+                  <Td className="tabular text-right" m="stat">
+                    {r.stock_qty}
+                  </Td>
+                  <Td m="stat">
                     <div className="flex flex-wrap gap-1">
                       {r.status === 'available' ? (
                         <Badge tone="success" icon={CircleCheck}>

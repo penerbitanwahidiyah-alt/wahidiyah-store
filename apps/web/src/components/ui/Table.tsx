@@ -3,7 +3,8 @@ import type { HTMLAttributes, TdHTMLAttributes, ThHTMLAttributes } from 'react';
 import { cn } from '../../lib/cn';
 
 /**
- * Di layar sempit setiap baris tampil sebagai kartu; label tiap sel diambil dari judul kolom.
+ * Di layar sempit setiap baris tampil sebagai kartu padat: sel pertama menjadi judul, sisanya dua
+ * kolom dengan label (diambil dari judul kolom) di atas nilai, dan tombol aksi selebar kartu.
  * Di layar lebar tabel biasa dengan gulir horizontal agar halaman tidak melebar (UI/UX 5.6).
  */
 export function Table({
@@ -25,13 +26,34 @@ export function Table({
     // Kolom aksi (judul "Aksi" atau kosong): tombol memenuhi lebar kartu, tanpa label.
     const isAction = (i: number) => heads[i] === '' || heads[i] === 'Aksi';
     for (const row of table.querySelectorAll<HTMLTableRowElement>('tbody tr, tfoot tr')) {
+      // Peran tiap sel dihitung ulang setiap render; atribut lama dibuang dulu.
       let column = 0;
+      let primarySet = false;
       for (const cell of row.cells) {
-        // Sel yang melebar (colSpan) tidak punya satu judul kolom.
-        const action = cell.colSpan === 1 && isAction(column) && cell.querySelector('a,button');
-        if (action) cell.dataset.actions = '';
-        else delete cell.dataset.actions;
-        cell.dataset.label = cell.colSpan > 1 || action ? '' : (heads[column] ?? '');
+        for (const key of ['actions', 'primary', 'media', 'wide']) delete cell.dataset[key];
+        const single = cell.colSpan === 1;
+        const text = (cell.textContent ?? '').trim();
+        const action = single && isAction(column) && cell.querySelector('a,button');
+        let label = single ? (heads[column] ?? '') : '';
+
+        if (action) {
+          cell.dataset.actions = '';
+          label = '';
+        } else if (!single) {
+          cell.dataset.wide = '';
+        } else if (!text) {
+          // Sel tanpa teks (foto, ikon) tampil tanpa label di atas judul kartu.
+          cell.dataset.media = '';
+          label = '';
+        } else if (!primarySet) {
+          // Sel bermuatan pertama (nomor, nama) menjadi judul kartu.
+          cell.dataset.primary = '';
+          primarySet = true;
+          label = '';
+        } else if (text.length > 32 || cell.querySelector('ul,dl,p')) {
+          cell.dataset.wide = '';
+        }
+        cell.dataset.label = label;
         column += cell.colSpan;
       }
     }
@@ -67,6 +89,22 @@ export function Th({ className, ...rest }: ThHTMLAttributes<HTMLTableCellElement
   );
 }
 
-export function Td({ className, ...rest }: TdHTMLAttributes<HTMLTableCellElement>) {
-  return <td className={cn('h-12 border-t border-border px-4', className)} {...rest} />;
+/** Peran sel pada kartu kaya di layar sempit. */
+export type CardRole = 'lead' | 'sub' | 'title' | 'stat' | 'hide';
+export type CardTone = 'success' | 'danger' | 'warning' | 'info' | 'neutral';
+
+export function Td({
+  className,
+  m,
+  tone,
+  ...rest
+}: TdHTMLAttributes<HTMLTableCellElement> & { m?: CardRole; tone?: CardTone }) {
+  return (
+    <td
+      className={cn('h-12 border-t border-border px-4', className)}
+      data-m={m}
+      data-tone={tone}
+      {...rest}
+    />
+  );
 }

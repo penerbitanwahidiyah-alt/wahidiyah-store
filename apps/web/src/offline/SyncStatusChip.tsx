@@ -49,7 +49,7 @@ export function SyncStatusChip() {
         onClick={() => setOpen(true)}
         aria-label={`Status sinkronisasi: ${label}`}
         className={cn(
-          'inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition hover:opacity-90',
+          'inline-flex h-8 !min-h-0 !min-w-0 items-center gap-1.5 rounded-full border px-3 text-caption font-medium transition hover:opacity-90',
           toneClass,
         )}
       >

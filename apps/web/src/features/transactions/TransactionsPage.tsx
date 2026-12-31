@@ -427,17 +427,31 @@ function TransactionsScreen() {
             <tbody>
               {state.rows.map((r) => (
                 <tr key={r.id}>
-                  <Td className="font-medium">
+                  <Td className="font-medium" m="title">
                     <Link className="underline" to={`/transaksi/${r.id}`}>
                       {r.receipt_no}
                     </Link>
                   </Td>
-                  {combined ? <Td>{codeOf(r.organization_id)}</Td> : null}
-                  <Td className="whitespace-nowrap">{formatDateTimeWIB(r.created_at)}</Td>
-                  <Td>{r.created_by_name ?? '—'}</Td>
-                  {combined ? null : <Td className="tabular text-right">{r.item_count}</Td>}
-                  <Td className="tabular text-right">{formatIDR(priceToMinor(r.total_amount))}</Td>
-                  <Td>
+                  {combined ? <Td m="stat">{codeOf(r.organization_id)}</Td> : null}
+                  <Td className="whitespace-nowrap" m="sub">
+                    {formatDateTimeWIB(r.created_at)}
+                  </Td>
+                  <Td m="stat">{r.created_by_name ?? '—'}</Td>
+                  {combined ? null : (
+                    <Td className="tabular text-right" m="stat">
+                      {r.item_count}
+                    </Td>
+                  )}
+                  <Td
+                    className="tabular text-right"
+                    m="lead"
+                    tone={
+                      r.status !== 'completed' ? 'neutral' : r.has_oversell ? 'warning' : 'success'
+                    }
+                  >
+                    {formatIDR(priceToMinor(r.total_amount))}
+                  </Td>
+                  <Td m="stat">
                     <div className="flex flex-wrap gap-1">
                       {r.status === 'completed' ? (
                         <Badge tone="success" icon={CircleCheck}>
