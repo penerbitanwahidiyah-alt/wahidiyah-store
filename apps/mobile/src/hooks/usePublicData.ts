@@ -16,6 +16,11 @@ export function usePublicData<T>(cacheKey: string, fetcher: () => Promise<T>) {
   const load = useCallback(async () => {
     try {
       const data = await fetcherRef.current();
+      console.log('[PUBLIC DATA]', {
+        cacheKey,
+        data,
+        fetchedAt: new Date().toISOString(),
+      });
       setState({ phase: 'ready', data, stale: false });
       void writeCache(cacheKey, data);
     } catch (e) {

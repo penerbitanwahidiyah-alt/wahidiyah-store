@@ -85,8 +85,8 @@ function Trend({ points }: { points: Array<{ t: string; total: number }> }) {
   return (
     <View>
       <LineChart points={points} />
-      {points.slice(-6).map((p) => (
-        <View key={p.t} style={styles.line}>
+      {points.slice(-6).map((p, index) => (
+  <View key={`${p.t}-${index}`} style={styles.line}>
           <Text style={styles.muted}>{p.t}</Text>
           <Text style={styles.muted}>{formatIDR(p.total)}</Text>
         </View>
@@ -248,7 +248,7 @@ export function StockScreen() {
         ) : (
           <View style={styles.list}>
             {d.items.map((i) => (
-              <StockCard key={i.product_name} item={i} />
+              <StockCard key={i.product_id} item={i} />
             ))}
           </View>
         )

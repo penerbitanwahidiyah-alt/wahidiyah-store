@@ -259,7 +259,7 @@ begin
   if not public._public_enabled('stock_info') then
     return jsonb_build_object('available', false);
   end if;
-  select coalesce(jsonb_agg(jsonb_build_object('product_name', name, 'category', cat, 'status', status) order by name), '[]'::jsonb) into v_items
+  select coalesce(jsonb_agg(jsonb_build_object('product_id', p.id,'product_name', name, 'category', cat, 'status', status) order by name), '[]'::jsonb) into v_items
     from (select p.name, c.name cat,
                  case when p.stock_qty <= 0 then 'out'
                       when coalesce(p.low_stock_threshold, public.stock_threshold_default()) is not null

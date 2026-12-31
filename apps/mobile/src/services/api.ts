@@ -49,6 +49,7 @@ export interface BestSellers {
 }
 export interface StockStatus {
   items: Array<{
+    product_id: string;
     product_name: string;
     category: string | null;
     status: 'available' | 'low' | 'out';
