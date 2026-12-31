@@ -1,6 +1,7 @@
 import type { MenuId } from '@wahidiyah/shared';
 import { useEffect, useState } from 'react';
-import { NavLink } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
+import RubberSegment from '../components/ui/RubberSegment';
 import { cn } from '../lib/cn';
 import { MENU } from './menu';
 
@@ -75,12 +76,27 @@ function useTextEntryFocus(): boolean {
 
 /**
  * Dock melayang di bawah layar ponsel (gaya "Dynamic Island"): pil gelap dengan 5 menu utama.
- * Menu aktif melebar dan menampilkan labelnya; yang lain hanya ikon.
+ * Memakai RubberSegment yang sama dengan sidebar desktop, jadi thumb putih meregang lalu
+ * memantul ke menu tujuan (bisa juga digeser dengan jari).
  */
 export function MobileDock({ menus }: { menus: MenuId[] }) {
   const typing = useTextEntryFocus();
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
   const items = dockMenus(menus);
   if (items.length === 0) return null;
+
+  const active =
+    items.find((id) => pathname === MENU[id].path || pathname.startsWith(`${MENU[id].path}/`)) ??
+    '';
+  const segmentItems = items.map((id) => {
+    const Icon = MENU[id].icon;
+    return {
+      value: id,
+      icon: <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />,
+      label: <span className="sr-only">{MENU[id].label}</span>,
+    };
+  });
 
   return (
     <nav
@@ -92,43 +108,20 @@ export function MobileDock({ menus }: { menus: MenuId[] }) {
         typing && 'translate-y-full opacity-0',
       )}
     >
-      <ul className="pointer-events-auto flex max-w-full items-center gap-1 rounded-full bg-neutral-950 p-1.5 shadow-lg ring-1 ring-white/10">
-        {items.map((id) => {
-          const item = MENU[id];
-          const Icon = item.icon;
-          return (
-            <li key={id}>
-              <NavLink
-                to={item.path}
-                aria-label={item.label}
-                className={({ isActive }) =>
-                  cn(
-                    'flex h-[44px] min-w-[44px] items-center justify-center gap-2 rounded-full',
-                    'transition-[background-color,color,padding] duration-base ease-soft',
-                    isActive
-                      ? 'bg-white px-4 text-neutral-950'
-                      : 'text-neutral-300 hover:bg-white/10 hover:text-white',
-                  )
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
-                    {isActive ? (
-                      <span
-                        aria-hidden="true"
-                        className="hidden text-caption font-semibold min-[360px]:inline"
-                      >
-                        {item.label}
-                      </span>
-                    ) : null}
-                  </>
-                )}
-              </NavLink>
-            </li>
-          );
-        })}
-      </ul>
+      <RubberSegment
+        aria-label="Menu cepat"
+        items={segmentItems}
+        value={active}
+        onChange={(value) => navigate(MENU[value as MenuId].path)}
+        size="lg"
+        radius={28}
+        inset={6}
+        trackColor="#0a0a0a"
+        thumbColor="#ffffff"
+        textColor="#d4d4d4"
+        activeTextColor="#0a0a0a"
+        className="pointer-events-auto max-w-full !shadow-lg ring-1 ring-white/10"
+      />
     </nav>
   );
 }

@@ -39,12 +39,19 @@ describe('dockMenus', () => {
 });
 
 describe('MobileDock', () => {
-  it('menampilkan 5 tautan dan menandai halaman aktif', () => {
+  it('menampilkan 5 menu dan menandai halaman aktif', () => {
     renderAt(<MobileDock menus={ALL} />);
-    const nav = screen.getByRole('navigation', { name: 'Navigasi cepat' });
-    expect(nav.querySelectorAll('a')).toHaveLength(5);
-    expect(screen.getByRole('link', { name: 'Produk' })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByRole('link', { name: 'Kasir' })).not.toHaveAttribute('aria-current');
+    const group = screen.getByRole('radiogroup', { name: 'Menu cepat' });
+    expect(group.querySelectorAll('[role="radio"]')).toHaveLength(5);
+    expect(screen.getByRole('radio', { name: 'Produk' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Kasir' })).not.toBeChecked();
+  });
+
+  it('berpindah halaman saat menu dipilih dengan keyboard', async () => {
+    renderAt(<MobileDock menus={ALL} />);
+    screen.getByRole('radio', { name: 'Produk' }).focus();
+    await userEvent.keyboard('{ArrowRight}');
+    expect(screen.getByRole('radio', { name: 'Inventori' })).toBeChecked();
   });
 
   it('bersembunyi saat kolom isian fokus agar tidak menutupi keyboard', async () => {
