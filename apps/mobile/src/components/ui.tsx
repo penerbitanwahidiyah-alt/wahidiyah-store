@@ -83,11 +83,18 @@ export function Screen<T>({
   header?: ReactNode;
 }) {
   return (
-    <ScrollView
-      style={styles.screen}
-      contentContainerStyle={{ padding: space.lg, gap: space.md }}
-      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
-    >
+<ScrollView
+  style={styles.screen}
+  contentContainerStyle={{
+    paddingHorizontal: space.lg,
+    paddingTop: space.lg,
+    paddingBottom: 120,
+    gap: space.md,
+  }}
+  refreshControl={
+    <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
+  }
+>
       {header}
       {state.phase === 'loading' ? (
         <View accessibilityLabel="Memuat" style={{ gap: space.md }}>

@@ -20,7 +20,7 @@ function renderAt(ui: ReactNode, route = '/produk') {
   return render(
     <MemoryRouter
       initialEntries={[route]}
-      future={{ v7_startTransition: true, v7_relativeSplatPath: true }}
+
     >
       {ui}
     </MemoryRouter>,
